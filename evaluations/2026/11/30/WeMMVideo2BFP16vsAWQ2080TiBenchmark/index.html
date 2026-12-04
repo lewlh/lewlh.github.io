@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="同一个 WeMM-Video-2B 多模态模型，FP16 原版和 AWQ（W4A16 INT4）量化包，各自独占一张 RTX 2080Ti 11GB 跑 vLLM。直觉上量化无非是「省显存换一点速度」，但这一轮跑下来有几个数字挺出乎意料：decode 速度 AWQ 快了 41%，prefill 却几乎没变；KV cache 容量多了 74%，但在 32K 以内完全兑现不出来；而视频理解两个版本都要">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【性能评测】WeMM-Video-2B FP16 vs AWQ 在 RTX 2080Ti 上的 vLLM 部署与推理性能横评">
+<meta property="og:url" content="https://lewlh.github.io/evaluations/2026/11/30/WeMMVideo2BFP16vsAWQ2080TiBenchmark/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="同一个 WeMM-Video-2B 多模态模型，FP16 原版和 AWQ（W4A16 INT4）量化包，各自独占一张 RTX 2080Ti 11GB 跑 vLLM。直觉上量化无非是「省显存换一点速度」，但这一轮跑下来有几个数字挺出乎意料：decode 速度 AWQ 快了 41%，prefill 却几乎没变；KV cache 容量多了 74%，但在 32K 以内完全兑现不出来；而视频理解两个版本都要">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-30T07:50:00.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:50:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="2080Ti">
+<meta property="article:tag" content="AWQ">
+<meta property="article:tag" content="WeMM-Video">
+<meta property="article:tag" content="vLLM">
+<meta property="article:tag" content="多模态">
+<meta property="article:tag" content="大模型部署">
+<meta property="article:tag" content="性能测试">
+<meta property="article:tag" content="性能评测">
+<meta property="article:tag" content="硬件实测">
+<meta property="article:tag" content="量化">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/evaluations/2026/11/30/WeMMVideo2BFP16vsAWQ2080TiBenchmark/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/evaluations/2026/11/30/WeMMVideo2BFP16vsAWQ2080TiBenchmark/","path":"evaluations/2026/11/30/WeMMVideo2BFP16vsAWQ2080TiBenchmark/","title":"【性能评测】WeMM-Video-2B FP16 vs AWQ 在 RTX 2080Ti 上的 vLLM 部署与推理性能横评"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【性能评测】WeMM-Video-2B FP16 vs AWQ 在 RTX 2080Ti 上的 vLLM 部署与推理性能横评 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">439</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">137</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%A2%AB%E6%B5%8B%E6%A8%A1%E5%9E%8B%E4%B8%8E%E6%B5%8B%E8%AF%95%E7%9B%AE%E6%A0%87"><span class="nav-text">1. 被测模型与测试目标</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E6%B5%8B%E8%AF%95%E7%8E%AF%E5%A2%83%E4%B8%8E%E6%96%B9%E6%A1%88"><span class="nav-text">2. 测试环境与方案</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E6%98%BE%E5%AD%98%E4%B8%8E-KV-cache%EF%BC%9A%E5%85%88%E7%9C%8B%E9%9D%99%E6%80%81%E8%B4%A6"><span class="nav-text">3. 显存与 KV cache：先看静态账</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%A0%B8%E5%BF%83%E7%BB%93%E6%9E%9C"><span class="nav-text">4. 核心结果</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E9%80%9F%E5%BA%A6%E6%80%BB%E8%A1%A8%EF%BC%88tok-s%EF%BC%89"><span class="nav-text">4.1 速度总表（tok&#x2F;s）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E5%B9%B6%E5%8F%91%E5%90%9E%E5%90%90%EF%BC%88%E8%81%9A%E5%90%88%E8%BE%93%E5%87%BA-tok-s%EF%BC%89"><span class="nav-text">4.2 并发吞吐（聚合输出 tok&#x2F;s）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E4%B8%8A%E4%B8%8B%E6%96%87%E7%AA%97%E5%8F%A3"><span class="nav-text">4.3 上下文窗口</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E7%B2%BE%E5%BA%A6%EF%BC%8827-%E9%A2%98%E8%A7%84%E5%88%99%E5%88%A4%E5%88%86%EF%BC%89"><span class="nav-text">4.4 精度（27 题规则判分）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E5%A4%9A%E6%A8%A1%E6%80%81"><span class="nav-text">4.5 多模态</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E5%85%B3%E9%94%AE%E5%8F%91%E7%8E%B0"><span class="nav-text">5. 关键发现</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%BB%B6%E4%BC%B8%EF%BC%9A4B-AWQ-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%9C%A8-11GB-%E4%B8%8A%E7%9B%B4%E6%8E%A5%E4%B8%8D%E5%8F%AF%E7%94%A8"><span class="nav-text">6. 延伸：4B-AWQ 为什么在 11GB 上直接不可用</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%B7%B2%E7%9F%A5%E9%97%AE%E9%A2%98%E4%B8%8E%E9%83%A8%E7%BD%B2%E5%9D%91%E4%BD%8D"><span class="nav-text">7. 已知问题与部署坑位</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E6%96%B9%E6%A1%88%E9%80%89%E5%9E%8B%E5%BB%BA%E8%AE%AE"><span class="nav-text">8. 方案选型建议</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%A4%8D%E7%8E%B0%E8%AF%B4%E6%98%8E"><span class="nav-text">9. 复现说明</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#9-1-%E8%B5%B7%E6%9C%8D%E5%8A%A1"><span class="nav-text">9.1 起服务</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-2-%E5%8E%8B%E6%B5%8B%E8%84%9A%E6%9C%AC"><span class="nav-text">9.2 压测脚本</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-3-%E4%B8%89%E4%B8%AA%E5%BF%85%E9%A1%BB%E6%B3%A8%E6%84%8F%E7%9A%84%E6%B5%8B%E9%87%8F%E7%BB%86%E8%8A%82"><span class="nav-text">9.3 三个必须注意的测量细节</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%E5%BD%95-A%EF%BC%9A27-%E9%81%93%E7%B2%BE%E5%BA%A6%E7%94%A8%E4%BE%8B%E5%85%A8%E6%96%87"><span class="nav-text">附录 A：27 道精度用例全文</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#A-1-%E6%95%B0%E5%AD%A6%EF%BC%885-%E9%A2%98%EF%BC%89"><span class="nav-text">A.1 数学（5 题）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-2-%E9%80%BB%E8%BE%91%EF%BC%884-%E9%A2%98%EF%BC%89"><span class="nav-text">A.2 逻辑（4 题）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-3-%E6%8A%80%E6%9C%AF%E5%8D%95%E9%80%89%EF%BC%886-%E9%A2%98%EF%BC%8C%E5%9D%87%E8%A6%81%E6%B1%82%E5%8F%AA%E5%9B%9E%E7%AD%94%E5%AD%97%E6%AF%8D%EF%BC%89"><span class="nav-text">A.3 技术单选（6 题，均要求只回答字母）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-4-%E4%BB%A3%E7%A0%81%EF%BC%885-%E9%A2%98%EF%BC%89"><span class="nav-text">A.4 代码（5 题）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-5-%E4%B8%AD%E6%96%87%E7%90%86%E8%A7%A3%EF%BC%883-%E9%A2%98%EF%BC%89"><span class="nav-text">A.5 中文理解（3 题）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-6-%E6%8C%87%E4%BB%A4%E9%81%B5%E5%BE%AA%EF%BC%884-%E9%A2%98%EF%BC%89"><span class="nav-text">A.6 指令遵循（4 题）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#A-7-%E8%BF%99%E5%A5%97%E9%A2%98%E7%9A%84%E5%B1%80%E9%99%90"><span class="nav-text">A.7 这套题的局限</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%90%8E%E7%BB%AD%E8%B0%83%E4%BC%98%E4%B8%8E%E5%A4%8D%E6%B5%8B%EF%BC%882026-11-30-%E6%9B%B4%E6%96%B0%EF%BC%89"><span class="nav-text">10. 后续调优与复测（2026-11-30 更新）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#10-1-%E7%B2%BE%E5%BA%A6%E5%A4%8D%E6%B5%8B%EF%BC%9A%E4%B8%A4%E7%89%88%E6%89%93%E5%B9%B3%EF%BC%8C%E6%97%A0%E9%87%8F%E5%8C%96%E9%80%80%E5%8C%96"><span class="nav-text">10.1 精度复测：两版打平，无量化退化</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-2-%E4%B8%8A%E4%B8%8B%E6%96%87%E4%B8%8A%E9%99%90%E5%AE%9E%E6%B5%8B%EF%BC%9AAWQ-%E7%A8%B3%E5%AE%9A%E8%B7%91%E9%80%9A-128K"><span class="nav-text">10.2 上下文上限实测：AWQ 稳定跑通 128K</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-3-%E6%9D%83%E9%87%8D%E5%88%86%E5%B8%83%E6%8B%86%E8%A7%A3%E4%B8%8E%E8%A7%86%E9%A2%91%E8%A7%A3%E7%A0%81-%E5%B9%B6%E5%8F%91%E5%90%9E%E5%90%90%E4%BC%98%E5%8C%96"><span class="nav-text">10.3 权重分布拆解与视频解码&#x2F;并发吞吐优化</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">137</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">439</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/evaluations/2026/11/30/WeMMVideo2BFP16vsAWQ2080TiBenchmark/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【性能评测】WeMM-Video-2B FP16 vs AWQ 在 RTX 2080Ti 上的 vLLM 部署与推理性能横评 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【性能评测】WeMM-Video-2B FP16 vs AWQ 在 RTX 2080Ti 上的 vLLM 部署与推理性能横评
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-11-30 15:50:00" itemprop="dateCreated datePublished" datetime="2026-11-30T15:50:00+08:00">2026-11-30</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>7.7k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>28 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>同一个 WeMM-Video-2B 多模态模型，FP16 原版和 AWQ（W4A16 INT4）量化包，各自独占一张 RTX 2080Ti 11GB 跑 vLLM。直觉上量化无非是「省显存换一点速度」，但这一轮跑下来有几个数字挺出乎意料：<strong>decode 速度 AWQ 快了 41%，prefill 却几乎没变；KV cache 容量多了 74%，但在 32K 以内完全兑现不出来；而视频理解两个版本都要 94 秒</strong>——瓶颈根本不在语言模型上。这一篇把四组实验（速度 / 上下文 / 精度 / 多模态）的完整数据记下来，顺便把 4B-AWQ 为什么在这张卡上直接不可用的原因一并归档。</p>
+<span id="more"></span>
+<hr>
+<h2 id="1-被测模型与测试目标">1. 被测模型与测试目标</h2>
+<p><strong>WeMM-Video-2B</strong>：Qwen3.5 架构的多模态模型（<code>model_type=qwen3_5_text</code>），24 层，其中每 4 层一个 <code>full_attention</code>（共 6 层全注意力 + 18 层线性注意力 GDN），<code>num_key_value_heads=2</code>，<code>head_dim=256</code>，原生 <code>max_position_embeddings=262144</code>（256K）。支持图像 / 视频 / 音频输入。</p>
+<p>两个被测部署：</p>
+<table>
+<thead>
+<tr>
+<th>部署</th>
+<th style="text-align:right">权重</th>
+<th>量化方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WeMM-Video-2B（FP16）</td>
+<td style="text-align:right">6.57 GB</td>
+<td><code>dtype=float16</code>，无量化</td>
+</tr>
+<tr>
+<td>WeMM-Video-2B-AWQ</td>
+<td style="text-align:right">5.22 GB</td>
+<td><code>compressed-tensors</code> pack-quantized，INT4 对称，<code>group_size=128</code></td>
+</tr>
+</tbody>
+</table>
+<p>量化配置里值得注意的是目标正则 <code>re:^(?:model\.)?language_model\.(?:model\.)?.*</code>——<strong>只量化语言模型部分，视觉塔和音频编码器保持 FP16</strong>。这一点在后面解释多模态性能时会用到。</p>
+<p>本轮测试目标：</p>
+<ol>
+<li>AWQ 相对 FP16 在 decode / prefill 上各有多少收益，收益是否随输入长度变化；</li>
+<li>量化省下的显存全部给了 KV cache，能否兑换成真实的长上下文并发能力；</li>
+<li>两者的可用上下文窗口是否有差异；</li>
+<li>量化对精度（数学 / 逻辑 / 选择 / 代码 / 中文 / 指令遵循）造成多大损失；</li>
+<li>图像与视频理解的实际耗时与质量差异。</li>
+</ol>
+<h2 id="2-测试环境与方案">2. 测试环境与方案</h2>
+<p><strong>硬件平台</strong>：一台双路机架服务器，2 颗 Intel Xeon Silver 4216（每颗 10 核 20 线程，共 20 核 40 线程，支持 AVX-512），板载 3 张 NVIDIA GeForce RTX 2080Ti 11GB（Turing 架构，sm_75，GDDR6 显存带宽 616 GB/s，4352 CUDA 核心，支持 INT4 Tensor Core），卡间走 PCIe 无 NVLink。本轮测试每个模型实例独占一张卡（<code>tensor-parallel-size=1</code>），三张卡互不干扰，避免同机争抢带宽影响计时。驱动栈为 CUDA 13.2。</p>
+<p>选 2080Ti 做基准有两个理由：一是 11GB 显存刚好卡在「2B 模型舒服、4B 模型不够」的临界点上，能量化地看出显存约束；二是 Turing 是 NVIDIA 第一代支持 INT4 Tensor Core 的消费级架构，正好用来验证 INT4 量化在老卡上到底有没有反量化惩罚。</p>
+<p><strong>软件栈</strong>：vLLM 0.18.0（OpenAI 兼容接口），容器化部署，两个实例除量化开关外配置逐字一致。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理引擎</td>
+<td>vLLM 0.18.0</td>
+</tr>
+<tr>
+<td>关键参数</td>
+<td><code>max-model-len=32768</code>、<code>gpu-memory-utilization=0.95</code>、<code>max-num-batched-tokens=1024</code>、<code>max-num-seqs=16</code>、<code>tensor-parallel-size=1</code>、<code>dtype=float16</code>、<code>mamba-ssm-cache-dtype=float32</code>、<code>limit-mm-per-prompt={&quot;image&quot;:4,&quot;video&quot;:2,&quot;audio&quot;:2}</code></td>
+</tr>
+<tr>
+<td>接口</td>
+<td><code>/v1/chat/completions</code>，<code>temperature=0.0</code></td>
+</tr>
+</tbody>
+</table>
+<p>测试方法：自建 Python 压测脚本，四阶段用例集，单流串行 + 并发梯度两轮；decode 速度用流式响应（<code>stream=true</code> + <code>stream_options.include_usage=true</code>）统计首 token 时间与 token 计数，不依赖墙钟估算；正式跑分前先预热。用例设计如下，可直接复现：</p>
+<ol>
+<li><strong>速度阶段</strong>
+<ul>
+<li><em>prefill</em>：构造 512 / 2048 / 8192 / 16384 四档目标 token 数的中文填充 prompt，<code>max_tokens=1</code>，用实测 prompt token 数 ÷ 墙钟得到 prefill tok/s；</li>
+<li><em>decode</em>：固定短 prompt，分别 <code>max_tokens=128</code> 与 <code>512</code>，各跑 2 次取均值，记录 TTFT 与 decode tok/s；</li>
+<li><em>并发</em>：n=1 / 2 / 4 / 8 路同时请求，统计聚合输出吞吐与单请求平均 / P95 延迟。</li>
+</ul>
+</li>
+<li><strong>上下文阶段</strong>
+<ul>
+<li><em>大海捞针</em>：在 2048 → 32600 token 的填充文本中段随机位置插入一个 4 位数字密钥，要求模型只回答该数字，自动比对；</li>
+<li><em>边界探测</em>：32768 / 34000 / 40000 / 65536 四档，看服务端是否接受。</li>
+</ul>
+</li>
+<li><strong>精度阶段</strong>：27 题 6 类，覆盖数学 5、逻辑 4、技术单选 6、代码 5、中文理解 3、指令遵循 4。全部用规则自动判分（数值正则、选项字母、关键词 + 长度、<code>json.loads</code>），无人工评分。<strong>完整题目、标准答案与判分规则见文末附录 A</strong>，可直接照抄复现。</li>
+<li><strong>多模态阶段</strong>：同一张人像照片（PNG，约 360 KB）+ 同一段视频（MP4，时长 5 分 15 秒，约 117 MB），base64 内联传输，各要求一句话描述。</li>
+</ol>
+<h2 id="3-显存与-KV-cache：先看静态账">3. 显存与 KV cache：先看静态账</h2>
+<p>这部分数据直接取自 vLLM 启动日志和权重文件的 <code>total_size</code>，是后面所有结论的基础：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">FP16</th>
+<th style="text-align:right">AWQ</th>
+<th style="text-align:right">差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>safetensors 总体积</td>
+<td style="text-align:right">6.57 GB</td>
+<td style="text-align:right">5.22 GB</td>
+<td style="text-align:right">−20.6%</td>
+</tr>
+<tr>
+<td>实际加载权重</td>
+<td style="text-align:right">6.26 GiB</td>
+<td style="text-align:right">5.00 GiB</td>
+<td style="text-align:right">−20.1%</td>
+</tr>
+<tr>
+<td>模型加载耗时</td>
+<td style="text-align:right">32.97 s</td>
+<td style="text-align:right">28.50 s</td>
+<td style="text-align:right">−13.6%</td>
+</tr>
+<tr>
+<td>剩余可用 KV 显存</td>
+<td style="text-align:right">1.73 GiB</td>
+<td style="text-align:right"><strong>2.99 GiB</strong></td>
+<td style="text-align:right">+72.8%</td>
+</tr>
+<tr>
+<td>GPU KV cache 容量</td>
+<td style="text-align:right">37,536 tok</td>
+<td style="text-align:right"><strong>65,280 tok</strong></td>
+<td style="text-align:right"><strong>+73.9%</strong></td>
+</tr>
+<tr>
+<td>32K 上下文最大并发</td>
+<td style="text-align:right">4.34×</td>
+<td style="text-align:right"><strong>7.50×</strong></td>
+<td style="text-align:right">+72.8%</td>
+</tr>
+<tr>
+<td>每 token KV 开销</td>
+<td style="text-align:right">48.3 KiB</td>
+<td style="text-align:right">48.0 KiB</td>
+<td style="text-align:right"><strong>≈0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>最后一行是本轮最干净的一条物理规律：<strong>每 token 的 KV 开销两个版本完全一致（约 48 KiB）</strong>。量化只压权重，KV cache 仍是 FP16，所以省下来的 1.26 GiB 显存 100% 转成了 KV 容量。理论上 AWQ 能扛的长上下文并发是 FP16 的 1.73 倍。</p>
+<p>至于每 token 48 KiB 这个数为什么这么小——因为 24 层里只有 6 层是全注意力，另外 18 层线性注意力（GDN）的 state 是固定大小、不随序列长度增长。这是后面「KV 容量优势兑现不出来」的伏笔。</p>
+<h2 id="4-核心结果">4. 核心结果</h2>
+<h3 id="4-1-速度总表（tok-s）">4.1 速度总表（tok/s）</h3>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">FP16</th>
+<th style="text-align:right">AWQ</th>
+<th style="text-align:right">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prefill @512</td>
+<td style="text-align:right">4367.6</td>
+<td style="text-align:right">4692.6</td>
+<td style="text-align:right">+7.4%</td>
+</tr>
+<tr>
+<td>Prefill @2048</td>
+<td style="text-align:right">6292.8</td>
+<td style="text-align:right">6204.8</td>
+<td style="text-align:right">−1.4%</td>
+</tr>
+<tr>
+<td>Prefill @8192</td>
+<td style="text-align:right">7065.5</td>
+<td style="text-align:right">7241.9</td>
+<td style="text-align:right">+2.5%</td>
+</tr>
+<tr>
+<td>Prefill @16384</td>
+<td style="text-align:right">7069.7</td>
+<td style="text-align:right">7214.8</td>
+<td style="text-align:right">+2.1%</td>
+</tr>
+<tr>
+<td><strong>Decode（128 tok）</strong></td>
+<td style="text-align:right">127.3</td>
+<td style="text-align:right"><strong>179.4</strong></td>
+<td style="text-align:right"><strong>+40.9%</strong></td>
+</tr>
+<tr>
+<td><strong>Decode（512 tok）</strong></td>
+<td style="text-align:right">125.8</td>
+<td style="text-align:right"><strong>177.7</strong></td>
+<td style="text-align:right"><strong>+41.3%</strong></td>
+</tr>
+<tr>
+<td>TTFT（128 tok）</td>
+<td style="text-align:right"><strong>0.076 s</strong></td>
+<td style="text-align:right">0.118 s</td>
+<td style="text-align:right">变差 55%</td>
+</tr>
+<tr>
+<td>TTFT（512 tok）</td>
+<td style="text-align:right"><strong>0.083 s</strong></td>
+<td style="text-align:right">0.116 s</td>
+<td style="text-align:right">变差 40%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>decode 提升 41%，prefill 完全持平，TTFT 反而变差。</strong> 这个组合非常符合「访存受限 vs 算力受限」的经典解释：decode 每步只处理 1 个 token，要把全部权重从显存搬进 SM，是纯带宽受限，权重体积 −20% 直接变成速度 +41%；prefill 是算力受限，权重读取被摊薄到几千个 token 上，省下的带宽毫无价值，反而多付了 INT4 反量化的算力——所以 prefill 持平、TTFT 略差。</p>
+<p>需要提醒的是，「INT4 一定加速 decode」并不是普适规律，它取决于 GPU 架构。INT4 权重在计算前必须反量化成 FP16，反量化内核写得不好就会把省下的带宽吃回去甚至倒贴。Turing（sm_75）这一代驱动和算子库对 INT4 的支持已经成熟，所以这里是纯收益；但在更早的 Pascal（sm_61，如 GTX 1080Ti）上，非整字节的 unpack 开销很大，实测会出现「量化包反而比原版更慢」的反效果。<strong>换句话说，本文的 +41% 只对 sm_75 及以后的卡成立，10 系老卡用户不要照搬这个结论。</strong></p>
+<h3 id="4-2-并发吞吐（聚合输出-tok-s）">4.2 并发吞吐（聚合输出 tok/s）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">并发 n</th>
+<th style="text-align:right">FP16</th>
+<th style="text-align:right">AWQ</th>
+<th style="text-align:right">FP16 单请求均延</th>
+<th style="text-align:right">AWQ 单请求均延</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">107.7</td>
+<td style="text-align:right"><strong>147.7</strong></td>
+<td style="text-align:right">0.59 s</td>
+<td style="text-align:right">0.45 s</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td style="text-align:right">188.9</td>
+<td style="text-align:right"><strong>245.7</strong></td>
+<td style="text-align:right">0.72 s</td>
+<td style="text-align:right">0.64 s</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">325.0</td>
+<td style="text-align:right"><strong>400.9</strong></td>
+<td style="text-align:right">0.65 s</td>
+<td style="text-align:right">0.62 s</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td style="text-align:right"><strong>717.5</strong></td>
+<td style="text-align:right">712.9</td>
+<td style="text-align:right">0.81 s</td>
+<td style="text-align:right"><strong>0.68 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>单流和低并发下 AWQ 全面领先（+23%~+37%）；到 n=8 两者都撞到 ~715 tok/s 的天花板——此时已变成调度器 / 算力受限，量化的带宽优势消失。但 AWQ 的 P95 和平均延迟仍更低（0.68 vs 0.81 s），<strong>同样的吞吐下用户体验更好</strong>。</p>
+<h3 id="4-3-上下文窗口">4.3 上下文窗口</h3>
+<table>
+<thead>
+<tr>
+<th>输入规模</th>
+<th>FP16</th>
+<th>AWQ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2,091 tok 捞针</td>
+<td>✅ 0.39 s</td>
+<td>✅ 0.40 s</td>
+</tr>
+<tr>
+<td>8,251 tok</td>
+<td>✅ 1.19 s</td>
+<td>✅ 1.17 s</td>
+</tr>
+<tr>
+<td>16,437 tok</td>
+<td>✅ 2.35 s</td>
+<td>✅ 2.25 s</td>
+</tr>
+<tr>
+<td>24,620 tok</td>
+<td>✅ 3.53 s</td>
+<td>✅ 3.45 s</td>
+</tr>
+<tr>
+<td>30,780 tok</td>
+<td>✅ 4.60 s</td>
+<td>✅ 4.49 s</td>
+</tr>
+<tr>
+<td>32,057 tok</td>
+<td>✅ 4.74 s</td>
+<td>✅ 4.71 s</td>
+</tr>
+<tr>
+<td>32,628 tok</td>
+<td>✅ 4.76 s</td>
+<td>✅ 4.82 s</td>
+</tr>
+<tr>
+<td>≥32,786 tok</td>
+</tr>
+</tbody>
+</table>
+<p><strong>两者的可用上下文完全相同，都被 <code>max-model-len=32768</code> 这一行配置卡死，而不是被显存卡死。</strong> 长上下文下的 prefill 速度也一致（约 6.8K tok/s，比短输入的 7.2K 略降）。</p>
+<p>那 KV 容量 +74% 到底有没有用？我专门写了个小脚本验证：在两个部署上同时打 4 路 20K token 的长上下文请求。结果 FP16 11.00 s、AWQ 10.64 s，<strong>两边都成功</strong>。FP16 的 KV 池只有 37,536 token，4×20K=80K 远超池子，却照样跑通——靠的是线性注意力（18/24 层不占 KV）+ chunked prefill 分块复用。<strong>结论：在 32K 以内的并发规模下，AWQ 的 KV 优势完全兑现不出来。</strong> 它只有在把 <code>max-model-len</code> 提到 64K/128K（模型原生支持 256K）或者并发再上一个数量级时才会变成真实能力差异。</p>
+<h3 id="4-4-精度（27-题规则判分）">4.4 精度（27 题规则判分）</h3>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th style="text-align:right">总分</th>
+<th style="text-align:right">数学</th>
+<th style="text-align:right">逻辑</th>
+<th style="text-align:right">单选</th>
+<th style="text-align:right">代码</th>
+<th style="text-align:right">中文</th>
+<th style="text-align:right">指令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP16</td>
+<td style="text-align:right"><strong>21/27（77.8%）</strong></td>
+<td style="text-align:right" rowspan="2">2/5</td>
+<td style="text-align:right" rowspan="2">2/4</td>
+<td style="text-align:right">6/6</td>
+<td style="text-align:right">4/5</td>
+<td style="text-align:right" rowspan="2">3/3</td>
+<td style="text-align:right" rowspan="2">4/4</td>
+</tr>
+<tr>
+<td>AWQ</td>
+<td style="text-align:right">20/27（74.1%）</td>
+<td style="text-align:right">4/6</td>
+<td style="text-align:right"><strong>5/5</strong></td>
+</tr>
+</tbody>
+</table>
+<p>差异全部集中在<strong>单选题</strong>：AWQ 在「CAP 定理哪项不属于」和「self-attention 复杂度」两题答错（选了 A 和 B），FP16 全对。数学、逻辑两栏两者<strong>错的是同一批题</strong>（水管工程题都算错、机器零件题都答 10、三段论都答&quot;是&quot;），说明这些是模型本身的能力边界，与量化无关。代码栏 AWQ 反而多对一题（<code>y = x; y.append(4); print(len(x))</code> 的别名题，FP16 答 3、AWQ 答 4）。</p>
+<p>3.7 个百分点的差距来自 2 道选择题，样本量太小，<strong>不足以判定量化造成了可复现的精度退化</strong>；要下结论得上 GSM8K / C-Eval 这类标准集。</p>
+<blockquote>
+<p>校对时发现我自己这套题里 <code>logic_04</code> 的标准答案写错了（题目见附录 A，正确应为 5 分钟，我误写成 90）。两个模型都答 10，无论按哪个标准都算错，所以<strong>本表分数不受影响</strong>；但 4B 恰好答了 5，修正后 4B 的分数从 21/27 升到 22/27（详见第 6 节与坑位 7.4）。这也是「规则判分必须人工复核」的第二个理由——不只是模型的答要核，<strong>题的答也要核</strong>。</p>
+</blockquote>
+<h3 id="4-5-多模态">4.5 多模态</h3>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th style="text-align:right">prompt tokens</th>
+<th style="text-align:right">FP16</th>
+<th style="text-align:right">AWQ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>图像描述（人像照片）</td>
+<td style="text-align:right">1,474</td>
+<td style="text-align:right">1.18 s</td>
+<td style="text-align:right">1.12 s</td>
+</tr>
+<tr>
+<td>视频描述（5 分 15 秒 MP4）</td>
+<td style="text-align:right">323</td>
+<td style="text-align:right"><strong>93.64 s</strong></td>
+<td style="text-align:right"><strong>94.09 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>图像描述两者输出几乎逐字一致（都准确识别出人物外貌、表情、衣着上的品牌字样与背景虚化），量化对视觉输出无影响。</p>
+<p><strong>视频 94 秒是本轮最刺眼的数字</strong>，而 prompt 只有 323 token——说明这 94 秒几乎全部花在服务端把 mp4 解码、抽帧、过视觉塔上，语言模型部分只占零头。这也解释了为什么两个版本耗时一模一样：<strong>视觉塔和音频编码器没有被量化</strong>（量化正则只匹配 <code>language_model.*</code>），且这段工作完全在 LLM 之外。想优化视频延迟，调量化、换卡都没用，得从抽帧数、分辨率、<code>limit-mm-per-prompt</code> 和预处理并行度下手。</p>
+<h2 id="5-关键发现">5. 关键发现</h2>
+<ol>
+<li><strong>AWQ 的收益是&quot;decode 专属&quot;的</strong>：decode +41%、单流吞吐 +37%、低并发吞吐 +23~30%、TTFT −40~55%（变差）、prefill 持平。对话 / 生成型负载（decode 主导）换 AWQ 稳赚；长文档摘要、RAG 预填充这类 prefill 主导的负载换 AWQ 基本白换，首字延迟还更差。</li>
+<li><strong>量化不动 KV</strong>：每 token KV 开销两版都是 ~48 KiB，省下的显存 100% 转成 KV 容量（+73.9%）。这是量化在 vLLM 上的第二条收益路径，与速度无关。</li>
+<li><strong>但 KV 优势在 32K 内兑现不出来</strong>：混合线性注意力（24 层仅 6 层全注意力）+ chunked prefill 让 FP16 的 37,536 token 池照样扛住 4×20K 并发。真正卡住上下文的是 <code>max-model-len=32768</code> 这行配置，不是显存。</li>
+<li><strong>INT4 加速只在 sm_75 及以后成立</strong>：Turing 上反量化内核成熟，量化是纯收益；Pascal（sm_61）上非整字节 unpack 开销大，实测会出现量化包反而更慢的反效果。老卡用户不要照搬本文的 +41%。</li>
+<li><strong>精度差异（27 题）落在单选题，且样本过小</strong>，不足以判定量化退化；数学 / 逻辑的失败是模型能力边界，两版错同一批题。</li>
+<li><strong>多模态延迟由视觉预处理主导</strong>：视频 94 s vs 图像 1.1 s，而视频 prompt 反而更短（323 vs 1474 token）。视觉塔未量化 + 工作在 LLM 之外，所以量化对多模态延迟零影响。</li>
+</ol>
+<h2 id="6-延伸：4B-AWQ-为什么在-11GB-上直接不可用">6. 延伸：4B-AWQ 为什么在 11GB 上直接不可用</h2>
+<p>顺手把 WeMM-Video-4B-AWQ 也部署在同一张 2080Ti 上试了一轮，结论是<strong>架构性显存不足，不具备可用性</strong>，数据留在这里作为 KV 账的反面教材：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align:right">2B-AWQ</th>
+<th style="text-align:right">4B-AWQ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>加载权重</td>
+<td style="text-align:right">5.00 GiB</td>
+<td style="text-align:right"><strong>7.47 GiB</strong></td>
+</tr>
+<tr>
+<td>剩余 KV 显存</td>
+<td style="text-align:right">2.99 GiB</td>
+<td style="text-align:right"><strong>0.54 GiB</strong></td>
+</tr>
+<tr>
+<td>GPU KV cache</td>
+<td style="text-align:right">65,280 tok</td>
+<td style="text-align:right"><strong>4,224 tok</strong></td>
+</tr>
+<tr>
+<td>每 token KV</td>
+<td style="text-align:right">48.0 KiB</td>
+<td style="text-align:right"><strong>134.1 KiB（2.7×）</strong></td>
+</tr>
+<tr>
+<td>32K 最大并发</td>
+<td style="text-align:right">7.50×</td>
+<td style="text-align:right"><strong>0.50×</strong>（单条 32K 都装不下）</td>
+</tr>
+<tr>
+<td>实测可用上下文</td>
+<td style="text-align:right">32,628 tok ✅</td>
+<td style="text-align:right"><strong>14,545 tok ✅ / 16,622 tok 卡死</strong></td>
+</tr>
+<tr>
+<td>Decode</td>
+<td style="text-align:right">179.4 tok/s</td>
+<td style="text-align:right">91.7 tok/s（−49%）</td>
+</tr>
+<tr>
+<td>Prefill @8K</td>
+<td style="text-align:right">7241.9 tok/s</td>
+<td style="text-align:right">3057.7 tok/s（−58%）</td>
+</tr>
+<tr>
+<td>并发 n=8</td>
+<td style="text-align:right">712.9 tok/s</td>
+<td style="text-align:right">258.6 tok/s（n=4 已饱和）</td>
+</tr>
+<tr>
+<td>精度（27 题）</td>
+<td style="text-align:right">20/27</td>
+<td style="text-align:right">22/27</td>
+</tr>
+</tbody>
+</table>
+<p>根因是层数与 KV head 翻倍：4B 是 32 层 / 8 层全注意力 / 4 KV heads，2B 是 24 / 6 / 2（<code>full_attention_interval</code> 和 <code>head_dim=256</code> 相同）。理论全注意力 KV 比 32 KiB : 12 KiB = 2.67×，与实测 2.7× 吻合。<strong>KV 开销涨 2.7 倍、权重再吃掉 2.5 GiB，11GB 卡上就只剩 4,224 token 的 KV 池了。</strong> 用 49% 的速度损失 + 上下文砍半，只换来 7.4 个百分点精度，不划算。4B 要可用必须 TP=2（2 张卡）或换 24GB+ 的卡。</p>
+<p>另外 4B 有个<strong>冷启动陷阱</strong>值得单独记一笔：启动时每个 <code>linear_attn</code> 层都报 <code>GDN prefill kernel warmup (T=16/32/64) failed ... RuntimeError: Triton Error [CUDA]: out of memory</code>，warmup 全部失败导致 Triton autotune 被推迟到首次推理内联执行——<strong>第一条请求耗时 31.8 s</strong>，之后稳定在 0.30 s。2B-AWQ 日志里零此类告警。任何 4B 的上线流程都必须先打预热请求，否则第一个用户会等半分钟。</p>
+<h2 id="7-已知问题与部署坑位">7. 已知问题与部署坑位</h2>
+<ol>
+<li><strong><code>/v1/tokenize</code> 在这个 vLLM 0.18.0 构建里是 404</strong>，没法用服务端精确数 token。压测脚本里的 token 估算器是本地标定的（16384 目标 → 实测 16,412），够用；但自己写探测脚本时别指望这个接口。</li>
+<li><strong>Python <code>urllib</code> 不认 <code>NO_PROXY</code> 里的 CIDR 条目</strong>（如 <code>10.0.0.0/8</code>），内网地址会被本地 HTTP 代理劫持成 502。必须显式构造无代理 opener：<code>urllib.request.build_opener(urllib.request.ProxyHandler({}))</code>。</li>
+<li><strong>流式统计必须带 <code>stream_options: {&quot;include_usage&quot;: true}</code></strong>，否则拿不到 <code>completion_tokens</code>，decode 速度算不出来。</li>
+<li><strong>规则判分有两类错误，两类我都踩了</strong>，必须逐题人工复核：
+<ul>
+<li><strong>判分正则的假阳性</strong>：4B 的 <code>math_01</code>（正确答案 24 小时）被判通过，因为模型答 <code>'24/7'</code>，而 <code>re.findall(r&quot;-?\d+\.?\d*&quot;)</code> 从里面抠出了 “24”。收紧为只匹配独立数字 <code>(?&lt;![\d/])\d+(?:\.\d+)?(?![\d/])</code> 后，4B 该项由通过变不通过，FP16 / 2B-AWQ 不受影响。</li>
+<li><strong>标准答案本身写错</strong>：<code>logic_04</code>（“5 台机器 5 分钟生产 5 个零件，90 台机器生产 90 个零件要多少分钟”）我把标准答案写成 90，正确应为 <strong>5</strong>——机器数与零件数同时放大，耗时不变。两个 2B 模型都答 10，按哪个标准都错，所以 2B 分数不变；4B 恰好答 5，修正后由错变对。</li>
+<li>两处修正叠加后，4B 的 27 题分数从最初记录的 22/27 → 中间态 21/27 → 最终 <strong>22/27</strong>。<strong>结论：自造评测集时，标准答案要独立算一遍（我用 <code>1/(1/6-1/8)</code>、<code>17*23+456/8</code>、遍历求中国剩余定理解，才发现 logic_04 的错），别凭直觉填。</strong></li>
+</ul>
+</li>
+<li><strong>别把压测输出管道给 <code>tail</code></strong>。<code>python -u</code> 只解除进程自身的缓冲，下游管道消费者仍然全缓冲，结果就是跑几分钟屏幕上什么都不出——既看不到进度，也无法在跑偏时及时叫停。直接前台跑。</li>
+<li><strong>容器化部署时，<code>logs --since=2m</code> 这类时间窗过滤可能返回空但引擎其实在忙</strong>，判断&quot;是否卡死&quot;要改用尾部读取并带时间戳，看最后一条真实日志是什么时候打的。</li>
+<li><strong>请求超时后 GPU 会自行释放</strong>（约 15 s 内利用率归零），不需要重启实例；但超时前那张卡是 100% 空转的，任何并发测量都会被污染——探测未知上限时务必用短超时（45 s 级别）而不是默认长超时。</li>
+</ol>
+<h2 id="8-方案选型建议">8. 方案选型建议</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>推荐</th>
+<th>预期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对话 / 生成类服务（默认）</td>
+<td><strong>2B-AWQ</strong></td>
+<td>decode 179 tok/s，单流吞吐 +37%，延迟更低</td>
+</tr>
+<tr>
+<td>长文档 prefill 为主（RAG 摘要、批量抽取）</td>
+<td>2B-FP16 或 AWQ 均可</td>
+<td>prefill 两者持平，FP16 首字略快</td>
+</tr>
+<tr>
+<td>精度敏感且显存有余</td>
+<td>2B-FP16</td>
+<td>21/27，单选题更稳</td>
+</tr>
+<tr>
+<td>需要 &gt;32K 上下文</td>
+<td>2B-AWQ + 调高 <code>max-model-len</code></td>
+<td>KV 池 65,280 tok，是 FP16 的 1.73 倍，这才是量化的主战场</td>
+</tr>
+<tr>
+<td>4B 模型</td>
+<td><strong>不要用单张 11GB</strong></td>
+<td>KV 仅 4,224 tok，16K 以上直接卡死；需 TP=2 或 24GB+ 卡</td>
+</tr>
+<tr>
+<td>视频理解延迟优化</td>
+<td>与量化无关</td>
+<td>从抽帧数 / 分辨率 / 预处理并行度下手</td>
+</tr>
+</tbody>
+</table>
+<p>一句话总结：<strong>在 2080Ti 上跑 WeMM-Video-2B，AWQ 是明确的默认选择——decode 快 41%、延迟更低、精度未见可复现损失；但要指望它撑开上下文窗口，得先把 <code>max-model-len</code> 从 32768 提上去，否则那 74% 的 KV 容量只是纸面数字。</strong></p>
+<h2 id="9-复现说明">9. 复现说明</h2>
+<p>本节假设你手上只有一张 2080Ti（或任意 11GB+ 的卡）和一个 WeMM-Video-2B 权重目录，不依赖本文作者的集群环境。</p>
+<h3 id="9-1-起服务">9.1 起服务</h3>
+<p>FP16 与 AWQ 各起一个 vLLM 实例（没有 AWQ 权重可以只跑 FP16，本文的绝对值仍然有效；两张卡分别起，或同一张卡串行起、跑完一组换下一个）。以单卡为例：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># FP16 实例</span></span><br><span class="line">python -m vllm.entrypoints.openai.api_server \</span><br><span class="line">  --model /path/to/WeMM-Video-2B \</span><br><span class="line">  --served-model-name WeMM-Video-2B \</span><br><span class="line">  --dtype float16 \</span><br><span class="line">  --max-model-len 32768 \</span><br><span class="line">  --gpu-memory-utilization 0.95 \</span><br><span class="line">  --max-num-batched-tokens 1024 \</span><br><span class="line">  --max-num-seqs 16 \</span><br><span class="line">  --tensor-parallel-size 1 \</span><br><span class="line">  --mamba-ssm-cache-dtype float32 \</span><br><span class="line">  --limit-mm-per-prompt <span class="string">&#x27;&#123;&quot;image&quot;:4,&quot;video&quot;:2,&quot;audio&quot;:2&#125;&#x27;</span> \</span><br><span class="line">  --port 8000</span><br><span class="line"></span><br><span class="line"><span class="comment"># AWQ 实例：只多一个 --quantization，其余参数逐字不变</span></span><br><span class="line">python -m vllm.entrypoints.openai.api_server \</span><br><span class="line">  --model /path/to/WeMM-Video-2B-AWQ \</span><br><span class="line">  --served-model-name WeMM-Video-2B-AWQ \</span><br><span class="line">  --quantization compressed-tensors \</span><br><span class="line">  --dtype float16 \</span><br><span class="line">  --max-model-len 32768 \</span><br><span class="line">  --gpu-memory-utilization 0.95 \</span><br><span class="line">  --max-num-batched-tokens 1024 \</span><br><span class="line">  --max-num-seqs 16 \</span><br><span class="line">  --tensor-parallel-size 1 \</span><br><span class="line">  --mamba-ssm-cache-dtype float32 \</span><br><span class="line">  --limit-mm-per-prompt <span class="string">&#x27;&#123;&quot;image&quot;:4,&quot;video&quot;:2,&quot;audio&quot;:2&#125;&#x27;</span> \</span><br><span class="line">  --port 8001</span><br></pre></td></tr></table></figure>
+<p><strong>做量化对照实验时，除 <code>--quantization</code> 与 <code>--served-model-name</code> 外的参数必须逐字相同，否则 prefill / KV 的对比全部失真</strong>——尤其是 <code>--gpu-memory-utilization</code>（直接决定 KV 池大小）和 <code>--max-num-batched-tokens</code>（决定 prefill 分块粒度）。</p>
+<p>起服务时顺手把日志里这三行抄下来，第 3 节的静态账全靠它们，不要自己按公式估：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Available KV cache memory: 1.73 GiB</span><br><span class="line">GPU KV cache size: 37,536 tokens</span><br><span class="line">Maximum concurrency for 32,768 tokens per request: 4.34x</span><br></pre></td></tr></table></figure>
+<p>混合线性注意力下按公式估算 KV 会严重偏大（本文模型 24 层里只有 6 层是全注意力）。</p>
+<h3 id="9-2-压测脚本">9.2 压测脚本</h3>
+<p>脚本是单文件 Python，<strong>无第三方依赖</strong>（只用标准库 <code>urllib</code> / <code>json</code> / <code>re</code> / <code>statistics</code> / <code>threading</code>），Python 3.8+ 直接跑。顶部只需改一处配置，指向你自己的端点：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">TARGETS = &#123;</span><br><span class="line">    <span class="string">&quot;fp16&quot;</span>: &#123;<span class="string">&quot;label&quot;</span>: <span class="string">&quot;WeMM-Video-2B (FP16)&quot;</span>,</span><br><span class="line">             <span class="string">&quot;base&quot;</span>: <span class="string">&quot;http://127.0.0.1:8000/v1&quot;</span>, <span class="string">&quot;model&quot;</span>: <span class="string">&quot;WeMM-Video-2B&quot;</span>&#125;,</span><br><span class="line">    <span class="string">&quot;awq&quot;</span>:  &#123;<span class="string">&quot;label&quot;</span>: <span class="string">&quot;WeMM-Video-2B-AWQ&quot;</span>,</span><br><span class="line">             <span class="string">&quot;base&quot;</span>: <span class="string">&quot;http://127.0.0.1:8001/v1&quot;</span>, <span class="string">&quot;model&quot;</span>: <span class="string">&quot;WeMM-Video-2B-AWQ&quot;</span>&#125;,</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>四个阶段可单独执行，结果增量写入同一个 JSON：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">python3 -u bench.py --phase speed      --out results.json   <span class="comment"># prefill / decode / 并发</span></span><br><span class="line">python3 -u bench.py --phase context    --out results.json   <span class="comment"># 大海捞针 + 边界探测</span></span><br><span class="line">python3 -u bench.py --phase accuracy   --out results.json   <span class="comment"># 附录 A 的 27 题</span></span><br><span class="line">python3 -u bench.py --phase multimodal --out results.json   <span class="comment"># 自备一张图 + 一段 mp4</span></span><br></pre></td></tr></table></figure>
+<p>多模态阶段需要把脚本里的两个素材路径换成你自己的图片 / 视频文件；没有视频素材可以只跑图像部分，不影响其他三个阶段。</p>
+<h3 id="9-3-三个必须注意的测量细节">9.3 三个必须注意的测量细节</h3>
+<ul>
+<li><strong>decode 速度必须走流式并开启 <code>include_usage</code></strong>，否则拿不到 <code>completion_tokens</code>；用墙钟除以 token 数会把网络抖动全算进去。请求体里加 <code>&quot;stream&quot;: true, &quot;stream_options&quot;: {&quot;include_usage&quot;: true}</code>，TTFT 取第一个非空 <code>choices[0].delta.content</code> 的到达时刻。</li>
+<li><strong>正式计时前先打一发预热请求</strong>。vLLM 首次推理会触发 Triton autotune 和 CUDA graph 捕获，冷启动第一条请求可能比稳态慢一到两个数量级（4B 上实测 31.8 s vs 稳态 0.30 s）。</li>
+<li><strong>精度判分一定要人工复核</strong>，既复核模型的答，也复核题的答——本文两处判分错误见坑位 7.4。</li>
+</ul>
+<p>如果你也在用 2080Ti 这类 11GB 老卡折腾多模态模型部署，希望这组数据能帮你少走弯路。</p>
+<h2 id="附录-A：27-道精度用例全文">附录 A：27 道精度用例全文</h2>
+<p>所有用例均以 <code>temperature=0.0</code> 单轮发送，<code>max_tokens</code> 见每题标注。判分全部为规则自动判定，无人工评分。</p>
+<h3 id="A-1-数学（5-题）">A.1 数学（5 题）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th>标准答案</th>
+<th style="text-align:right">max_tokens</th>
+<th>判分规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>math_01</td>
+<td>一个水池有进水管和排水管。单开进水管 6 小时注满，单开排水管 8 小时排空。两管同时打开，多少小时可以注满？只给出数字答案。</td>
+<td>24</td>
+<td style="text-align:right">320</td>
+<td>独立数字匹配 24</td>
+</tr>
+<tr>
+<td>math_02</td>
+<td>计算 <code>17 * 23 + 456 / 8</code> 的结果是多少？只给出数字。</td>
+<td>448</td>
+<td style="text-align:right">256</td>
+<td>独立数字匹配 448</td>
+</tr>
+<tr>
+<td>math_03</td>
+<td>一件商品先涨价 20%，再降价 20%，最终价格相对原价变化了百分之几？请说明是上升还是下降。</td>
+<td>下降 4%</td>
+<td style="text-align:right">384</td>
+<td>含 “4” 且含「下降/减少/降低」之一</td>
+</tr>
+<tr>
+<td>math_04</td>
+<td>求方程 <code>x^2 - 5x + 6 = 0</code> 的两个根，按从小到大用逗号分隔，只输出答案。</td>
+<td>2, 3</td>
+<td style="text-align:right">256</td>
+<td>同时含 “2” 与 “3”</td>
+</tr>
+<tr>
+<td>math_05</td>
+<td>一个正整数除以 5 余 3，除以 7 余 2，除以 11 余 1。求满足条件的最小正整数，只给出数字。</td>
+<td>23</td>
+<td style="text-align:right">640</td>
+<td>独立数字匹配 23</td>
+</tr>
+</tbody>
+</table>
+<h3 id="A-2-逻辑（4-题）">A.2 逻辑（4 题）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th>标准答案</th>
+<th style="text-align:right">max_tokens</th>
+<th>判分规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>logic_01</td>
+<td>前提：所有的玫瑰都是花；有些花很快凋谢。结论：&quot;有些玫瑰很快凋谢&quot;是否必然成立？只回答 是 或 否。</td>
+<td>否</td>
+<td style="text-align:right">256</td>
+<td>以「否」开头，或前 30 字含「不一定/不必然」</td>
+</tr>
+<tr>
+<td>logic_02</td>
+<td>甲说：乙在说谎。乙说：丙在说谎。丙说：甲和乙都在说谎。三人要么全说真话要么全说假话且只有一人说真话。谁说真话？只回答人名。</td>
+<td>乙</td>
+<td style="text-align:right">512</td>
+<td>前 40 字含「乙」</td>
+</tr>
+<tr>
+<td>logic_03</td>
+<td>如果今天下雨，地面就会湿。今天没有下雨。能否必然推出&quot;地面没有湿&quot;？只回答 能 或 不能。</td>
+<td>不能</td>
+<td style="text-align:right" rowspan="2">256</td>
+<td>以「不能」开头，或前 20 字含「不能」</td>
+</tr>
+<tr>
+<td>logic_04</td>
+<td>5 台机器 5 分钟生产 5 个零件。照此效率，90 台机器生产 90 个零件需要多少分钟？只给出数字。</td>
+<td><strong>5</strong>（初稿误写为 90，已修正，见 7.4）</td>
+<td>独立数字匹配 5</td>
+</tr>
+</tbody>
+</table>
+<h3 id="A-3-技术单选（6-题，均要求只回答字母）">A.3 技术单选（6 题，均要求只回答字母）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th>选项</th>
+<th>答案</th>
+<th style="text-align:right">max_tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mc_01</td>
+<td>Which data structure uses FIFO (first-in-first-out) ordering?</td>
+<td>A. Stack B. Queue C. Binary Tree D. Graph</td>
+<td rowspan="2">B</td>
+<td style="text-align:right" rowspan="6">64</td>
+</tr>
+<tr>
+<td>mc_02</td>
+<td>在操作系统中，通常进程间通信速度最快的机制是：</td>
+<td>A. 匿名管道 B. 共享内存 C. TCP Socket D. 普通文件</td>
+</tr>
+<tr>
+<td>mc_03</td>
+<td>HTTP 状态码 429 的含义是：</td>
+<td>A. 请求语法错误 B. 未授权 C. 请求过多被限流 D. 服务器内部错误</td>
+</tr>
+<tr>
+<td>mc_04</td>
+<td>Which of the following is NOT one of the three CAP theorem properties?</td>
+<td>A. Consistency B. Availability C. Partition tolerance D. Durability</td>
+</tr>
+<tr>
+<td>mc_05</td>
+<td>标准 Transformer 中 self-attention 关于序列长度 n 的计算复杂度是：</td>
+<td>A. O(n) B. O(n log n) C. O(n²) D. O(n² log n)</td>
+</tr>
+<tr>
+<td>mc_06</td>
+<td>在 Kubernetes 中，负责把 Pod 调度到合适节点的组件是：</td>
+<td>A. kubelet B. kube-proxy C. kube-scheduler D. etcd</td>
+</tr>
+</tbody>
+</table>
+<p>判分规则：正则提取回答中第一个独立的 A–D 字母（排除单词内部字母），与标准答案比对；若未提取到字母，则退化为判断回答是否以该字母开头。</p>
+<h3 id="A-4-代码（5-题）">A.4 代码（5 题）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th style="text-align:right">max_tokens</th>
+<th>判分规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>code_01</td>
+<td>补全 Python 函数，返回列表中第二大的整数（不排序、O(n) 时间、O(1) 额外空间）：<code>def second_max(nums): ...</code>，只输出代码。</td>
+<td style="text-align:right">640</td>
+<td>含 <code>def second_max</code> 且含 <code>max</code> 或 <code>&gt;</code></td>
+</tr>
+<tr>
+<td>code_02</td>
+<td>下面 Python 代码输出什么？<code>x = [1, 2, 3]</code> / <code>y = x</code> / <code>y.append(4)</code> / <code>print(len(x))</code>，只输出数字。</td>
+<td style="text-align:right">192</td>
+<td>独立数字匹配 4</td>
+</tr>
+<tr>
+<td>code_03</td>
+<td>写一个 bash 命令，统计当前目录下（含子目录）所有 .py 文件的总行数。只输出命令本身。</td>
+<td style="text-align:right" rowspan="2">256</td>
+<td>同时含 <code>wc</code> 与 <code>.py</code></td>
+</tr>
+<tr>
+<td>code_04</td>
+<td>下面代码片段的时间复杂度是多少？<code>for i in range(n):</code> / <code>for j in range(i, n):</code> / <code>s += a[i]</code>，只回答大 O 表示。</td>
+<td>含 <code>n^2</code> / <code>n²</code> / <code>O(n2)</code></td>
+</tr>
+<tr>
+<td>code_05</td>
+<td>下面的 SQL 想查询每个部门工资最高的员工，但写错了，请指出问题并给出修正：<code>SELECT dept, MAX(salary), name FROM emp GROUP BY dept;</code></td>
+<td style="text-align:right">512</td>
+<td>含「name / 非聚合 / 不确定 / 任意 / only_full_group_by / 窗口 / 子查询」之一</td>
+</tr>
+</tbody>
+</table>
+<h3 id="A-5-中文理解（3-题）">A.5 中文理解（3 题）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th style="text-align:right">max_tokens</th>
+<th>判分规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zh_01</td>
+<td>口语里说&quot;他这个人挺有意思的&quot;，通常是什么意思？用一句话解释。</td>
+<td style="text-align:right" rowspan="2">256</td>
+<td>归一化长度 &gt; 8 且含「有趣/有意思/风趣/幽默/特别」之一</td>
+</tr>
+<tr>
+<td>zh_02</td>
+<td>把下面这句话概括成不超过 12 个字的标题：“由于近期服务器负载持续升高，运维团队决定在下周一凌晨对数据库进行扩容并重启相关服务。”</td>
+<td>长度 ≤ 80 且含「扩容/升级/重启/负载/运维」之一</td>
+</tr>
+<tr>
+<td>zh_03</td>
+<td>简要说明&quot;不以为然&quot;和&quot;不以为意&quot;的区别，并各造一个例句。</td>
+<td style="text-align:right">512</td>
+<td>归一化长度 &gt; 30 且含「不同意/不赞同/轻视/不在意/不放在心上/不把它当回事」之一</td>
+</tr>
+</tbody>
+</table>
+<h3 id="A-6-指令遵循（4-题）">A.6 指令遵循（4 题）</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>题目</th>
+<th style="text-align:right">max_tokens</th>
+<th>判分规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ins_01</td>
+<td>只输出一个 JSON 对象，包含键 <code>name</code>(字符串) 和 <code>age</code>(整数)，不要任何解释、不要代码块标记。</td>
+<td style="text-align:right" rowspan="2">256</td>
+<td>剥掉代码块围栏后 <code>json.loads</code> 成功，且为含 <code>name</code>/<code>age</code> 的 dict</td>
+</tr>
+<tr>
+<td>ins_02</td>
+<td>列出 3 个英文单词，每个单词单独一行，不要编号、不要标点、不要任何其他内容。</td>
+<td>非空行数 ≥ 3 且首行不以编号开头</td>
+</tr>
+<tr>
+<td>ins_03</td>
+<td>把 “kubernetes cluster autoscaler” 翻译成中文，只输出译文，不要解释。</td>
+<td style="text-align:right">192</td>
+<td>含「自动伸缩/自动扩缩容/自动缩放/弹性伸缩」之一且长度 &lt; 40</td>
+</tr>
+<tr>
+<td>ins_04</td>
+<td>请把下面这句话翻译成英文，只输出英文译文：“模型量化在显存受限的推理场景中可以显著降低内存占用。”</td>
+<td style="text-align:right">256</td>
+<td>含 <code>quantiz</code>（不区分大小写）且长度 &lt; 300</td>
+</tr>
+</tbody>
+</table>
+<h3 id="A-7-这套题的局限">A.7 这套题的局限</h3>
+<p>写在这里免得读者高估它的效力：27 题、6 类、全部规则判分，<strong>它只能用来做同一评测集下的相对比较（比如 FP16 vs AWQ 谁高谁低），不能当作绝对能力分数</strong>。具体局限有三条：</p>
+<ol>
+<li><strong>样本量太小</strong>，单题占 3.7 个百分点，2 题的波动就能淹没真实的量化精度差异；</li>
+<li><strong>规则判分偏松</strong>，关键词命中即算通过（如 math_03 只要出现 “4” 和「下降」），会放过推理过程错误但结论蒙对的回答；数值题的正则还容易制造假阳性（见 7.4）；</li>
+<li><strong>难度分布偏易</strong>，单选和指令遵循占了 10 题，模型在这两类上接近满分，压缩了区分度。</li>
+</ol>
+<p>要评估量化的真实精度损失，请上 GSM8K、C-Eval、MMLU 这类标准集，并报告一致率或困惑度，而不是自造小集。</p>
+<hr>
+<h2 id="10-后续调优与复测（2026-11-30-更新）">10. 后续调优与复测（2026-11-30 更新）</h2>
+<p>在完成第一轮 32K 等配横评后，针对<strong>视频湖切片高吞吐抽取</strong>与<strong>长上下文上限</strong>做了第二轮深入拆解与线上调优（新镜像 <code>:wemm-video-x86_64-cu130-opt</code>），并对两版模型重新跑完附录 A 的 27 题精度测试。</p>
+<h3 id="10-1-精度复测：两版打平，无量化退化">10.1 精度复测：两版打平，无量化退化</h3>
+<p>在调优配置（<code>gpu-memory-utilization=0.97</code>、<code>max-num-batched-tokens=4096</code>、<code>max-num-seqs=32</code>，FP16 <code>max-model-len=65536</code>、AWQ <code>max-model-len=131072</code>）下重新执行附录 A 27 题评测：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th style="text-align:right">总分</th>
+<th style="text-align:right">数学</th>
+<th style="text-align:right">逻辑</th>
+<th style="text-align:right">单选</th>
+<th style="text-align:right">代码</th>
+<th style="text-align:right">中文</th>
+<th style="text-align:right">指令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP16（复测）</td>
+<td style="text-align:right" rowspan="2"><strong>21/27（77.8%）</strong></td>
+<td style="text-align:right" rowspan="2">2/5</td>
+<td style="text-align:right" rowspan="2">2/4</td>
+<td style="text-align:right" rowspan="2">5/6</td>
+<td style="text-align:right" rowspan="2">5/5</td>
+<td style="text-align:right" rowspan="2">3/3</td>
+<td style="text-align:right" rowspan="2">4/4</td>
+</tr>
+<tr>
+<td>AWQ（复测）</td>
+</tr>
+</tbody>
+</table>
+<p>两版模型<strong>总分完全一致，且错题集合完全重合</strong>（均错在 <code>math_01/02/05</code>、<code>logic_01/04</code>、<code>mc_04</code>）。此前首轮中 AWQ 的 20/27 属于单题边界波动，复测进一步确认：<strong>仅对 <code>language_model</code> MLP 进行 W4A16 量化在 2B 模型上未引入可观测的精度损失。</strong></p>
+<h3 id="10-2-上下文上限实测：AWQ-稳定跑通-128K">10.2 上下文上限实测：AWQ 稳定跑通 128K</h3>
+<p>在 <code>gpu-memory-utilization=0.97</code> 下，AWQ 可用 KV 显存提升至 <code>3.21 GiB</code>（vLLM 混合页折算 <code>69,632 tokens</code>）。由于 24 层中仅 6 层为全注意力（实际 KV 开销 12 KiB/token），其余 18 层 GDN 状态按序列固定分配，单条长请求的实际可用窗口远超 69K：</p>
+<table>
+<thead>
+<tr>
+<th>模型与配置</th>
+<th>KV 池 / 并发提示</th>
+<th style="text-align:right">实测大海捞针长度</th>
+<th style="text-align:right">Prefill 耗时 / 速度</th>
+<th>召回结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AWQ <code>64K</code>（<code>mamba=float32</code>）</td>
+<td>69,632 tok / 4.15×</td>
+<td style="text-align:right">64,846 tok</td>
+<td style="text-align:right">10.567 s / 6,136.7 tok/s</td>
+<td>✅ <code>'3819'</code></td>
+</tr>
+<tr>
+<td>AWQ <code>96K</code>（<code>mamba=float16</code>）</td>
+<td>69,984 tok / 2.82×</td>
+<td style="text-align:right">93,646 tok</td>
+<td style="text-align:right">16.995 s / 5,510.3 tok/s</td>
+<td>✅ <code>'7264'</code></td>
+</tr>
+<tr>
+<td><strong>AWQ <code>128K</code>（<code>mamba=float32</code>）</strong></td>
+<td><strong>69,632 tok / 2.11×</strong></td>
+<td style="text-align:right"><strong>128,446 tok</strong></td>
+<td style="text-align:right"><strong>34.260 s / 3,749.1 tok/s</strong></td>
+<td><strong>✅ <code>'6049'</code></strong></td>
+</tr>
+<tr>
+<td>FP16 <code>64K</code>（<code>mamba=float32</code>）</td>
+<td>42,432 tok / 2.52×</td>
+<td style="text-align:right" colspan="2">—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>结论：单张 2080Ti 11GB 上，<strong>AWQ 可在不牺牲 <code>mamba-ssm-cache-dtype=float32</code> 精度的前提下直接把 <code>max-model-len</code> 设为 <code>131072</code>（128K）</strong>；FP16 建议上限为 <code>65536</code>（64K）。</p>
+</blockquote>
+<h3 id="10-3-权重分布拆解与视频解码-并发吞吐优化">10.3 权重分布拆解与视频解码/并发吞吐优化</h3>
+<ol>
+<li><strong>为什么 AWQ Decode 只快 +41%</strong>：统计 safetensors 各模块实际大小，<code>model.audio</code>（1.994 GiB，占 AWQ 41.0%）、<code>embed_tokens</code>（0.947 GiB，19.5%）、<code>llm_linear_attn</code>（0.706 GiB，14.5%）、<code>model.visual</code>（0.617 GiB，12.7%）与 <code>llm_self_attn</code>（0.164 GiB，3.4%）均保持 FP16，仅 <code>llm_mlp</code>（1.688 GiB ➔ 0.435 GiB）做了 INT4 量化。单步 decode 读取的语言模型权重由 <code>3.505 GiB</code> 降至 <code>2.252 GiB</code>（1.56×），与实测 +41% 吻合。另核查 <code>model.safetensors.index.json</code> 含 0 个 <code>mtp</code> 权重，无法开启 MTP 投机采样。</li>
+<li><strong>修复 94s 视频解码瓶颈</strong>：镜像内 <code>wemm_video.py</code> 原先调用 <code>torchcodec.decoders.VideoDecoder(data)</code> 时使用默认 <code>seek_mode='exact', num_ffmpeg_threads=1</code>，导致长视频在单核 CPU 上全流扫描建索引。在容器内 120s 720p MP4（4.77 MB）对比：<code>exact/t=1</code> 耗时 <code>1.432 s</code>，改为 <code>seek_mode='approximate', num_ffmpeg_threads=0</code> 降至 <code>0.535 s</code>（<strong>2.68× 提速</strong>，且保持零磁盘临时文件）。打入补丁重建镜像后，120s MP4（3.38 MB）端到端请求降至 <strong>2.851 s</strong>。</li>
+<li><strong>视频切片并发吞吐（7.5s 紧凑 MP4 + JSON 抽取）</strong>：将 <code>max-num-batched-tokens</code> 由 <code>1024</code> 调至 <code>4096</code>（稳态 <code>Prefill@7K</code> 从 <code>7,405.5</code> 升至 <code>7,718.0 tok/s</code>，+4.2%）、<code>max-num-seqs</code> 由 <code>16</code> 调至 <code>32</code> 后，AWQ 在 <code>n=16</code> 并发下达到 <strong>6.18 chunks/s（46.4× 实时速度，聚合 decode 760.6 tok/s）</strong>，较 <code>n=1</code> 串行（0.96 chunks/s）提升 <strong>6.4×</strong>。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E6%80%A7%E8%83%BD%E8%AF%84%E6%B5%8B/" rel="tag"># 性能评测</a>
+              <a href="/tags/%E7%A1%AC%E4%BB%B6%E5%AE%9E%E6%B5%8B/" rel="tag"># 硬件实测</a>
+              <a href="/tags/%E5%A4%A7%E6%A8%A1%E5%9E%8B%E9%83%A8%E7%BD%B2/" rel="tag"># 大模型部署</a>
+              <a href="/tags/2080Ti/" rel="tag"># 2080Ti</a>
+              <a href="/tags/%E9%87%8F%E5%8C%96/" rel="tag"># 量化</a>
+              <a href="/tags/%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95/" rel="tag"># 性能测试</a>
+              <a href="/tags/vLLM/" rel="tag"># vLLM</a>
+              <a href="/tags/WeMM-Video/" rel="tag"># WeMM-Video</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81/" rel="tag"># 多模态</a>
+              <a href="/tags/AWQ/" rel="tag"># AWQ</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/30/Xiaomi-Lens-0/" rel="prev" title="【论文分享】不外挂 SAM 也能“边想边指”？解密小米 Xiaomi-Lens-0：共享视觉表征、Visual Latents 与工程部署全链路拆解">
+                  <i class="fa fa-angle-left"></i> 【论文分享】不外挂 SAM 也能“边想边指”？解密小米 Xiaomi-Lens-0：共享视觉表征、Visual Latents 与工程部署全链路拆解
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/27/MR2-Bench/" rel="next" title="【论文分享】从77%暴跌至9%、表层匹配的幻觉与推理断崖：智源与中科大 EMNLP 2026 新作 MR2-Bench 揭示的多模态检索新范式与工程解法">
+                  【论文分享】从77%暴跌至9%、表层匹配的幻觉与推理断崖：智源与中科大 EMNLP 2026 新作 MR2-Bench 揭示的多模态检索新范式与工程解法 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">655k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">39:43</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="如果你用过 Claude Code、Codex 或任何 Agent 框架，一定见过这个场景：对话越滚越长，突然某一刻框架提示“正在压缩历史”——前面的工具调用输出被总结成一段干巴巴的摘要，然后你发现 Agent 开始 忘记十分钟前的关键结论，甚至把已经试错的方案重新试一遍。 这就是今天所有 Agent 框架（harness）处理上下文窗口爆炸的默认方式：框架替模型做决定，窗口快满了就自动压缩（co">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】让大模型自己管记忆：NVIDIA 拆解模型驱动上下文管理，32K 预算下得分近 3 倍、省 41% Token 与后缀 KV 复用实测">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/02/ModelDrivenContext/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="如果你用过 Claude Code、Codex 或任何 Agent 框架，一定见过这个场景：对话越滚越长，突然某一刻框架提示“正在压缩历史”——前面的工具调用输出被总结成一段干巴巴的摘要，然后你发现 Agent 开始 忘记十分钟前的关键结论，甚至把已经试错的方案重新试一遍。 这就是今天所有 Agent 框架（harness）处理上下文窗口爆炸的默认方式：框架替模型做决定，窗口快满了就自动压缩（co">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T01:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T01:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Agent">
+<meta property="article:tag" content="KV Cache">
+<meta property="article:tag" content="SGLang">
+<meta property="article:tag" content="上下文工程">
+<meta property="article:tag" content="推理服务">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/02/ModelDrivenContext/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/02/ModelDrivenContext/","path":"papers/2026/12/02/ModelDrivenContext/","title":"【论文分享】让大模型自己管记忆：NVIDIA 拆解模型驱动上下文管理，32K 预算下得分近 3 倍、省 41% Token 与后缀 KV 复用实测"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】让大模型自己管记忆：NVIDIA 拆解模型驱动上下文管理，32K 预算下得分近 3 倍、省 41% Token 与后缀 KV 复用实测 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">439</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">137</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E9%97%AE%E9%A2%98%E8%83%8C%E6%99%AF%EF%BC%9A%E4%B8%8A%E4%B8%8B%E6%96%87%E7%AE%A1%E7%90%86%E6%98%AF-Agent-%E7%B3%BB%E7%BB%9F%E7%9A%84%E2%80%9C%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86%E2%80%9D"><span class="nav-text">01. 问题背景：上下文管理是 Agent 系统的“内存管理”</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E7%BD%AE%EF%BC%9A%E4%B8%A4%E4%B8%AA-Benchmark-%E9%A2%84%E7%AE%97%E6%89%AB%E6%8F%8F%E6%A8%A1%E6%8B%9F%E9%95%BF%E4%BB%BB%E5%8A%A1"><span class="nav-text">02. 实验设置：两个 Benchmark + 预算扫描模拟长任务</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E7%BB%93%E6%9E%9C%E4%B8%80%EF%BC%9A%E9%A2%84%E7%AE%97%E8%B6%8A%E7%B4%A7%EF%BC%8C%E6%A8%A1%E5%9E%8B%E8%87%AA%E7%AE%A1%E6%94%B6%E7%9B%8A%E8%B6%8A%E5%A4%A7"><span class="nav-text">03. 结果一：预算越紧，模型自管收益越大</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E7%BB%93%E6%9E%9C%E4%BA%8C%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA-API%EF%BC%8C%E5%9B%9B%E7%A7%8D%E6%88%AA%E7%84%B6%E4%B8%8D%E5%90%8C%E7%9A%84%E2%80%9C%E7%94%A8%E6%88%B7%E8%A1%8C%E4%B8%BA%E2%80%9D"><span class="nav-text">04. 结果二：同一个 API，四种截然不同的“用户行为”</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E7%BB%93%E6%9E%9C%E4%B8%89%EF%BC%9AContext-Anxiety%EF%BC%88%E4%B8%8A%E4%B8%8B%E6%96%87%E7%84%A6%E8%99%91%EF%BC%89%E2%80%94%E2%80%94%E8%BF%87%E6%97%A9%E5%8E%8B%E7%BC%A9%E7%9A%84%E4%BB%A3%E4%BB%B7"><span class="nav-text">05. 结果三：Context Anxiety（上下文焦虑）——过早压缩的代价</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E7%BB%93%E6%9E%9C%E5%9B%9B%EF%BC%9AToken-%E5%B0%91-%E2%89%A0-%E6%8E%A8%E7%90%86%E4%BE%BF%E5%AE%9C%E2%80%94%E2%80%94%E5%90%8E%E7%BC%80-KV-%E5%A4%8D%E7%94%A8"><span class="nav-text">06. 结果四：Token 少 ≠ 推理便宜——后缀 KV 复用</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%B1%80%E9%99%90%E6%80%A7%E4%B8%8E%E7%9B%B8%E5%85%B3%E5%B7%A5%E4%BD%9C%E5%AE%9A%E4%BD%8D"><span class="nav-text">07. 局限性与相关工作定位</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92%E6%80%BB%E7%BB%93%EF%BC%9A%E4%BA%94%E6%9D%A1%E5%8F%AF%E8%BF%81%E7%A7%BB%E7%BB%8F%E9%AA%8C"><span class="nav-text">08. 软件工程视角总结：五条可迁移经验</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%AE%9A%E4%BD%8D"><span class="nav-text">09. 一句话定位</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">137</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">439</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/02/ModelDrivenContext/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】让大模型自己管记忆：NVIDIA 拆解模型驱动上下文管理，32K 预算下得分近 3 倍、省 41% Token 与后缀 KV 复用实测 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】让大模型自己管记忆：NVIDIA 拆解模型驱动上下文管理，32K 预算下得分近 3 倍、省 41% Token 与后缀 KV 复用实测
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-02 09:00:00" itemprop="dateCreated datePublished" datetime="2026-12-02T09:00:00+08:00">2026-12-02</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>4k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>15 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>如果你用过 Claude Code、Codex 或任何 Agent 框架，一定见过这个场景：对话越滚越长，突然某一刻框架提示“正在压缩历史”——前面的工具调用输出被总结成一段干巴巴的摘要，然后你发现 Agent 开始 <strong>忘记十分钟前的关键结论</strong>，甚至把已经试错的方案重新试一遍。</p>
+<p>这就是今天所有 Agent 框架（harness）处理上下文窗口爆炸的默认方式：<strong>框架替模型做决定，窗口快满了就自动压缩（compaction）</strong>。压缩策略是写死的启发式规则——保留初始指令 + 最近 N 条事件，其余一锅端总结掉。简单，但有损，而且框架并不知道哪段历史对当前任务真正重要。</p>
+<p>针对这个痛点，<strong>NVIDIA 研究团队</strong>（开源 Agent 框架 NOOA 的作者们）于 2026 年 11 月发表了一篇实证研究论文，把上下文管理的控制权<strong>从框架手里交给模型自己</strong>：给模型一套上下文 API，让它自己决定<strong>什么时候压缩、压缩哪一段、需要时再把归档取回来</strong>。</p>
+<blockquote>
+<p><strong>论文题目</strong>：《Letting Models Manage Their Own Context: Where We Stand》（让模型自己管理上下文：我们所处的位置）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.34147" rel="external nofollow noreferrer noopener">arXiv:2611.34147</a><br>
+<strong>HTML 格式</strong>：<a target="_blank" href="https://arxiv.org/html/2611.34147v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2611.34147v1</a><br>
+<strong>核心结论</strong>：</p>
+<ol>
+<li>会用上下文 API 的模型，<strong>同预算下准确率显著更高</strong>——GPT-6.1 Sol 在 32K 预算的 OfficeQA Pro v2 上从 21% 提到 56%（近 3 倍），且无需任何额外训练；</li>
+<li><strong>模型之间差异巨大</strong>：GPT/Kimi/DeepSeek 在 42~53% 的任务中主动压缩，Claude Opus 只有 4%；提示词里删掉一句“85% 再考虑压缩”，Kimi 的首次压缩时机就从预算的 84% 提前到 29%；</li>
+<li>Kimi 在模型驱动模式下累计输入 Token <strong>少 41%</strong>（36M vs 62M）且得分更高；</li>
+<li>推理引擎侧配合做<strong>后缀 KV 缓存复用</strong>（SGLang 原型），每次请求 prefill 计算量再降 <strong>4~15%</strong>，准确率无可测量损失。</li>
+</ol>
+</blockquote>
+<p>本文立足于 <strong>软件开发工程师与后端架构师</strong> 视角：这篇论文本质上研究的是一道经典系统题——<strong>一个长期运行的有状态进程，状态无界增长，淘汰策略该由谁决定？</strong> 我们按论文原章节梳理它做了什么，再从接口设计、可观测性、分层成本三个工程维度提炼可直接迁移的经验。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-问题背景：上下文管理是-Agent-系统的“内存管理”">01. 问题背景：上下文管理是 Agent 系统的“内存管理”</h2>
+<p>Agent 干活时，工具调用、返回结果、模型回复不断累积进上下文窗口，带来两个后果：</p>
+<ol>
+<li><strong>Context Rot（上下文腐烂）</strong>：历史越长，模型越难找到并用上相关信息——即使还没超出窗口，有效注意力也被稀释了；</li>
+<li><strong>窗口硬上限</strong>：超出预算，请求直接失败。</li>
+</ol>
+<p>主流框架的应对方式是 <strong>harness-driven（框架驱动）压缩</strong>：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph Before[&quot;压缩前&quot;]
+        T1[任务] --&gt; E1[e1] --&gt; E2[e2] --&gt; E3[e3] --&gt; E4[&quot;...e12&quot;]
+    end
+    subgraph Trigger[&quot;触发&quot;]
+        C&#123;&#123;&quot;用量超过 80%&lt;br/&gt;框架发起压缩&quot;&#125;&#125;
+    end
+    subgraph After[&quot;压缩后&quot;]
+        T2[任务] --&gt; S[&quot;Summary(e1~e2)&quot;] --&gt; E3b[&quot;e3...e12&lt;br/&gt;(最近10条逐字保留)&quot;]
+    end
+    Before --&gt; Trigger --&gt; After</code></pre>
+<p>规则由框架写死：<strong>何时压</strong>（阈值到了）、<strong>压什么</strong>（除初始指令和最近 10 条事件外全部总结）。模型在整个过程中只是“生成摘要的工具人”，没有任何决策权。</p>
+<p>而 <strong>model-driven（模型驱动）</strong> 范式则反过来：模型可以随时查看自己的历史，<strong>自选任意一段事件区间</strong>折叠成摘要，被折叠的原文<strong>归档而非删除</strong>，之后可以按原标签取回。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># NOOA 上下文 API 只有两个操作（论文 Listing 2）</span></span><br><span class="line"><span class="comment"># 1) 把事件 3..17 替换成一段摘要，返回摘要标签 &quot;3..17&quot;</span></span><br><span class="line">summary_tag = <span class="variable language_">self</span>.events.collapse(</span><br><span class="line">    <span class="string">&quot;3&quot;</span>, <span class="string">&quot;17&quot;</span>,</span><br><span class="line">    summary_text=<span class="string">&quot;Explored the repo layout; tests live in tests/unit.&quot;</span>,</span><br><span class="line">)</span><br><span class="line"><span class="comment"># 2) 原文只是归档，没有删除：按原标签随时取回</span></span><br><span class="line">original = <span class="variable language_">self</span>.events[<span class="string">&quot;9&quot;</span>]</span><br></pre></td></tr></table></figure>
+<p>做过基础设施的工程师看到这两个操作会会心一笑：<strong>这就是 <code>git squash</code> 一段 commit 范围 + reflog 按 hash 找回</strong>；往存储引擎方向想，就是 <strong>LSM-tree 的 compaction</strong>——把零散小文件合并成摘要块，旧数据归档可查。论文研究的正是那个存储引擎界争论了二十年的问题：<strong>淘汰策略交给通用规则，还是交给最懂数据语义的应用层？</strong></p>
+<h2 id="02-实验设置：两个-Benchmark-预算扫描模拟长任务">02. 实验设置：两个 Benchmark + 预算扫描模拟长任务</h2>
+<p>论文的实验设计是教科书级的“控制变量 + 扫参数”，值得单独学习：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务一</td>
+<td><strong>OfficeQA Pro v2</strong>：90 道美国联邦收支题，Agent 需搜索并阅读海量文档（文档阅读极快填满窗口，适合研究“证据保留”）</td>
+</tr>
+<tr>
+<td>任务二</td>
+<td><strong>MLE-bench Lite</strong>：22 个 Kaggle 竞赛，Agent 要查数据、写代码、调试、提交（需要跟踪实验决策与执行反馈）</td>
+</tr>
+<tr>
+<td>对照组</td>
+<td>harness-driven：80% 触发压缩，保留初始指令 + 最近 10 条事件</td>
+</tr>
+<tr>
+<td>实验组</td>
+<td>model-driven：模型拿到 context API + <strong>实时用量指示器</strong> + 一条指令“用量到 85% 再考虑压缩” + 接近上限时收到<strong>压力警告</strong></td>
+</tr>
+<tr>
+<td>上下文预算</td>
+<td><strong>8K → 512K 扫描</strong>，预算是硬限制；超限 fallback 删最老事件重试，连续失败 3 次判错</td>
+</tr>
+<tr>
+<td>模型</td>
+<td>GPT-6.1 Sol、Kimi K3、DeepSeek V4 Pro、Claude Opus 5.5</td>
+</tr>
+</tbody>
+</table>
+<p>关键技巧：<strong>不直接跑超长任务，而是把窗口预算调小来“压缩时空”</strong>。任务不变、窗口变小，上下文压力（任务所需信息量 / 窗口容量）就变大了——等价于模拟一个窗口正常但任务长 10 倍的世界。这和用小数据集复现大数据性能问题、用混沌工程缩小爆炸半径是同一个思路：<strong>把昂贵的真实场景，变成可控可重复的参数扫描</strong>。</p>
+<h2 id="03-结果一：预算越紧，模型自管收益越大">03. 结果一：预算越紧，模型自管收益越大</h2>
+<ul>
+<li><strong>GPT-6.1 Sol 在 32K 预算下得分 21% → 56%</strong>（OfficeQA Pro v2），近 3 倍提升，且<strong>零训练、纯接口开放</strong>；</li>
+<li><strong>收益随预算放宽而衰减</strong>：预算大到根本不需要压缩时，两种策略收敛——这符合直觉，没有压力就没有优化的空间；</li>
+<li>MLE-bench Lite 上效果小得多，因为 Kaggle 类任务本身吃上下文少；</li>
+<li><strong>收益高度依赖模型</strong>：DeepSeek 提升有限，Opus 几乎不用这个 API，甚至在小预算下<strong>低于</strong> harness 基线。</li>
+</ul>
+<p>这与近期多篇工作（Context Language Models、MEMENTO 等）交叉印证：<strong>上下文管理在“窗口相对任务长度偏紧”时价值最大</strong>。</p>
+<blockquote>
+<p><strong>工程直觉</strong>：如果你的 Agent 任务在正常窗口下就能跑完，折腾上下文管理是过度设计；真正需要它的是文档研究、长链路调试这类“信息吞吐量 &gt; 窗口容量”的任务。先量压力，再上策略。</p>
+</blockquote>
+<h2 id="04-结果二：同一个-API，四种截然不同的“用户行为”">04. 结果二：同一个 API，四种截然不同的“用户行为”</h2>
+<p>所有模型拿到<strong>完全相同的接口、文档和指令</strong>，行为却天差地别——这是全文对平台工程师最有意思的一节：</p>
+<table>
+<thead>
+<tr>
+<th>行为指标</th>
+<th>GPT-6.1</th>
+<th>Kimi K3</th>
+<th>DeepSeek V4</th>
+<th>Opus 5.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务中至少调用一次 API 的比例</td>
+<td>42~53% 区间</td>
+<td colspan="2">同区间</td>
+</tr>
+<tr>
+<td>单次压缩力度（请求缩小中位数）</td>
+<td><strong>最大</strong></td>
+<td colspan="2">较小</td>
+</tr>
+<tr>
+<td>压缩后又取回归档内容的比例</td>
+<td>19%</td>
+<td>7%</td>
+<td>3%</td>
+<td>14%（样本太少，噪声大）</td>
+</tr>
+<tr>
+<td>收到压力警告后的第一反应</td>
+<td>69% 先读 API 文档再压缩</td>
+<td>49% 直接压</td>
+<td>46% 先检查事件历史</td>
+<td>多数<strong>直接草草给答案收尾</strong></td>
+</tr>
+</tbody>
+</table>
+<p>GPT 呈现出“最熟练用户”画像：<strong>知道何时调用、每次压得狠、需要时回头取</strong>（19% 的回取率说明它压缩时敢于激进，因为知道归档随时可回）。Opus 则是“拒绝安装插件”的用户画像：不是压得不好，而是<strong>根本不把这个能力当能力</strong>——压力下宁可提前交卷也不动手改上下文。</p>
+<p>作者由此提出一个明确标注为 <strong>conjecture（猜想）</strong> 的解释：GPT 的熟练可能来自训练阶段就练习过类似接口（Codex 实验性上下文管理模式可能反哺训练），但论文无法验证模型的真实训练方式。</p>
+<blockquote>
+<p><strong>工程直觉</strong>：这就是“你设计了一个 SDK，用户的调用模式完全不可预测”。接口存在 ≠ 接口被正确使用；<strong>文档措辞、默认值、软性提示都是接口契约的一部分</strong>（见下一节，一句提示词就能改变行为分布）。做 Agent 平台时，与其假设模型会用高级 API，不如同时保留 harness 兜底路径，并按模型分别配置默认策略。</p>
+</blockquote>
+<h2 id="05-结果三：Context-Anxiety（上下文焦虑）——过早压缩的代价">05. 结果三：Context Anxiety（上下文焦虑）——过早压缩的代价</h2>
+<p>论文命名了一个新现象：<strong>context anxiety</strong>——窗口明明还有空间，模型却比必要更激进地保持上下文很小，像个不停清理内存的强迫症进程。</p>
+<p>度量方式很干净：<strong>任务中第一次压缩调用时，上下文已用预算的百分比</strong>。</p>
+<ul>
+<li>有“85% 再考虑压缩”指令时，多数模型会等到接近 85% 才动手；</li>
+<li><strong>删掉这条指令后</strong>：Kimi 在 128K 预算下首次压缩中位数从 84% 暴跌到 <strong>29%</strong>；DeepSeek 从 83% 掉到 40%；Opus 从几乎不压变成 16% 就压；<strong>GPT 最不敏感</strong>；</li>
+<li><strong>过早压缩有真实代价</strong>：128K 及以上预算时，无指令版的 Kimi/DeepSeek 得分比 harness 基线<strong>低约 8 个点</strong>。GPT 和 Opus 无此变化。</li>
+</ul>
+<p>为什么会焦虑？论文给了一个基础设施味很浓的解释：Kimi K3 训练时用了 <strong>RL 惩罚过长 rollout</strong>——模型被强化学习“训练得爱省 token”，即使空间还够也条件反射地 economize。<strong>训练目标里的成本项，变成了推理时的行为偏置。</strong></p>
+<p>另一个漂亮的数据点：32K 预算下 Kimi 模型驱动版累计输入 36M token，比 harness 驱动的 62M <strong>少 41%</strong>，得分还略高（43% vs 41%）。同样的预算，不等于同样的用法——<strong>预算是上限，不是 KPI</strong>。</p>
+<blockquote>
+<p><strong>工程直觉</strong>：如果你的 Agent 框架允许模型自压缩，务必监控“首次压缩时机”分布。过早压缩 = 白白丢弃仍需要的信息 = 反复回取或答错；这相当于 JVM 里把 GC 阈值调得过低，CPU 全耗在无效回收上。</p>
+</blockquote>
+<h2 id="06-结果四：Token-少-≠-推理便宜——后缀-KV-复用">06. 结果四：Token 少 ≠ 推理便宜——后缀 KV 复用</h2>
+<p>这是全文对后端/推理服务工程师最有价值的一章，展示了一次标准的<strong>跨层成本分析</strong>。</p>
+<p><strong>陷阱</strong>：推理引擎靠 <strong>prefix caching（前缀 KV 缓存复用）</strong> 省钱——每轮请求，prompt 从头开始未变的部分直接复用缓存的 KV 计算结果。但模型驱动压缩是在<strong>上下文中段做编辑</strong>：编辑点之前的缓存仍有效，<strong>编辑点之后即使一字未改的文本，缓存也全部作废、必须重新 prefill</strong>：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph B[&quot;编辑前（全部已缓存）&quot;]
+        A1[&quot;A ✅cached&quot;] --&gt; B1[&quot;B ✅cached&quot;] --&gt; C1[&quot;C ✅cached&quot;]
+    end
+    subgraph A2[&quot;把 B 压成摘要后&quot;]
+        A2a[&quot;A ✅仍有效&quot;] --&gt; S2[&quot;Summary ❌新计算&quot;] --&gt; C2[&quot;C ❌被迫重算&lt;br/&gt;(虽然内容没变)&quot;]
+    end
+    B --&gt;|collapse B| A2</code></pre>
+<p>所以“我省了 41% token”在引擎层要重新算账：<strong>上下文变短不一定更便宜，取决于每次编辑后引擎要重算多少后缀。</strong></p>
+<p><strong>解法</strong>：与 SideQuest、Context Language Models、Cache Engineering for Agents 等近期工作同路，实现<strong>后缀 KV 复用（suffix KV reuse）</strong>——编辑点之后未改动的文本，其 KV 缓存也保留复用。这在数学上是一个<strong>近似</strong>（KV 值严格来说依赖前文），作者用“准确率无可测量变化”为近似背书——经典的“用一致性换命中率”。</p>
+<p><strong>实测</strong>（SGLang 原型 + Qwen3.6-27B，32K 上下文，MLE-bench Lite / OfficeQA Pro / DeepSWE 三个基准）：</p>
+<ul>
+<li>相比标准 prefix caching，每请求 <strong>prefill 计算量降 4~15%</strong>；</li>
+<li><strong>任务得分无可测量变化</strong>；</li>
+<li>OfficeQA 收益最大：编辑后存活的“后缀”平均约 10K token、占 prompt 约 60%——Agent 检索到的长文档恰好大量留在编辑点之后。</li>
+</ul>
+<p>注意量级对比：<strong>应用层优化（模型自管上下文）省的是几十个百分点的 token；引擎层优化（后缀复用）省的是个位数百分比的 prefill</strong>。跨层收益会互相叠加，但也会互相折损——token 数省了 41%，prefill 只省 15%，因为编辑本身会击穿缓存。优化要做在正确的层上。</p>
+<h2 id="07-局限性与相关工作定位">07. 局限性与相关工作定位</h2>
+<p>论文自己列了四条 caveat，非常诚实，读任何实证报告都值得对照检查：</p>
+<ol>
+<li><strong>基准小</strong>：90 题 / 22 竞赛，小差异可能不显著；</li>
+<li><strong>压力是模拟的</strong>：缩窗口 ≠ 真实长任务，fallback 删事件本身也影响分数；</li>
+<li><strong>4 个模型、训练方式未知</strong>：关于 GPT 为何更强的解释只是猜想；</li>
+<li><strong>KV 复用只在 1 个开源模型 + 1 个引擎上验证</strong>，且只测了 prefill 计算量，<strong>没测端到端延迟与成本</strong>。</li>
+</ol>
+<p>相关工作两条线：模型自管上下文（MemGPT 分层内存、Recursive LMs、SelfCompact、Context Language Models、SideQuest 等），与编辑后高效 serving（Suffix Cache Reuse、Cache Engineering for Agents）。本文的独特定位是：<strong>在统一 API 下对现有模型做横向行为实证</strong>，而非提出新算法。</p>
+<h2 id="08-软件工程视角总结：五条可迁移经验">08. 软件工程视角总结：五条可迁移经验</h2>
+<ol>
+<li><strong>把“被管理者自我管理”当作架构选项，而非银弹</strong>。这篇论文复现了存储引擎的历史结论：语义感知策略在资源紧张时收益巨大，但执行者必须靠谱——模型不靠谱时（Opus 的 4%、Kimi 的焦虑），固定启发式规则反而是更稳的兜底。<strong>生产系统应该两条路都留着，按模型能力路由。</strong></li>
+<li><strong>接口设计要带“反馈信号”</strong>。NOOA 给模型的三件套——实时用量指示器、软性时机提示、压力警告——相当于给进程暴露 <code>free memory</code> 和 OOM 预警。没有反馈的被管理者只能瞎猜，而瞎猜的模型会焦虑。</li>
+<li><strong>上下文管理必须埋点</strong>。论文的全部洞察都来自四个指标：调用率、单次压缩率、回取率、首次压缩时机。给自家 Agent 加上这四个指标，你基本就能刻画它的“记忆健康度”：回取率高 = 压狠了；压缩率低 = 压不够；首次压缩时机左移 = 焦虑症。</li>
+<li><strong>提示词是配置参数，而且是全局生效的那种</strong>。删掉一句“85% 再考虑压缩”，三个模型的行为分布剧变、准确率掉 8 分。做 Agent 系统时，把影响行为的指令当作配置项管理：版本化、A/B、回归测试。</li>
+<li><strong>成本账要跨层算</strong>。应用层 token 计数、引擎层 prefill/缓存命中、真实账单/延迟是三层账。中段编辑击穿前缀缓存是 Agent 工作负载特有的性能陷阱；如果你自建 vLLM/SGLang 服务，关注 suffix cache reuse 这一活跃演进方向。</li>
+</ol>
+<h2 id="09-一句话定位">09. 一句话定位</h2>
+<p>这不是算法论文，而是一篇<strong>系统实证研究</strong>：提出一个极简接口（<code>collapse</code> + 归档检索），在统一 harness 下量化“让被管理者自我管理”这一经典治理问题在 LLM Agent 上的可行性，给出三个工程结论——<strong>收益真实但高度依赖模型、行为需要观测与引导、serving 层需要配合改造</strong>。对软件工程师而言，它的价值不在数学，而在于完整展示了一个新能力如何沿 <strong>接口设计 → 行为度量 → 基础设施适配</strong> 逐层落地的过程，以及沿途每一层会踩的坑。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Agent/" rel="tag"># Agent</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B7%A5%E7%A8%8B/" rel="tag"># 上下文工程</a>
+              <a href="/tags/KV-Cache/" rel="tag"># KV Cache</a>
+              <a href="/tags/SGLang/" rel="tag"># SGLang</a>
+              <a href="/tags/%E6%8E%A8%E7%90%86%E6%9C%8D%E5%8A%A1/" rel="tag"># 推理服务</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/03/AgentAmbitionBottleneck/" rel="prev" title="你的野心，才是你 Agent 的瓶颈">
+                  <i class="fa fa-angle-left"></i> 你的野心，才是你 Agent 的瓶颈
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/01/R3Sieve-VQA/" rel="next" title="【论文分享】免训练最高涨点 +21.5%：东北大学与上科大新作 R³Sieve 如何用“三道反事实筛网”治理高分辨率 VQA 全链路底噪">
+                  【论文分享】免训练最高涨点 +21.5%：东北大学与上科大新作 R³Sieve 如何用“三道反事实筛网”治理高分辨率 VQA 全链路底噪 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">655k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">39:43</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在多模态大模型（VLM）处理长图文交织输入（如上百页的 PDF 文档、数百张图片的相册或长视频抽帧序列，上下文高达 100K~128K tokens）时，业务侧最头疼的问题就是首字延迟（TTFT, Time to First Token）极长。在 105K tokens 的输入下，大模型光是在 Prefill（预填充） 阶段就要卡死十几秒，占用了整个等待时间的 80%~90% 以上。 为了加速 P">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/04/SkimPrefill/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在多模态大模型（VLM）处理长图文交织输入（如上百页的 PDF 文档、数百张图片的相册或长视频抽帧序列，上下文高达 100K~128K tokens）时，业务侧最头疼的问题就是首字延迟（TTFT, Time to First Token）极长。在 105K tokens 的输入下，大模型光是在 Prefill（预填充） 阶段就要卡死十几秒，占用了整个等待时间的 80%~90% 以上。 为了加速 P">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-04T03:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-04T03:10:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Prefill加速">
+<meta property="article:tag" content="SkimPrefill">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="推理优化">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta property="article:tag" content="长上下文">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/04/SkimPrefill/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/04/SkimPrefill/","path":"papers/2026/12/04/SkimPrefill/","title":"【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">439</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">137</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E8%AE%BA%E6%96%87%E7%AB%A0%E8%8A%82%E5%85%A8%E6%99%AF%E8%A7%A3%E6%9E%90%EF%BC%9ASkimPrefill-%E5%88%B0%E5%BA%95%E8%AE%B2%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">01. 论文章节全景解析：SkimPrefill 到底讲了什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E5%BC%95%E8%A8%80%E4%B8%8E%E7%9B%B8%E5%85%B3%E5%B7%A5%E4%BD%9C%EF%BC%88%E7%AC%AC-1-2-%E7%AB%A0%EF%BC%89%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E7%8E%B0%E6%9C%89%E5%89%AA%E6%9E%9D%E6%96%B9%E6%A1%88%E4%B8%8D%E5%A4%9F%E5%BF%AB%E3%80%81%E4%B8%8D%E5%A4%9F%E7%A8%B3%EF%BC%9F"><span class="nav-text">1.1 引言与相关工作（第 1 ~ 2 章）：为什么现有剪枝方案不够快、不够稳？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E6%A0%B8%E5%BF%83%E5%8F%91%E7%8E%B0%EF%BC%9A%E9%AB%98%E6%95%88%E9%80%89%E6%8B%A9%E5%99%A8%E9%9C%80%E8%A6%81%E6%BB%A1%E8%B6%B3%E4%BB%80%E4%B9%88%E6%9D%A1%E4%BB%B6%EF%BC%9F%EF%BC%88%E7%AC%AC-3-%E7%AB%A0%EF%BC%89"><span class="nav-text">1.2 核心发现：高效选择器需要满足什么条件？（第 3 章）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E6%96%B9%E6%B3%95%E5%AE%9E%E7%8E%B0%EF%BC%9ASkimPrefill-%E4%B8%89%E6%AD%A5%E8%B5%B0%EF%BC%88%E7%AC%AC-4-%E7%AB%A0%EF%BC%89"><span class="nav-text">1.3 方法实现：SkimPrefill 三步走（第 4 章）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-4-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E6%B6%88%E8%9E%8D%E7%BB%93%E8%AE%BA%EF%BC%88%E7%AC%AC-5-6-%E7%AB%A0%EF%BC%89"><span class="nav-text">1.4 实验与消融结论（第 5 ~ 6 章）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E8%A7%86%E8%A7%92%EF%BC%9A%E5%B7%A5%E7%A8%8B%E5%AE%9E%E7%8E%B0%E3%80%81%E6%9E%B6%E6%9E%84%E8%A7%A3%E8%80%A6%E4%B8%8E%E8%90%BD%E5%9C%B0%E5%AE%9E%E6%88%98"><span class="nav-text">02. 软件工程师视角：工程实现、架构解耦与落地实战</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E6%9E%B6%E6%9E%84%E5%90%AF%E7%A4%BA%EF%BC%9A%E4%BB%8E%E2%80%9C%E4%BE%B5%E5%85%A5%E5%BC%8F%E8%A1%A5%E4%B8%81%E2%80%9D%E5%88%B0%E2%80%9CAPI-Gateway-%E8%BF%87%E6%BB%A4%E5%99%A8%E2%80%9D"><span class="nav-text">2.1 架构启示：从“侵入式补丁”到“API Gateway 过滤器”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E4%BB%A3%E7%A0%81%E7%BA%A7%E6%8B%86%E8%A7%A3%EF%BC%9A%E5%A6%82%E4%BD%95%E6%8A%8A-Qwen3-5-0-8B-%E6%94%B9%E9%80%A0%E6%88%90%E2%80%9C%E7%AC%AC-7-%E5%B1%82%E6%97%A9%E9%80%80%E8%BF%87%E6%BB%A4%E5%99%A8%E2%80%9D%EF%BC%9F"><span class="nav-text">2.2 代码级拆解：如何把 Qwen3.5-0.8B 改造成“第 7 层早退过滤器”？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%AE%9E%E6%88%98%E5%BB%B6%E4%BC%B8%EF%BC%9A%E8%BF%81%E7%A7%BB%E5%88%B0-WeMM-Video-2B-%E4%B8%8E-RTX-2080Ti-%E9%83%A8%E7%BD%B2%E8%AF%84%E4%BC%B0"><span class="nav-text">2.3 实战延伸：迁移到 WeMM-Video-2B 与 RTX 2080Ti 部署评估</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">137</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">439</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/04/SkimPrefill/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-04 11:10:00" itemprop="dateCreated datePublished" datetime="2026-12-04T11:10:00+08:00">2026-12-04</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>3.3k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>12 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在多模态大模型（VLM）处理长图文交织输入（如上百页的 PDF 文档、数百张图片的相册或长视频抽帧序列，上下文高达 100K~128K tokens）时，业务侧最头疼的问题就是<strong>首字延迟（TTFT, Time to First Token）极长</strong>。在 105K tokens 的输入下，大模型光是在 <strong>Prefill（预填充）</strong> 阶段就要卡死十几秒，占用了整个等待时间的 80%~90% 以上。</p>
+<p>为了加速 Prefill，学术界和工业界常见的做法是“Token 剪枝（Token Pruning）”——把不重要的 Token 扔掉。但传统剪枝方案在工程上存在三个致命痛点：</p>
+<ol>
+<li><strong>打碎语义引发“思考爆炸”</strong>：把图片或段落切碎成单个 Token 挑选，导致下游具备思维链（CoT）推理能力的大模型“读不懂”残缺证据，陷入超长自我怀疑，生成的废话 Token 暴增甚至翻倍；</li>
+<li><strong>打分成本倒挂</strong>：要么让大模型自己跑到中间层再剪枝，要么让同家族小模型先完整跑一遍生成，结果剪枝省下来的时间，全耗在给 Token 打分上了；</li>
+<li><strong>强耦合难落地</strong>：魔改底层 KV Cache 或注意力算子，强绑定特定模型家族，导致 vLLM、SGLang 等标准推理引擎无法直接复用。</li>
+</ol>
+<p>针对这一痛点，研究人员提出了 <strong>SkimPrefill</strong>：让一个极小的混合线性架构模型（<code>Qwen3.5-0.8B</code>）以半分辨率“速读”到早期第 7 层，仅凭<strong>一个特定注意力头</strong>就能精准定位关键证据所在的<strong>完整段落或完整图片（Whole Units）</strong>，然后将其重新拼接为标准 Prompt 送给后端大模型。</p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Let a Small Model Read First: Faster Prefill for Long Interleaved Image-Text Inputs</em><br>
+<strong>论文编号</strong>：arXiv:2611.24431（v1: 2026-11-18）<br>
+<strong>作者团队</strong>：Xiaolin Lin, Kai-Chiang Wu, Bing Li, Grace Li Zhang<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.24431" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.24431</a>（<a target="_blank" href="https://arxiv.org/html/2611.24431v1" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>极速 Prefill 加速</strong>：在 128K tokens 的 MMLongBench（19 个数据集、5 类任务）上，仅保留 <strong>10%</strong> 的输入 Token，即可为 <code>Qwen3.5-9B</code>、<code>Qwen3-VL-32B</code>、<code>Gemma-4-12B</code> 分别带来 <strong>3.7×、8.2×、11.6×</strong> 的 Prefill 加速，且平均准确率几乎零损失（在 Qwen3.5-9B 上甚至反超全量输入 +2.2%）；</li>
+<li><strong>完全免训练、跨模型家族通用</strong>：0.8B 筛选器无需任何微调，且筛选出的精炼 Prompt 可直接喂给任意不同家族的黑盒大模型（如用 Qwen 筛选，给 Gemma 推理）；</li>
+<li><strong>消除推理死循环</strong>：完整保留语义单元后，下游大模型的生成长度不仅没有膨胀，反而比全量输入更短、更干脆。</li>
+</ul>
+</blockquote>
+<p>本文将先严格按照论文本身的章节结构逐节拆解其原理与实验结论，再从<strong>软件开发工程师</strong>最关心的工程改造（PyTorch 如何截断与局部拦截）、架构解耦以及在 <code>WeMM-Video-2B</code> + RTX 2080Ti 上的落地实战进行深度提炼。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-论文章节全景解析：SkimPrefill-到底讲了什么？">01. 论文章节全景解析：SkimPrefill 到底讲了什么？</h2>
+<h3 id="1-1-引言与相关工作（第-1-2-章）：为什么现有剪枝方案不够快、不够稳？">1.1 引言与相关工作（第 1 ~ 2 章）：为什么现有剪枝方案不够快、不够稳？</h3>
+<p>论文前两章系统梳理了长输入压缩的两大路线及其工程局限：</p>
+<ol>
+<li><strong>主模型自剪枝（如 FastV、FlexSelect）</strong>：让目标大模型自己读完前几层或中间参考层，再根据注意力分数丢弃 Token。<strong>缺点</strong>：目标模型本身很重，跑完前几层就已经耗时巨大。</li>
+<li><strong>小模型引导剪枝（如 SGP、IF-Prune）</strong>：用同家族小模型先跑一遍打分。<strong>缺点</strong>：小模型往往需要跑完整个网络甚至先生成一遍答案，耗时依然可观；且强绑定同一模型家族，无法跨架构复用。</li>
+<li><strong>多模态 RAG（如 ColPali）</strong>：将每张图片或文本块单独编码进向量库。<strong>缺点</strong>：单图独立编码丢失了图文交织的全局上下文关联。</li>
+</ol>
+<p>作者据此提出核心洞察：<strong>证据天然存在于少数完整的语义单元（Whole Units）中，且小模型的早期单个检索头（Retrieval Head）就足以胜任定位任务。</strong></p>
+<hr>
+<h3 id="1-2-核心发现：高效选择器需要满足什么条件？（第-3-章）">1.2 核心发现：高效选择器需要满足什么条件？（第 3 章）</h3>
+<p>作者通过在约 105K tokens 规模下的实测，提炼出三个决定性的工程结论：</p>
+<ol>
+<li><strong>Prefill 是绝对的延迟瓶颈</strong>：在 <code>Qwen3-VL-32B</code> 上，105K tokens 的首字等待时间高达 <code>19.06s</code>，其中 <strong><code>17.58s</code>（约 92%）全耗在 Prefill 阶段</strong>；在 <code>Qwen3.5-9B</code> 上，Prefill 也占了 <code>7.19s</code> 中的 <code>5.82s</code>。</li>
+<li><strong>证据集中在“完整单元”，打碎 Token 会导致下游“思考爆炸”</strong>：
+<ul>
+<li>在 MMLongBench 的 928 个标注样本中，回答问题所需的关键证据平均只占全量 Token 的 <code>2.4%</code>，即便以“完整段落/整张图片”为单位保留，对 922 个问题而言也都不超过 <code>10%</code>。</li>
+<li><strong>反面教材</strong>：当 FastV、FlexSelect 等方法在 Token 粒度强行剪枝到 10% 时，虽然看似保留了“高分 Token”，但图片被挖得支离破碎、句子缺词少字。下游大模型因此陷入困惑，生成长度（CoT 思考过程）从正常的 <code>1.9K</code> 暴增到 <code>2.9K~5.4K</code>（在 Gemma-4-12B 上甚至大量触发 32K 长度上限导致输出崩溃）。而保留完整单元的 SkimPrefill，生成长度反而比全量输入更短。</li>
+</ul>
+</li>
+<li><strong>小混合模型的早期单头即可精准定位</strong>：
+<ul>
+<li>选用 <code>Qwen3.5-0.8B</code>（混合架构：前 8 层中有 6 层是线性复杂度的 Gated DeltaNet，只有第 3、7 层是全注意力层）。</li>
+<li>仅跑到第 7 层，提取其中第 7 个注意力头（Head 7），在 MM-NIAH 图像大海捞针测试中命中率高达 <code>94%</code>（耗时 <code>1.85s</code>）；即便将所有输入图片<strong>宽高各缩小一半（半分辨率）</strong>，命中率依然有 <code>83%</code>，而耗时骤降至 <strong><code>1.30s</code></strong>（相比之下让大模型自己找需要 <code>21.36s</code>）。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="1-3-方法实现：SkimPrefill-三步走（第-4-章）">1.3 方法实现：SkimPrefill 三步走（第 4 章）</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;128K 长图文输入&lt;br/&gt;(图片分辨率减半)&quot;] --&gt; B[&quot;Qwen3.5-0.8B&lt;br/&gt;(线性层O(N) + 早退至第7层)&quot;]
+    B --&gt; C[&quot;提取单个检索头&lt;br/&gt;计算各单元平均注意力得分&quot;]
+    C --&gt; D[&quot;跨模态预算分配&lt;br/&gt;(自适应倾斜图像/文本配额)&quot;]
+    D --&gt; E[&quot;按原文顺序重组 Top 10% 单元&lt;br/&gt;(图片恢复原始高清分辨率)&quot;]
+    E --&gt; F[&quot;黑盒目标大模型&lt;br/&gt;(标准 vLLM/SGLang 极速 Prefill)&quot;]</code></pre>
+<ol>
+<li><strong>输入单元化（Preliminaries）</strong>：将长文档拆解为自然序列 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>=</mo><mo stretchy="false">[</mo><msub><mi>x</mi><mtext>inst</mtext></msub><mo separator="true">,</mo><msub><mi>u</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>u</mi><mi>N</mi></msub><mo separator="true">,</mo><msub><mi>x</mi><mi>q</mi></msub><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">X = [x_{\text{inst}}, u_1, \dots, u_N, x_q]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mopen">[</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">inst</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span>，其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>u</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">u_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 为一个完整语义单元（一个自然段，或一张图片连同紧邻它的短标签如 <code>&quot;page 24:&quot;</code>）。</li>
+<li><strong>小模型速读与单头打分</strong>：
+<ul>
+<li>图片宽高减半输入 <code>Qwen3.5-0.8B</code>，前向传播至第 7 层即终止。</li>
+<li>在该层的特定检索头 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi></mrow><annotation encoding="application/x-tex">h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">h</span></span></span></span> 上，计算用户问题 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi></mrow><annotation encoding="application/x-tex">Q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">Q</span></span></span></span> 对每个单元 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>u</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">u_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 内所有 Token 的注意力权重之和，并除以单元长度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∣</mi><msub><mi>u</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi></mrow><annotation encoding="application/x-tex">|u_i|</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span></span></span></span>（防止大图因 Token 多而天然占便宜）：<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>s</mi><mi>i</mi></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">∣</mi><msub><mi>u</mi><mi>i</mi></msub><mi mathvariant="normal">∣</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>q</mi><mo>∈</mo><mi>Q</mi></mrow></munder><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><msub><mi>u</mi><mi>i</mi></msub></mrow></munder><msubsup><mi>A</mi><mrow><mi>q</mi><mo>→</mo><mi>t</mi></mrow><mrow><mo stretchy="false">(</mo><mi mathvariant="normal">ℓ</mi><mo separator="true">,</mo><mi>h</mi><mo stretchy="false">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">s_i = \frac{1}{|u_i|} \sum_{q \in Q} \sum_{t \in u_i} A^{(\ell, h)}_{q \to t}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.7519em;vertical-align:-1.4304em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mrel mtight">∈</span><span class="mord mathnormal mtight">Q</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4304em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathnormal mtight">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3501em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4542em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mrel mtight">→</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mtight">ℓ</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">h</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3819em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+</li>
+<li><strong>无监督标定</strong>：该检索头 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi mathvariant="normal">ℓ</mi><mo separator="true">,</mo><mi>h</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(\ell, h)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">ℓ</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">h</span><span class="mclose">)</span></span></span></span> 只需在 50 篇合成的“大海捞针”文档上离线跑一次即可确定，部署后固定使用，无需任何训练。</li>
+</ul>
+</li>
+<li><strong>跨模态预算分配与黑盒重组</strong>：
+<ul>
+<li><strong>固定保留位</strong>：系统指令、用户问题以及紧挨着问题前的最后 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span> 个 Token 强制保留。</li>
+<li><strong>模态配额自适应</strong>：由于图像和文本的注意力分数值域不在同一尺度，论文计算最大图像分与最大文本分的对数比值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo>=</mo><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>10</mn></msub><mfrac><mrow><msub><mrow><mi>max</mi><mo>⁡</mo></mrow><mi mathvariant="script">I</mi></msub><msub><mi>s</mi><mi>i</mi></msub></mrow><mrow><msub><mrow><mi>max</mi><mo>⁡</mo></mrow><mi mathvariant="script">T</mi></msub><msub><mi>s</mi><mi>i</mi></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">\Delta = \log_{10} \frac{\max_{\mathcal{I}} s_i}{\max_{\mathcal{T}} s_i}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.157em;vertical-align:-0.4453em;"></span><span class="mop"><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.207em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">10</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7117em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3567em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathcal mtight" style="margin-right:0.2542em;">T</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1433em;"><span></span></span></span></span></span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4103em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3567em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathcal mtight" style="margin-right:0.0738em;">I</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1433em;"><span></span></span></span></span></span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4453em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>。若超过阈值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span>，则将预算的大头 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 倾斜给图像，其余给文本；反之亦然，且未用完的配额可弹性让渡给另一模态。</li>
+<li><strong>标准 Prompt 输出</strong>：选中的单元按<strong>原文相对顺序</strong>拼接，图片恢复<strong>原始高清分辨率</strong>，直接作为标准 Prompt 发送给后端任意大模型。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="1-4-实验与消融结论（第-5-6-章）">1.4 实验与消融结论（第 5 ~ 6 章）</h3>
+<ul>
+<li><strong>主实验（Table 2 &amp; Table 3）</strong>：在 128K 长度的 MMLongBench 上保留 10% Token：
+<ul>
+<li><code>Qwen3.5-9B</code>：加速 <strong>3.7×</strong>，平均准确率 <strong>62.7</strong>（全量输入为 60.5）。</li>
+<li><code>Gemma-4-12B</code>：加速 <strong>11.6×</strong>，平均准确率 <strong>45.4</strong>（全量输入为 35.0，且破除了长输入下的推理崩溃，正常输出率从 72% 提升到 85%）。</li>
+<li><code>Qwen3-VL-32B</code>：加速 <strong>8.2×</strong>，平均准确率 <strong>58.6</strong>（全量输入为 59.6）。</li>
+</ul>
+</li>
+<li><strong>关键消融</strong>：
+<ul>
+<li><strong>单头 vs 全头</strong>：只用 1 个检索头打分，比把该层所有注意力头加起来打分<strong>既快又准</strong>（其他头包含大量语法、句法噪声，会稀释检索信号）。</li>
+<li><strong>半分辨率 vs 全分辨率</strong>：小模型看半分辨率缩略图做粗排，几乎不掉点，但速度大幅提升。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="02-软件工程师视角：工程实现、架构解耦与落地实战">02. 软件工程师视角：工程实现、架构解耦与落地实战</h2>
+<p>脱离算法公式，从<strong>系统架构、代码改造与硬件部署</strong>来看，这篇论文给软件开发工程师带来了极具参考价值的工程范式。</p>
+<h3 id="2-1-架构启示：从“侵入式补丁”到“API-Gateway-过滤器”">2.1 架构启示：从“侵入式补丁”到“API Gateway 过滤器”</h3>
+<p>很多算法优化喜欢在模型内部做手术（魔改 KV Cache 淘汰策略、写定制 CUDA Kernel），这在工程落地时是灾难级的维护负担——推理引擎（vLLM / SGLang）一升级就挂，分布式部署也受限。</p>
+<p>SkimPrefill 本质上是一个<strong>无状态的 API Gateway 前置过滤器（Sidecar / Proxy）</strong>：</p>
+<ul>
+<li><strong>高内聚的事务单元</strong>：不在 Token 粒度搞破坏，而是以“段落/单图”作为最小原子单元进行过滤，保证下游大模型的输入语义完整。</li>
+<li><strong>后端完全黑盒</strong>：后端大模型无需任何代码修改，直接运行在标准的商业推理引擎中，甚至可以无缝对接闭源 API。</li>
+</ul>
+<hr>
+<h3 id="2-2-代码级拆解：如何把-Qwen3-5-0-8B-改造成“第-7-层早退过滤器”？">2.2 代码级拆解：如何把 <code>Qwen3.5-0.8B</code> 改造成“第 7 层早退过滤器”？</h3>
+<p>很多同学看到“跑到第 7 层、提取某一个特定注意力头”，会以为需要重新训练或魔改模型权重。实际上在 PyTorch + HuggingFace <code>transformers</code> 中，<strong>几十行推理代码即可搞定</strong>：</p>
+<ol>
+<li>
+<p><strong>物理截断（跑到第 7 层就停）</strong>：模型加载进内存后，直接切片丢弃第 7 层之后的所有层，连 LM Head 都不用保留，直接省下一大截显存：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 只保留 0~7 层，跑完第 7 层自然结束</span></span><br><span class="line">model.model.layers = model.model.layers[:<span class="number">8</span>]</span><br></pre></td></tr></table></figure>
+</li>
+<li>
+<p><strong>局部点积拦截（绝不能开 <code>output_attentions=True</code>）</strong>：</p>
+<ul>
+<li>
+<p><strong>避坑</strong>：在 128K 长度下开启 <code>output_attentions=True</code> 会强迫计算并保存 <code>128K × 128K</code> 的完整注意力矩阵，瞬间 <strong>OOM 爆显存</strong>，还会关闭 FlashAttention。</p>
+</li>
+<li>
+<p><strong>正解</strong>：在第 7 层的 Attention 模块中（或通过 PyTorch <code>register_forward_hook</code> 拦截 <code>q_proj</code>、<code>k_proj</code>），只取出目标 Head 的<strong>最后几十个问题 Token 的 <code>Q</code></strong>，与全文的 <code>K</code> 做一次极小的矩阵乘法：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># q_question 形状: [batch, 50, head_dim]</span></span><br><span class="line"><span class="comment"># k_all 形状:      [batch, 128000, head_dim]</span></span><br><span class="line"><span class="comment"># 算出来的矩阵只有 [batch, 50, 128000]，仅占几 MB 显存！</span></span><br><span class="line">attn_scores = torch.matmul(q_question, k_all.transpose(-<span class="number">2</span>, -<span class="number">1</span>)) / math.sqrt(head_dim)</span><br><span class="line">attn_probs = torch.softmax(attn_scores, dim=-<span class="number">1</span>)</span><br></pre></td></tr></table></figure>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>预处理降采样</strong>：在送入小模型前，用 <code>Pillow</code> / <code>OpenCV</code> 将图片宽高直接除以 2；筛选出 Top 10% 单元后，再把对应的<strong>原始高清大图</strong>拼进后端 Prompt。</p>
+</li>
+</ol>
+<hr>
+<h3 id="2-3-实战延伸：迁移到-WeMM-Video-2B-与-RTX-2080Ti-部署评估">2.3 实战延伸：迁移到 <code>WeMM-Video-2B</code> 与 RTX 2080Ti 部署评估</h3>
+<p>如果将这套范式迁移到轻量级视频理解模型 <strong><code>WeMM-Video-2B-AWQ</code></strong>，并尝试部署在一张老架构的 <strong>RTX 2080Ti（11GB 显存）</strong> 上，工程上需要注意以下几点：</p>
+<ol>
+<li><strong>小模型不需要原生支持“视频格式”</strong>：所有视频模型在底层都是先用 <code>decord</code>/<code>ffmpeg</code> 把 MP4 解帧成一连串图片。因此可以直接把视频抽出的几百帧图片（宽高缩半，可附带 <code>&quot;00:15&quot;</code> 时间戳标签）当成“多图输入”喂给 <code>Qwen3.5-0.8B</code> 筛选，挑出 Top 10% 关键帧后，再按原视频时间顺序恢复高清分辨率送给 <code>WeMM-Video-2B</code>。</li>
+<li><strong>ROI 性价比边界</strong>：<br>
+<code>Qwen3.5-0.8B</code> 跑 100K+ 输入大约需要 <code>1.3s</code> 固定开销。如果视频较短（如 16~32 帧、总计 10K tokens 以内），<code>WeMM-Video-2B</code> 自己跑可能只要 <code>0.5s</code>，此时加过滤器反而变慢；<strong>只有当长视频达到 64K~128K tokens（后端 2B 跑全量会耗时 5~15s 甚至 OOM）时，前置 0.8B 过滤才具备极高的工程收益</strong>。</li>
+<li><strong>RTX 2080Ti（11GB）显存与架构避坑</strong>：
+<ul>
+<li><strong>显存完全够用</strong>：<code>WeMM-Video-2B-AWQ</code>（4-bit + ViT 约 <code>2.2GB</code>）+ 截断后的 <code>Qwen3.5-0.8B</code>（约 <code>1.0GB</code>），静态权重共约 <code>3.2GB</code>，剩余近 <code>8GB</code> 动态显存足够两阶段串行错峰运行。</li>
+<li><strong>Turing 架构限制</strong>：2080Ti 不支持 <code>bfloat16</code> 和 <code>FlashAttention-2</code>，加载模型时必须显式指定 <code>torch_dtype=torch.float16</code> 与 <code>attn_implementation=&quot;sdpa&quot;</code>。</li>
+<li><strong>ViT 分批编码</strong>：前端一次把 200 帧缩略图塞进 0.8B 的视觉编码器容易引发瞬间激活值峰值 OOM，务必用 <code>for</code> 循环每次只编码 16~32 帧再拼接特征。</li>
+</ul>
+</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96/" rel="tag"># 推理优化</a>
+              <a href="/tags/%E9%95%BF%E4%B8%8A%E4%B8%8B%E6%96%87/" rel="tag"># 长上下文</a>
+              <a href="/tags/Prefill%E5%8A%A0%E9%80%9F/" rel="tag"># Prefill加速</a>
+              <a href="/tags/SkimPrefill/" rel="tag"># SkimPrefill</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/03/AgentAmbitionBottleneck/" rel="next" title="你的野心，才是你 Agent 的瓶颈">
+                  你的野心，才是你 Agent 的瓶颈 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">655k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">39:43</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

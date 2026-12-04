@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在构建企业级多模态 RAG、图像问答记忆库（Latent Memory）以及跨模块通信流水线时，软件工程师已经习惯了一个标准动作：把图片或图文对塞进 Embedding 模型，压缩成一条固定长度的稠密浮点数向量（比如 1536 维或 2048 维），丢进向量数据库，然后期待下游的生成模型或业务模块能顺畅消费它。 在各种公开检索榜单（如 MTEB、MMEB-V2）上，头部多模态向量模型的得分动辄突破">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】检索榜第一不代表信息没丢！快手与复旦等新作 GEB 揭露多模态向量的“信息瓶颈”与工程破局">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/09/01/GEB-Embedding/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在构建企业级多模态 RAG、图像问答记忆库（Latent Memory）以及跨模块通信流水线时，软件工程师已经习惯了一个标准动作：把图片或图文对塞进 Embedding 模型，压缩成一条固定长度的稠密浮点数向量（比如 1536 维或 2048 维），丢进向量数据库，然后期待下游的生成模型或业务模块能顺畅消费它。 在各种公开检索榜单（如 MTEB、MMEB-V2）上，头部多模态向量模型的得分动辄突破">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-09-01T06:20:00.000Z">
+<meta property="article:modified_time" content="2026-09-01T06:20:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="GEB">
+<meta property="article:tag" content="RAG系统">
+<meta property="article:tag" content="向量检索">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="表征评测">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/09/01/GEB-Embedding/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/09/01/GEB-Embedding/","path":"papers/2026/09/01/GEB-Embedding/","title":"【论文分享】检索榜第一不代表信息没丢！快手与复旦等新作 GEB 揭露多模态向量的“信息瓶颈”与工程破局"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】检索榜第一不代表信息没丢！快手与复旦等新作 GEB 揭露多模态向量的“信息瓶颈”与工程破局 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">439</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">137</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E6%A0%B8%E5%BF%83%E7%97%9B%E7%82%B9%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E6%A3%80%E7%B4%A2%E6%A6%9C%E5%8D%95%E9%AB%98%E5%88%86%E2%80%9D%E6%98%AF%E4%B8%80%E7%A7%8D%E5%8D%B1%E9%99%A9%E7%9A%84%E5%B7%A5%E7%A8%8B%E5%B9%BB%E8%A7%89%EF%BC%9F"><span class="nav-text">01. 核心痛点：为什么“检索榜单高分”是一种危险的工程幻觉？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E8%AE%BA%E6%96%87%E7%AB%A0%E8%8A%82%E5%85%A8%E6%99%AF%E8%A7%A3%E6%9E%90%EF%BC%9AGEB-%E5%88%B0%E5%BA%95%E6%80%8E%E4%B9%88%E8%AE%BE%E8%AE%A1%E5%B9%B6%E5%85%AC%E5%B9%B3%E8%AF%84%E6%B5%8B%E7%9A%84%EF%BC%9F"><span class="nav-text">02. 论文章节全景解析：GEB 到底怎么设计并公平评测的？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E4%B8%A4%E7%A7%8D%E7%BC%96%E7%A0%81%E6%A8%A1%E5%BC%8F%EF%BC%9A%E7%B2%BE%E5%87%86%E5%AF%B9%E5%BA%94%E4%B8%A4%E7%B1%BB%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%EF%BC%88%E7%AC%AC-3-1-%E8%8A%82%EF%BC%89"><span class="nav-text">2.1 两种编码模式：精准对应两类真实系统架构（第 3.1 节）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E7%BB%9F%E4%B8%80%E8%AF%BB%E5%87%BA%E5%99%A8%EF%BC%88Decoder%EF%BC%89%E4%B8%8E%E9%80%82%E9%85%8D%E5%99%A8%E6%9E%B6%E6%9E%84%EF%BC%88%E7%AC%AC-3-2-3-3-%E8%8A%82%EF%BC%89"><span class="nav-text">2.2 统一读出器（Decoder）与适配器架构（第 3.2 ~ 3.3 节）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%9F%BA%E5%87%86%E6%95%B0%E6%8D%AE%E9%9B%86%E6%9E%84%E5%BB%BA%E4%B8%8E%E9%98%B2%E4%BD%9C%E5%BC%8A%E8%B4%A8%E6%A3%80%EF%BC%88%E7%AC%AC-4-%E7%AB%A0-%E9%99%84%E5%BD%95-S3%EF%BC%89"><span class="nav-text">2.3 基准数据集构建与防作弊质检（第 4 章 &amp; 附录 S3）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E5%AE%9E%E9%AA%8C%E7%9C%9F%E7%9B%B8%E4%B8%8E%E6%8E%92%E5%90%8D%E5%80%92%E6%8C%82%EF%BC%9A%E5%AE%9A%E9%95%BF%E5%90%91%E9%87%8F%E7%A9%B6%E7%AB%9F%E4%B8%A2%E5%A4%B1%E4%BA%86%E5%A4%9A%E5%B0%91%E4%BF%A1%E6%81%AF%EF%BC%9F"><span class="nav-text">03. 实验真相与排名倒挂：定长向量究竟丢失了多少信息？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%B8%BB%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C%EF%BC%9A%E9%9D%99%E6%80%81%E5%90%91%E9%87%8F%E7%9A%84%E5%85%A8%E9%9D%A2%E5%A4%B1%E5%AE%88%E4%B8%8E%E7%B1%BB%E7%9B%AE%E9%B8%BF%E6%B2%9F%EF%BC%88Table-4%EF%BC%89"><span class="nav-text">3.1 主实验结果：静态向量的全面失守与类目鸿沟（Table 4）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%B8%A5%E6%A0%BC%E6%8E%A7%E5%88%B6%E7%BB%84%E5%AE%9E%E9%AA%8C%EF%BC%9A%E5%88%86%E6%95%B0%E5%88%B0%E5%BA%95%E6%98%AF%E4%B8%8D%E6%98%AF%E8%A7%A3%E7%A0%81%E5%99%A8%E7%9E%8E%E7%8C%9C%E7%9A%84%EF%BC%9F%EF%BC%88%E7%AC%AC-5-4-%E8%8A%82-Table-5%EF%BC%89"><span class="nav-text">3.2 严格控制组实验：分数到底是不是解码器瞎猜的？（第 5.4 节 &amp; Table 5）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E4%B8%8E%E4%BC%A0%E7%BB%9F%E6%A3%80%E7%B4%A2%E6%A6%9C-MMEB-V2-%E7%9A%84%E6%88%8F%E5%89%A7%E6%80%A7%E6%8E%92%E5%90%8D%E5%80%92%E6%8C%82%EF%BC%88%E7%AC%AC-5-5-%E8%8A%82-Table-6%EF%BC%89"><span class="nav-text">3.3 与传统检索榜 MMEB-V2 的戏剧性排名倒挂（第 5.5 节 &amp; Table 6）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E6%B7%B1%E5%85%A5%E6%9C%BA%E7%90%86%EF%BC%9A%E9%99%84%E5%BD%95%E9%87%8C%E8%97%8F%E7%9D%80%E5%93%AA%E4%BA%9B%E7%A1%AC%E6%A0%B8%E7%9A%84%E5%B7%A5%E7%A8%8B%E6%8E%92%E9%9B%B7%E5%AE%9E%E8%AF%81%EF%BC%9F"><span class="nav-text">04. 深入机理：附录里藏着哪些硬核的工程排雷实证？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E9%80%9A%E9%81%93%E7%93%B6%E9%A2%88%E6%8E%92%E9%9B%B7%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E8%AF%BB%E5%87%BA%E5%99%A8%E7%BB%9D%E5%AF%B9%E4%B8%8D%E8%83%BD%E7%94%A8-LoRA%EF%BC%9F%EF%BC%88%E9%99%84%E5%BD%95-S2%EF%BC%89"><span class="nav-text">4.1 通道瓶颈排雷：为什么读出器绝对不能用 LoRA？（附录 S2）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E8%AF%BB%E5%87%BA%E5%99%A8%E5%AE%B9%E9%87%8F%E6%9D%83%E8%A1%A1%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E9%80%89-0-6B-%E8%80%8C%E4%B8%8D%E6%98%AF-1-7B%EF%BC%9F%EF%BC%88%E7%AC%AC-5-2-%E8%8A%82-Table-3%EF%BC%89"><span class="nav-text">4.2 读出器容量权衡：为什么选 0.6B 而不是 1.7B？（第 5.2 节 &amp; Table 3）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E9%97%AE%E9%A2%98%E2%80%9C%E5%8A%AB%E6%8C%81%E2%80%9D%E8%AF%8A%E6%96%AD%EF%BC%9AVL-joint-%E6%A8%A1%E5%BC%8F%E4%B8%8B%E8%B0%81%E7%9C%9F%E6%AD%A3%E8%AF%B4%E4%BA%86%E7%AE%97%EF%BC%9F%EF%BC%88%E9%99%84%E5%BD%95-S5-Table-S6%EF%BC%89"><span class="nav-text">4.3 问题“劫持”诊断：VL-joint 模式下谁真正说了算？（附录 S5 &amp; Table S6）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E6%9E%B6%E6%9E%84%E5%90%AF%E7%A4%BA%EF%BC%9A%E7%94%9F%E4%BA%A7%E7%BA%A7%E5%A4%9A%E6%A8%A1%E6%80%81%E7%B3%BB%E7%BB%9F%E7%9A%84%E9%80%89%E5%9E%8B%E4%B8%8E%E9%81%BF%E5%9D%91%E6%8C%87%E5%8D%97"><span class="nav-text">05. 软件工程架构启示：生产级多模态系统的选型与避坑指南</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%9C%8B%E6%87%82%E2%80%9C%E9%9D%99%E6%80%81%E7%BC%93%E5%AD%98-vs-%E5%8A%A8%E6%80%81%E9%87%8D%E7%AE%97%E2%80%9D%E7%9A%84%E7%89%A9%E7%90%86%E8%BE%B9%E7%95%8C"><span class="nav-text">5.1 看懂“静态缓存 vs 动态重算”的物理边界</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E6%9E%B6%E6%9E%84%E7%A0%B4%E5%B1%80%EF%BC%9A%E5%A6%82%E4%BD%95%E5%85%BC%E9%A1%BE%E2%80%9C%E7%A6%BB%E7%BA%BF%E5%A4%8D%E7%94%A8%E2%80%9D%E4%B8%8E%E2%80%9C%E5%8A%A8%E6%80%81%E7%AD%9B%E9%80%89%E2%80%9D%EF%BC%9F"><span class="nav-text">5.2 架构破局：如何兼顾“离线复用”与“动态筛选”？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E5%81%B7%E5%B8%88%E8%AE%BA%E6%96%87%E7%9A%84%E2%80%9C%E7%B3%BB%E7%BB%9F%E9%BB%91%E7%9B%92%E5%8E%8B%E6%B5%8B%E5%B7%A5%E7%A8%8B%E8%8C%83%E5%BC%8F%E2%80%9D"><span class="nav-text">5.3 偷师论文的“系统黑盒压测工程范式”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E6%80%BB%E7%BB%93"><span class="nav-text">06. 总结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">137</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">439</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/09/01/GEB-Embedding/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】检索榜第一不代表信息没丢！快手与复旦等新作 GEB 揭露多模态向量的“信息瓶颈”与工程破局 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】检索榜第一不代表信息没丢！快手与复旦等新作 GEB 揭露多模态向量的“信息瓶颈”与工程破局
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-09-01 14:20:00" itemprop="dateCreated datePublished" datetime="2026-09-01T14:20:00+08:00">2026-09-01</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>6.6k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>24 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在构建企业级多模态 RAG、图像问答记忆库（Latent Memory）以及跨模块通信流水线时，软件工程师已经习惯了一个标准动作：把图片或图文对塞进 Embedding 模型，压缩成一条固定长度的稠密浮点数向量（比如 1536 维或 2048 维），丢进向量数据库，然后期待下游的生成模型或业务模块能顺畅消费它。</p>
+<p>在各种公开检索榜单（如 MTEB、MMEB-V2）上，头部多模态向量模型的得分动辄突破 75 分。但很多研发团队在把这些“榜一大哥”接入真实业务后，都会遇到一个令人费解的工程现象：<strong>向量检索的相似度匹配明明很稳，可一旦想让下游模型基于向量回答细节问题（比如图片里的数字、招牌文字、报表条目），结果却大面积失真。</strong></p>
+<p>根本原因在于：业界长期使用的都是<strong>判别式评测（Discriminative Evaluation）</strong>——只要能在一堆候选集里把正确答案排到最前面就算赢。然而，“能分清 A 和 B”并不等于“完整保留了 A 的内容”。</p>
+<p>针对这一评测盲区，<strong>快手科技、复旦大学、中国科学技术大学与清华大学</strong>团队联合提出了 <strong>GEB（Generative Embedding Benchmark）</strong>，首次系统性地回答了一个直击本质的问题：<strong>把多模态信息压进一个稠密向量后，下游生成器到底还能还原出多少内容？</strong></p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Generative Embedding Benchmark: How Much Information Survives in a Dense Embedding?</em><br>
+<strong>论文编号</strong>：arXiv:2608.06972（v1: 2026-08-07，v2: 2026-08-21）<br>
+<strong>作者团队</strong>：Yun Li, Biao Yang†, Peixi Wu, Yunhao Zhou, Mingzhou Jiang, Wei Yuan, Fan Yang, Wenwu Ou（快手科技、复旦大学、中科大、清华大学）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2608.06972" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2608.06972</a>（<a target="_blank" href="https://arxiv.org/html/2608.06972" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>开源仓库</strong>：<a target="_blank" href="https://github.com/LimitedMouse/Generative-Embedding-Benchmark" rel="external nofollow noreferrer noopener">GitHub: LimitedMouse/Generative-Embedding-Benchmark</a>（代码 Apache-2.0，标注 CC BY 4.0）<br>
+<strong>核心实证</strong>：</p>
+<ul>
+<li><strong>静态单向量的“30 分天花板”</strong>：在仅编码图片的 <code>Visual-only</code> 模式下，7 款主流模型在 900 题 held-out 测试集上的总分全被锁死在 <strong>28.25 ~ 33.21 分</strong> 之间，其中场景文字与视觉文档得分分别只有 <strong>11.60 ~ 23.67</strong> 和 <strong>11.32 ~ 15.19</strong>（对比原图基线 Qwen3-VL-2B 的 <strong>84.30</strong> 差距悬殊）；</li>
+<li><strong>问题联合编码翻倍突破</strong>：切到 <code>VL-joint</code>（图文联合编码）后，5 款 VLM 向量模型全线大幅跃升，<code>Qwen3-VL-Embedding-8B</code> 达到 <strong>65.56 分</strong>；</li>
+<li><strong>榜单排名出现剧烈倒挂</strong>：在传统检索榜 MMEB-V2 上高居第二（73.25）的 <code>Qwen3-VL-Embedding-2B</code>，在 GEB <code>VL-joint</code> 评测中跌至 VLM 组最后一名（44.87），而 <code>UME-R1-2B</code> 则从 MMEB-V2 第四名（59.69）反超跃居第二（51.45）。</li>
+</ul>
+</blockquote>
+<p>本文将先按论文本身的脉络为你完整还原 GEB 的协议设计与实验结论，再从<strong>软件工程架构、数据序列化直觉、生产部署权衡与黑盒评测范式</strong>出发，提炼出一套可直接指导多模态系统设计的工程实战指南。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-核心痛点：为什么“检索榜单高分”是一种危险的工程幻觉？">01. 核心痛点：为什么“检索榜单高分”是一种危险的工程幻觉？</h2>
+<p>用软件工程师最熟悉的“哈希与序列化”做个类比，就能瞬间看穿传统向量评测的盲区：</p>
+<ul>
+<li><strong>传统判别式基准（如 MMEB-V2）测的是“哈希区分度”</strong>：就像给对象算一个 <code>HashCode()</code>，只要不同对象在候选池（Gallery）里不碰撞、能靠余弦距离区分开“这是猫、那是狗”，评测就给满分。至于狗的项圈上写了什么字、旁边有几块石头，只要不影响把这张图和干扰图区分开，编码器可以肆无忌惮地全部丢掉。</li>
+<li><strong>GEB 提出的生成式信息（Generative Information）测的是“反序列化还原度”</strong>：假设把整个向量当成压缩后的 Payload 传给下游生成器，完全<strong>不给原始图像、也不给候选列表做连连看</strong>，只给这个冻结向量和自然语言提问，下游到底能不能“反序列化”出答案所需的事实细节？</li>
+</ul>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph Discriminative[&quot;传统判别式评测 (如 MMEB-V2)：测“哈希区分度”&quot;]
+        direction TB
+        E1[&quot;Embedder 编码向量 e&quot;] --&gt; G1[&quot;与候选池 (Gallery) 计算余弦相似度&quot;]
+        G1 --&gt; R1[&quot;只要 Target 排在干扰项前面即满分&lt;br/&gt;(得分高度依赖干扰项难度，细节可被丢弃)&quot;]
+    end
+
+    subgraph Generative[&quot;GEB 生成式读出评测：测“内容可还原度”&quot;]
+        direction TB
+        E2[&quot;冻结 Embedder 产出唯一向量 e&quot;] --&gt; A2[&quot;轻量 Adapter 投影映射&quot;]
+        Q2[&quot;文本问题 q&quot;] --&gt; D2[&quot;固定解码器 Decoder (Qwen3-0.6B)&lt;br/&gt;全程无法访问原图与视觉特征&quot;]
+        A2 --&gt; D2
+        D2 --&gt; R2[&quot;直接自回归生成答案 â&lt;br/&gt;(检验向量内部究竟存活了多少细节证据)&quot;]
+    end</code></pre>
+<p>换句话说，<strong>一个向量能不能用于“检索（Retrieval）”和它能不能作为“生成条件 / 隐式记忆（Conditioning / Latent Memory）”传给下游模块，是两个完全正交的能力维度。</strong></p>
+<hr>
+<h2 id="02-论文章节全景解析：GEB-到底怎么设计并公平评测的？">02. 论文章节全景解析：GEB 到底怎么设计并公平评测的？</h2>
+<p>为了像做标准化系统压测一样，精准剥离出“向量本身携带的信息量”而非“解码器瞎猜的能力”，论文在第 3、4 章与补充材料 S1~S4 中设计了一套极其严苛的控制变量协议。</p>
+<h3 id="2-1-两种编码模式：精准对应两类真实系统架构（第-3-1-节）">2.1 两种编码模式：精准对应两类真实系统架构（第 3.1 节）</h3>
+<p>GEB 在相同的训练预算与目标函数下，划分了两种完全不同的编码协议：</p>
+<ol>
+<li>
+<p><strong>Visual-only 模式（问题无关的静态预编码）</strong></p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="bold">e</mi><mi>i</mi></msub><mo>=</mo><msub><mi>E</mi><mi>m</mi></msub><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mover accent="true"><mi>a</mi><mo>^</mo></mover><mrow><mi>i</mi><mo separator="true">,</mo><mi>q</mi></mrow></msub><mo>=</mo><msub><mi>D</mi><mi>m</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false">(</mo><msub><mi mathvariant="bold">e</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mi>q</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{e}_i = E_m(x_i), \qquad \hat{a}_{i,q} = D_m\big(A_m(\mathbf{e}_i), q\big)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5944em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">a</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.25em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+<ul>
+<li><strong>机制</strong>：冻结的向量模型 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">E_m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 只看图片 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">x_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，在<strong>不知道后续问题</strong>的前提下生成唯一向量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">e</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathbf{e}_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5944em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>；解码器 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">D_m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 接收向量和文本问题 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 后作答。同一张图的向量可以被多个问题反复复用。</li>
+<li><strong>考什么</strong>：测试通用图像向量的**“静态信息留存上限”**。</li>
+</ul>
+</li>
+<li>
+<p><strong>VL-joint 模式（面向当前提问的条件编码）</strong></p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="bold">e</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>q</mi></mrow></msub><mo>=</mo><msub><mi>E</mi><mi>m</mi></msub><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo separator="true">,</mo><mi>q</mi><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mover accent="true"><mi>a</mi><mo>^</mo></mover><mrow><mi>i</mi><mo separator="true">,</mo><mi>q</mi></mrow></msub><mo>=</mo><msub><mi>D</mi><mi>m</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>A</mi><mi>m</mi></msub><mo stretchy="false">(</mo><msub><mi mathvariant="bold">e</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>q</mi></mrow></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mi>q</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{e}_{i,q} = E_m(x_i, q), \qquad \hat{a}_{i,q} = D_m\big(A_m(\mathbf{e}_{i,q}), q\big)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7305em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">a</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.25em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+<ul>
+<li><strong>机制</strong>：编码器 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">E_m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 同时接收图片 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">x_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 与当前问题 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span>，产出定向压缩的联合向量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">e</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>q</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\mathbf{e}_{i,q}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7305em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathbf">e</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>；解码器同样会收到文本问题 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span>（确保向量只需充当“视觉证据通道”，而不必连带背负指令复述任务）。</li>
+<li><strong>双塔基线适配</strong>：由于 CLIP 与 SigLIP 没有原生图文单向量联合编码能力，论文为其设计了“双槽位晚期融合接口（Two-slot late-fusion）”，将独立的图像向量和文本向量分别投影塞入解码器作为对比基线。</li>
+<li><strong>考什么</strong>：测试向量模型在**“知道要找什么”**的前提下，把关键视觉证据精准塞进单个稠密向量的极限能力。</li>
+</ul>
+</li>
+</ol>
+<h3 id="2-2-统一读出器（Decoder）与适配器架构（第-3-2-3-3-节）">2.2 统一读出器（Decoder）与适配器架构（第 3.2 ~ 3.3 节）</h3>
+<p>为了避免不同尺寸向量（768 维到 4096 维不等）的接口差异干扰评测，GEB 定义了高度标准化的读出端契约：</p>
+<ul>
+<li><strong>统一输入预处理与轻量 Adapter (<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">A_m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>)</strong>：所有冻结向量先做 <strong>L2 归一化</strong>，随后通过一个两层 MLP 适配器将异构维度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 对齐至统一的隐层宽度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>h</mi></msub><mo>=</mo><mn>1024</mn></mrow><annotation encoding="application/x-tex">d_h = 1024</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1024</span></span></span></span>，再映射到解码器隐藏空间：<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="bold">h</mi><mo>=</mo><msub><mi>W</mi><mn>2</mn></msub><mtext> </mtext><mtext>GELU</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>W</mi><mn>1</mn></msub><mtext> </mtext><mtext>LN</mtext><mo stretchy="false">(</mo><mi mathvariant="bold">e</mi><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{h} = W_2 \, \text{GELU}\big(W_1 \, \text{LN}(\mathbf{e})\big)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathbf">h</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">GELU</span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">LN</span></span><span class="mopen">(</span><span class="mord mathbf">e</span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+投影后的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">h</mi></mrow><annotation encoding="application/x-tex">\mathbf{h}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathbf">h</span></span></span></span> 直接替换第一轮用户消息最前端占位词元 <code>&lt;EMBED_PAD&gt;</code> 的输入嵌入（Input Embedding）。</li>
+<li><strong>低容量受控语言底座</strong>：解码器统一锁定参数量较小的 <strong><code>Qwen3-0.6B</code></strong>，使用原生 Chat 模板微调，且只对 Assistant 回复词元计算语言建模损失（Mask 掉 System、User 与模板符号）。<strong>选 0.6B 而非更大模型，是为了防止强大的解码器凭先验常识“脑补”答案，从而确保分数真实反映向量里的信息。</strong></li>
+<li><strong>严格对齐的训练预算（Table S3）</strong>：
+<ul>
+<li>语料统一使用 <strong>LLaVA-NeXT 738K</strong> 多轮对话数据集，训练 <strong>1 个 Epoch</strong>；</li>
+<li><code>Visual-only</code> 模式下约 736,900 条图文对话记录，每图共享 1 个向量并监督全部助手轮次；</li>
+<li><code>VL-joint</code> 模式下将多轮对话拆解为轮次级样本，共约 <strong>4,601,635</strong> 条训练实例——编码器只编码 <code>(当前图像, 当前轮次问题)</code>，历史对话文本保留在解码器上下文中（附录 S1 消融表明该组合在前期开发中得分 79.94 最高），且仅对当前轮回复算 Loss；</li>
+<li>优化器统一采用 AdamW（<code>lr = 1e-4</code>，余弦退火带 3% warmup，有效 Batch Size 为 512，在 8 张 A800 80GB 上以 <code>bfloat16</code> 精度运行，最大截断长度 32,768）。<strong>Embedder <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">E_m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 全程 100% 冻结，Adapter 与 0.6B 解码器全参微调。</strong></li>
+</ul>
+</li>
+</ul>
+<h3 id="2-3-基准数据集构建与防作弊质检（第-4-章-附录-S3）">2.3 基准数据集构建与防作弊质检（第 4 章 &amp; 附录 S3）</h3>
+<p>GEB 团队从 8 个主流开源多模态评测集中精选并重组了 <strong>1,800 道开发集（Dev，用于固定协议与消融）</strong> 与 <strong>900 道隔离测试集（Test，仅用于最终跑分）</strong>，严格均分为三大业务维度：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">语义大类</th>
+<th style="text-align:left">覆盖核心能力</th>
+<th style="text-align:left">数据源及配额（Test / Dev）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>自然图像 (Natural image)</strong></td>
+<td style="text-align:left">物体识别、计数、属性、空间关系、地标与场景</td>
+<td style="text-align:left">MME (160/320)、CV-Bench (80/160)、RealWorldQA (60/120) — <strong>合计 300 / 600</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>场景文本 (Scene text)</strong></td>
+<td style="text-align:left">自然场景照片中的招牌、海报、路标与手写文字识别</td>
+<td style="text-align:left">TextVQA (180/360)、OCRBench (80/160)、MME (40/80) — <strong>合计 300 / 600</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>视觉文档 (Visual document)</strong></td>
+<td style="text-align:left">图表数值读取、表单、票据关键信息抽取与信息图推理</td>
+<td style="text-align:left">ChartQA (100/200)、DocVQA (120/240)、InfoVQA (70/140)、OCRBench (10/20) — <strong>合计 300 / 600</strong></td>
+</tr>
+</tbody>
+</table>
+<p>在工程质量控制上，数据流水线执行了三道硬核门禁：</p>
+<ol>
+<li><strong>语义去重规则</strong>：前置剔除跨数据源重叠子集及不适合作图内还原的题目（例如 CV-Bench 仅保留 2D 计数/关系与 3D 深度，排除 3D 距离；OCRBench 剔除纯数字串、非语义识别、手写数学公式等）。</li>
+<li><strong>参考模型可答性过滤（Answerability Filter）</strong>：用 <code>Gemini-3-Flash</code>（最长边缩放到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mn>1344</mn></mrow><annotation encoding="application/x-tex">\le 1344</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1344</span></span></span></span> 像素、JPEG 质量 88、temperature=0）先全量答题一遍，<strong>仅保留原图条件下确实答对的题目</strong>（各源留存率 39.4% ~ 95.6%，如 ChartQA 从 2,500 题严选出 984 题）。这一步排除了题目本身有歧义或缺乏图像证据的“脏题”，让低分能干净归因于向量信息丢失。</li>
+<li><strong>零泄漏物理隔离审计</strong>：按 <code>image-identity group</code>（基于解码图像哈希与感知哈希聚合同一图像的所有变体）进行分层随机切分，确保开发集与测试集跨集哈希重叠为 <strong>0</strong>；同时将全部 900 条测试图与解码器训练集 LLaVA-NeXT 的路径及 MD5 逐一比对，确认 <strong>0 泄漏</strong>。</li>
+</ol>
+<hr>
+<h2 id="03-实验真相与排名倒挂：定长向量究竟丢失了多少信息？">03. 实验真相与排名倒挂：定长向量究竟丢失了多少信息？</h2>
+<p>协议冻结后，作者在 900 题测试集上评测了 7 款公开向量模型（涵盖 2 款双塔对比模型与 5 款指令微调 VLM 向量模型），并以直接读取原始图像 Token 的 <code>Qwen3-VL-2B</code> 作为无压缩参考上限。</p>
+<h3 id="3-1-主实验结果：静态向量的全面失守与类目鸿沟（Table-4）">3.1 主实验结果：静态向量的全面失守与类目鸿沟（Table 4）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型阵营</th>
+<th style="text-align:left">模型名称</th>
+<th style="text-align:center">向量维度</th>
+<th style="text-align:center">Visual-only 总分</th>
+<th style="text-align:center">Nat (自然)</th>
+<th style="text-align:center">Scene (文字)</th>
+<th style="text-align:center">Doc (文档)</th>
+<th style="text-align:center">VL-joint 总分</th>
+<th style="text-align:center">Nat (自然)</th>
+<th style="text-align:center">Scene (文字)</th>
+<th style="text-align:center">Doc (文档)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left" rowspan="2"><strong>双塔对比基线</strong></td>
+<td style="text-align:left">CLIP ViT-L/14</td>
+<td style="text-align:center">768</td>
+<td style="text-align:center">28.25</td>
+<td style="text-align:center">58.00</td>
+<td style="text-align:center">13.03</td>
+<td style="text-align:center">13.73</td>
+<td style="text-align:center">4.97</td>
+<td style="text-align:center">10.00</td>
+<td style="text-align:center">3.33</td>
+<td style="text-align:center">1.57</td>
+</tr>
+<tr>
+<td style="text-align:left">SigLIP SO400M</td>
+<td style="text-align:center">1152</td>
+<td style="text-align:center">30.58</td>
+<td style="text-align:center">60.33</td>
+<td style="text-align:center">18.03</td>
+<td style="text-align:center">13.36</td>
+<td style="text-align:center">21.99</td>
+<td style="text-align:center">47.33</td>
+<td style="text-align:center">12.87</td>
+<td style="text-align:center">5.77</td>
+</tr>
+<tr>
+<td style="text-align:left" rowspan="5"><strong>VLM 向量模型</strong></td>
+<td style="text-align:left">Embed-RL-2B</td>
+<td style="text-align:center">2048</td>
+<td style="text-align:center">29.21</td>
+<td style="text-align:center">55.67</td>
+<td style="text-align:center">20.63</td>
+<td style="text-align:center">11.32</td>
+<td style="text-align:center">45.91</td>
+<td style="text-align:center">62.33</td>
+<td style="text-align:center">38.67</td>
+<td style="text-align:center">36.73</td>
+</tr>
+<tr>
+<td style="text-align:left">VLM2Vec-V2</td>
+<td style="text-align:center" rowspan="2">1536</td>
+<td style="text-align:center">29.26</td>
+<td style="text-align:center">61.00</td>
+<td style="text-align:center">11.60</td>
+<td style="text-align:center"><strong>15.19</strong></td>
+<td style="text-align:center">46.09</td>
+<td style="text-align:center">58.33</td>
+<td style="text-align:center">39.67</td>
+<td style="text-align:center">40.28</td>
+</tr>
+<tr>
+<td style="text-align:left">UME-R1-2B</td>
+<td style="text-align:center">31.21</td>
+<td style="text-align:center"><strong>62.67</strong></td>
+<td style="text-align:center">16.63</td>
+<td style="text-align:center">14.34</td>
+<td style="text-align:center">51.45</td>
+<td style="text-align:center">62.67</td>
+<td style="text-align:center">49.13</td>
+<td style="text-align:center">42.56</td>
+</tr>
+<tr>
+<td style="text-align:left">Qwen3-VL-Embedding-2B</td>
+<td style="text-align:center">2048</td>
+<td style="text-align:center">32.92</td>
+<td style="text-align:center">61.67</td>
+<td style="text-align:center"><strong>23.67</strong></td>
+<td style="text-align:center">13.42</td>
+<td style="text-align:center">44.87</td>
+<td style="text-align:center">50.67</td>
+<td style="text-align:center">41.33</td>
+<td style="text-align:center">42.62</td>
+</tr>
+<tr>
+<td style="text-align:left">Qwen3-VL-Embedding-8B</td>
+<td style="text-align:center">4096</td>
+<td style="text-align:center"><strong>33.21</strong></td>
+<td style="text-align:center"><strong>62.67</strong></td>
+<td style="text-align:center">23.07</td>
+<td style="text-align:center">13.88</td>
+<td style="text-align:center"><strong>65.56</strong></td>
+<td style="text-align:center"><strong>81.67</strong></td>
+<td style="text-align:center"><strong>59.37</strong></td>
+<td style="text-align:center"><strong>55.64</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>原图参考上限</strong></td>
+<td style="text-align:left">Qwen3-VL-2B (直接看图)</td>
+<td style="text-align:center" colspan="5">–</td>
+</tr>
+</tbody>
+</table>
+<p><em>注：CLIP 与 SigLIP 在 VL-joint 列使用双槽位独立向量晚期融合接口，因此无法利用原生单向量条件注意力聚焦机制，反而因双路干扰出现明显退化。</em></p>
+<p>从这张表里，可以读出三个极其震撼的实证事实：</p>
+<ol>
+<li><strong>Visual-only 存在冷酷的集体天花板</strong>：无论模型是 768 维的 CLIP 还是 4096 维的 8B 旗舰模型，在不知道问题的情况下预先压成单个向量，总分全部挤在 <strong>28.25 ~ 33.21</strong> 这个极其狭窄的区间里（8B 仅比 2B 高 0.29 分！）。</li>
+<li><strong>自然图像能忍受有损压缩，文字与文档则是重灾区</strong>：自然图像最高能恢复 62.67 分，但场景文本最高只有 23.67，视觉文档更是全军覆没在 15.19 以下。<strong>定长向量在压缩时优先保留了全局语义概貌，却把精确字符串、数字和版面坐标洗刷殆尽。</strong></li>
+<li><strong>VL-joint 释放了高维语义聚焦潜力</strong>：把问题带入编码器后，<code>Qwen3-VL-Embedding-8B</code> 得分从 33.21 暴涨至 <strong>65.56</strong>，自然图像类甚至直接追平看原图的 <code>Qwen3-VL-2B</code>（81.67），但在场景文字（59.37 vs 85.60）与视觉文档（55.64 vs 85.63）上距离无损原图仍有近 30 分的硬缺口。</li>
+</ol>
+<p>论文中 <strong>Figure 3</strong> 给出的两个真实样本诊断直观印证了这一瓶颈：</p>
+<ul>
+<li><strong>图表数字精准度（Fig 3a）</strong>：在一张社交媒体柱状图中，询问 YouTube 占比（标准答案 <code>82</code>）及 TikTok/Reddit 对比。Visual-only 模式下各模型全错；VL-joint 模式下 <code>Qwen3-VL-Embedding-8B</code> 与 <code>VLM2Vec-V2</code> 准确还原了 <code>82</code>，但 <code>UME-R1-2B</code> 却把数字反转错答成 <code>28</code>（信息有留存但发生了局部失真）。</li>
+<li><strong>一图五问衰减（Fig 3b）</strong>：对一张篮球赛现场照片复用同一个 <code>Visual-only</code> 向量连续追问 5 个问题，模型能答出场景和人物空间关系，但<strong>球衣上的文字、号码和赞助商小字全部丢失</strong>；切到 <code>VL-joint</code> 后能读出大号字体与球衣号码，但极小字依然无法恢复。</li>
+</ul>
+<h3 id="3-2-严格控制组实验：分数到底是不是解码器瞎猜的？（第-5-4-节-Table-5）">3.2 严格控制组实验：分数到底是不是解码器瞎猜的？（第 5.4 节 &amp; Table 5）</h3>
+<p>为了排除“Qwen3-0.6B 靠语言先验蒙对答案”的质疑，作者设计了破坏性对照组（Controls）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">编码模式</th>
+<th style="text-align:left">对照条件</th>
+<th style="text-align:center">总体得分</th>
+<th style="text-align:center">相对匹配组跌落 (<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi></mrow><annotation encoding="application/x-tex">\Delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span></span></span></span>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Visual-only</strong> (<code>Qwen-Emb-2B</code>)</td>
+<td style="text-align:left">正常匹配图像向量</td>
+<td style="text-align:center"><strong>32.92</strong></td>
+<td style="text-align:center">–</td>
+</tr>
+<tr>
+<td style="text-align:left" rowspan="3"></td>
+<td style="text-align:left">纯文本微调 (Text-only SFT)</td>
+<td style="text-align:center">21.96</td>
+<td style="text-align:center"><strong>-10.96</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">全零向量 (Zero embedding)</td>
+<td style="text-align:center">20.25</td>
+<td style="text-align:center"><strong>-12.67</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">批内洗牌错位向量 (Shuffled)</td>
+<td style="text-align:center">21.13</td>
+<td style="text-align:center"><strong>-11.79</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VL-joint</strong> (<code>Qwen-Emb-8B</code>)</td>
+<td style="text-align:left">正常匹配图像+问题联合向量</td>
+<td style="text-align:center"><strong>65.56</strong></td>
+<td style="text-align:center">–</td>
+</tr>
+<tr>
+<td style="text-align:left" rowspan="3"></td>
+<td style="text-align:left">洗牌错位图像 (Shuffled image)</td>
+<td style="text-align:center">22.63</td>
+<td style="text-align:center"><strong>-42.93</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">纯白空白图片 (Blank image)</td>
+<td style="text-align:center">22.01</td>
+<td style="text-align:center"><strong>-43.55</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">洗牌错位问题 (Shuffled enc. question)</td>
+<td style="text-align:center">25.60</td>
+<td style="text-align:center"><strong>-39.96</strong></td>
+</tr>
+</tbody>
+</table>
+<p>结果非常干净：<strong>无论是把向量清零、喂白图还是批内错位洗牌，分数都会立刻跌回 ~20 分的语言先验底噪</strong>（Visual-only 跌约 12 分，VL-joint 暴跌约 40~43.5 分）。这从统计学上证明了 GEB 读出的分数真真切切依赖于样本级对齐的向量内容（附录 S4.2 的 10,000 次 Bootstrap 置信区间也验证了这一差距的高度显著性）。</p>
+<h3 id="3-3-与传统检索榜-MMEB-V2-的戏剧性排名倒挂（第-5-5-节-Table-6）">3.3 与传统检索榜 MMEB-V2 的戏剧性排名倒挂（第 5.5 节 &amp; Table 6）</h3>
+<p>将拥有 MMEB-V2 官方存档成绩的 5 款 VLM 向量模型放到一起横向对比，出现了明显的**“评价指标剪刀差”**：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:center">MMEB-V2 总分 (检索榜)</th>
+<th style="text-align:center">GEB Visual-only</th>
+<th style="text-align:center">GEB VL-joint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Qwen3-VL-Embedding-8B</td>
+<td style="text-align:center"><strong>77.82</strong> (第 1)</td>
+<td style="text-align:center"><strong>33.21</strong> (第 1)</td>
+<td style="text-align:center"><strong>65.56</strong> (第 1)</td>
+</tr>
+<tr>
+<td style="text-align:left">Qwen3-VL-Embedding-2B</td>
+<td style="text-align:center">73.25 (<strong>第 2</strong>)</td>
+<td style="text-align:center">32.92 (第 2)</td>
+<td style="text-align:center">44.87 (<strong>跌至第 5</strong>)</td>
+</tr>
+<tr>
+<td style="text-align:left">Embed-RL-2B</td>
+<td style="text-align:center">66.78 (<strong>第 3</strong>)</td>
+<td style="text-align:center">29.21 (<strong>跌至第 5</strong>)</td>
+<td style="text-align:center">45.91 (第 4)</td>
+</tr>
+<tr>
+<td style="text-align:left">UME-R1-2B</td>
+<td style="text-align:center">59.69 (<strong>第 4</strong>)</td>
+<td style="text-align:center">31.21 (第 3)</td>
+<td style="text-align:center">51.45 (<strong>跃升第 2</strong>)</td>
+</tr>
+<tr>
+<td style="text-align:left">VLM2Vec-V2</td>
+<td style="text-align:center">57.49 (<strong>第 5</strong>)</td>
+<td style="text-align:center">29.26 (第 4)</td>
+<td style="text-align:center">46.09 (第 3)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>Qwen3-VL-Embedding-2B</code> 的高分落差</strong>：在检索榜高居第 2（73.25），但在 GEB <code>VL-joint</code> 还原测试里竟然被 MMEB-V2 仅 57.49 分的 <code>VLM2Vec-V2</code> 和 59.69 分的 <code>UME-R1-2B</code> 反超；</li>
+<li><strong><code>UME-R1-2B</code> 的隐性保真优势</strong>：尽管在传统检索排序上不及 <code>Embed-RL-2B</code> 与 <code>Qwen-Emb-2B</code>，但它在推理导向训练中留存下来的生成可用细节显著更多。</li>
+</ul>
+<hr>
+<h2 id="04-深入机理：附录里藏着哪些硬核的工程排雷实证？">04. 深入机理：附录里藏着哪些硬核的工程排雷实证？</h2>
+<p>如果只看论文正文，很容易忽略作者在附录（Supplementary S1, S2, S5）中做的一系列极其宝贵的“系统级排雷实验”。对于工程人员来说，这些实验比主表更有参考价值：</p>
+<h3 id="4-1-通道瓶颈排雷：为什么读出器绝对不能用-LoRA？（附录-S2）">4.1 通道瓶颈排雷：为什么读出器绝对不能用 LoRA？（附录 S2）</h3>
+<p>很多同学在复现或做协议对齐测试时，习惯顺手给下游 LLM 挂一个 LoRA 来省显存。但作者在前期协议验证中（固定 <code>Qwen3-VL-Embedding-2B</code> Visual-only 与 <code>Qwen3-0.6B</code> 解码器，相同 LLaVA-NeXT 数据与 <code>1e-4</code> 学习率）对比了全参微调与 LoRA：</p>
+<ul>
+<li><strong>Full Fine-tuning（全参微调）</strong>：<strong>57.01</strong></li>
+<li><strong>LoRA 微调</strong>：<strong>37.96</strong>（<strong>直接暴跌 19.05 分！</strong>）</li>
+</ul>
+<p><strong>工程结论</strong>：把连续的稠密向量空间翻译并对齐到自回归语言模型的文本隐空间，属于<strong>高带宽跨模态协议翻译</strong>，需要修改底层表示流形。低秩近似（LoRA）会严重卡死读出器的带宽，让你误以为是上游向量没信息，实则是下游接收器“带宽不够”。同时，Table S2 也证实若训练数据从 738K 缩减到 25K~200K，分数会从 57.01 掉到 30.68~48.17，说明读出端必须吃满语料才能不成为测试瓶颈。</p>
+<h3 id="4-2-读出器容量权衡：为什么选-0-6B-而不是-1-7B？（第-5-2-节-Table-3）">4.2 读出器容量权衡：为什么选 0.6B 而不是 1.7B？（第 5.2 节 &amp; Table 3）</h3>
+<p>作者在 1,800 题 Dev 集上验证了解码器大小和二阶段格式化微调的影响（基于 <code>Qwen3-VL-Embedding-2B</code> Visual-only）：</p>
+<ul>
+<li><code>Qwen3-0.6B</code> 1-stage SFT：<strong>34.80</strong> | 2-stage SFT：34.20</li>
+<li><code>Qwen3-1.7B</code> 1-stage SFT：36.76 | 2-stage SFT：37.02</li>
+</ul>
+<p>放大近 3 倍解码器参数量，得分仅多出 <strong>1.95 ~ 2.22 分</strong>。这说明主要矛盾<strong>根本不在解码器的推理能力，而在上游向量丢失了原始视觉证据</strong>。为了维持低容量、防幻觉的受控探针属性，最终锁定 0.6B 单阶段方案。</p>
+<h3 id="4-3-问题“劫持”诊断：VL-joint-模式下谁真正说了算？（附录-S5-Table-S6）">4.3 问题“劫持”诊断：VL-joint 模式下谁真正说了算？（附录 S5 &amp; Table S6）</h3>
+<p>Table 5 曾发现：在 <code>VL-joint</code> 模式下，哪怕解码器拿到了<strong>完全正确的问题文本</strong>，只要把编码器一侧的提问换成同图下的另一个问题，总分就会从 65.56 暴跌到 25.60（-39.96 分）。</p>
+<p>附录 S5 进一步用单样本探针（Table S6）揭开了背后的恐怖机制：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">测试图像</th>
+<th style="text-align:left">解码器收到的正确问题</th>
+<th style="text-align:left">编码器收到的错位问题</th>
+<th style="text-align:center">标准答案</th>
+<th style="text-align:center">模型实际输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left" rowspan="2">篮球赛照片</td>
+<td style="text-align:left">中间球员衣服什么颜色？</td>
+<td style="text-align:left">左边球衣号码是多少？</td>
+<td style="text-align:center">White</td>
+<td style="text-align:center"><strong>14</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">中间球员身后是什么？</td>
+<td style="text-align:left">白色球衣号码是多少？</td>
+<td style="text-align:center">Hoop/backboard</td>
+<td style="text-align:center"><strong>23</strong></td>
+</tr>
+<tr>
+<td style="text-align:left" rowspan="2">社交图表</td>
+<td style="text-align:left">Twitter 占比是多少？</td>
+<td style="text-align:left">Tumblr 占比是多少？</td>
+<td style="text-align:center">44</td>
+<td style="text-align:center"><strong>10</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">TikTok 还是 Reddit 更高？</td>
+<td style="text-align:left">哪个平台占比最高？</td>
+<td style="text-align:center">TikTok</td>
+<td style="text-align:center"><strong>YouTube</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>震撼发现</strong>：当编码器问的是“左边球衣号”，即使下游解码器清清楚楚地收到了“中间球员衣服颜色”的文本提问，生成模型还是毫不犹豫地吐出了 <strong><code>14</code></strong>！</p>
+<p>这证明在 <code>VL-joint</code> 模式下，向量对视觉信息的过滤极度霸道——它几乎只把与编码侧 Query 相关的那个答案特征编码进向量，把其余视觉区域全部屏蔽；而经过训练的解码器也极度依赖该向量作为核心事实来源。<strong>在工程生产部署中，一旦采用 Joint Encoding 架构，必须从系统契约上保证编码端与消费端收到的 Query 严格一致性，任何中间层的 Query Rewrite 如果不同步修改下游或两侧出现版本错位，就会立刻引发“答非所问”的诡异 Bug。</strong></p>
+<hr>
+<h2 id="05-软件工程架构启示：生产级多模态系统的选型与避坑指南">05. 软件工程架构启示：生产级多模态系统的选型与避坑指南</h2>
+<p>剥开学术实验的外壳，从软件工程师与系统架构师的日常研发视角来看，GEB 论文直接触及了多模态 AI 系统设计中最核心的几个底层权衡。</p>
+<h3 id="5-1-看懂“静态缓存-vs-动态重算”的物理边界">5.1 看懂“静态缓存 vs 动态重算”的物理边界</h3>
+<p>GEB 的 <code>Visual-only</code> 与 <code>VL-joint</code> 本质上是软件架构中的两种经典存储与计算范式：</p>
+<pre><code class="highlight mermaid">flowchart TB
+    subgraph ModeA[&quot;范式 A：Visual-only (离线写扩散 / 高吞吐架构)&quot;]
+        direction LR
+        ImgA[&quot;原始图片&quot;] --&gt;|&quot;离线批处理 (仅算 1 次)&quot;| EncA[&quot;Embedder&quot;]
+        EncA --&gt; VecDB[(&quot;向量数据库&lt;br/&gt;持久化复用&quot;)]
+        VecDB --&gt;|&quot;低延迟检索 / 读出&quot;| DecA[&quot;线上消费端&quot;]
+        QA[&quot;任意实时问题 Q&quot;] --&gt; DecA
+        DecA --&gt; OutA[&quot;吞吐极高 / 成本极低&lt;br/&gt;但细节丢光 (仅 ~30 分)&quot;]
+    end
+
+    subgraph ModeB[&quot;范式 B：VL-joint (在线读时计算 / 高保真架构)&quot;]
+        direction LR
+        ImgB[&quot;原始图片 (必须存原图/高维缓存)&quot;] --&gt; EncB[&quot;线上重型 Embedder&quot;]
+        QB[&quot;实时问题 Q&quot;] --&gt; EncB
+        EncB --&gt;|&quot;每次请求动态生成条件向量&quot;| DecB[&quot;线上消费端&quot;]
+        QB --&gt; DecB
+        DecB --&gt; OutB[&quot;精度翻倍 (~65.6 分)&lt;br/&gt;但无法建索引复用，算力随 QPS 线性爆炸&quot;]
+    end</code></pre>
+<blockquote>
+<p><strong>💡 工程直觉 1：不存在免费的“单向量无损压缩”</strong><br>
+把一张百万像素、含满密密麻麻文字的发票强行压进 2048 个 <code>float16/float32</code> 数字（区区 <strong>4KB ~ 8KB</strong> 内存），还要指望它像原图一样保留所有数字、位置和细节，在信息论上是不可能的。</p>
+<ul>
+<li><strong>能用单向量搞定的场景</strong>：以图搜图、大类目粗排、宏观场景分类（Natural Images 还能保住 60%+）。</li>
+<li><strong>单向量必死无疑的场景</strong>：合同审核、财务单据 OCR 抽取、复杂统计图表问答、代码截图排错（Doc/Scene Text 还原度低至 13%~23%）。在这些业务里，<strong>必须保留原图引用（URL/OSS Key）供最终 VLM 直读，或者在入库 ETL 阶段先做结构化 OCR/Markdown 文本抽取</strong>，千万不要幻想靠一个图像向量“一招鲜”。</li>
+</ul>
+</blockquote>
+<h3 id="5-2-架构破局：如何兼顾“离线复用”与“动态筛选”？">5.2 架构破局：如何兼顾“离线复用”与“动态筛选”？</h3>
+<p>论文第 6 章给出了一条极富工程前瞻性的折中路径：<strong>Reusability（可复用性）和 Query Conditioning（条件聚焦）不必非此即彼</strong>。</p>
+<p>在实际工程架构中，团队可以沿着以下三个方向破局：</p>
+<ol>
+<li><strong>轻量级在线调制模块（Query-Conditioned Adapter）</strong>：离线阶段保留<strong>适度冗余的中间特征或多槽位向量（Multi-slot / Late Interaction，类似 ColPali / GLIE 的多向量模式，或合并前的 Patch 缓存）</strong>；在线接到用户 Query 后，不重跑庞大的视觉主干网络，而是用一个极轻量的 Cross-Attention 调制层在线抽取与当前 Query 相关的特征，在存储成本与在线算力之间找到甜点。</li>
+<li><strong>检索与生成彻底“读写分离”</strong>：向量库里的 Dense Embedding 只承担**“主键寻址（Index Key）”<strong>职责，帮系统从百万文件里定位到目标 <code>doc_id</code> / <code>image_id</code>；一旦命中 Top-K，立刻从对象存储拉取</strong>原始高清图像或原始切片 Token** 喂给多模态大模型做最终生成，彻底绕开向量的有损压缩瓶颈。</li>
+<li><strong>动态容量分配（Adaptive Capacity）</strong>：不要给“一只猫的照片”和“一张十列五十行的资产负债表”分配同样大小的压缩预算。参考信息复杂度动态调整表征向量数或切片数（如文档走密集多向量，自然图像走单向量），才是资源利用率最优的系统设计。</li>
+</ol>
+<h3 id="5-3-偷师论文的“系统黑盒压测工程范式”">5.3 偷师论文的“系统黑盒压测工程范式”</h3>
+<p>如果你所在的团队正在自研内部多模态网关、或者需要采购/选型第三方 Embedding 服务，GEB 这篇论文提供的实验设计本身就是一套可直接落地的<strong>系统评测框架</strong>：</p>
+<ol>
+<li><strong>建立“最小化控制变量测试桩”</strong>：对比不同供应商的 Embedding 模型时，千万别用不同的 Prompt 或不同的下游大模型去测。固定下游为一个小模型（如 0.6B/1.5B），只换前端一层极简的 MLP 适配器做接口转换，就能把各家向量里的“真实含金量”裸测出来。</li>
+<li><strong>用“负向熔断对照”验真伪</strong>：在写评估流水线时，一定要加入 <strong>全零向量（Zero）</strong>、<strong>空白图（Blank）</strong> 和 <strong>随机洗牌错位（Shuffled）</strong> 这三组单元测试用例。如果某项业务指标在“输入洗牌向量”后依然能拿 50 分，说明这个测评集本身存在严重的“文字泄漏”或“纯靠常识猜题”，这个评估结果在工程上就是无效的。</li>
+<li><strong>前置“参考模型可答性门禁”</strong>：构建内部 Golden Set 时，先用当前最强的商用大模型（带原图）跑一遍题目，把原图都看不清、题干有歧义的题目先剔除掉。否则线上排查问题时，你永远分不清是“模型太菜”还是“测试题本身有 Bug”。</li>
+</ol>
+<hr>
+<h2 id="06-总结">06. 总结</h2>
+<p>《Generative Embedding Benchmark》并没有发明一个复杂的神经网络新模块，而是做了一件对整个 AI 工程界更具基础价值的事——<strong>它把长期隐藏在“检索高分泡沫”下的稠密向量信息瓶颈，用量化数据和控制变量实验赤裸裸地摆上了台面。</strong></p>
+<p>对于软件开发与系统架构工程师而言，记住论文最核心的工程启示即可：<strong>当前的单向量 Embedding 本质上是“面向特定检索任务的特征指纹”，而不是“无损压缩包”。</strong> 在构建多模态应用时，尊重信息论的物理边界——让单向量安心做好“快速索引定位”，把需要精细推理与文字核验的工作交还给多向量机制或原图直读通道，才是系统稳健落地的正道。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2/" rel="tag"># 向量检索</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/GEB/" rel="tag"># GEB</a>
+              <a href="/tags/%E8%A1%A8%E5%BE%81%E8%AF%84%E6%B5%8B/" rel="tag"># 表征评测</a>
+              <a href="/tags/RAG%E7%B3%BB%E7%BB%9F/" rel="tag"># RAG系统</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/09/09/VideoChat3/" rel="prev" title="【论文分享】告别暴力堆帧与时空冗余：南大等新作 VideoChat3 如何用 I3D-ViT 与自适应流式状态机重塑视频多模态大模型">
+                  <i class="fa fa-angle-left"></i> 【论文分享】告别暴力堆帧与时空冗余：南大等新作 VideoChat3 如何用 I3D-ViT 与自适应流式状态机重塑视频多模态大模型
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/08/10/MoD-VLLM-LongVideo/" rel="next" title="【论文分享】长视频Token预算与级联雪崩如何破？清华新作 MoD-VLLM：动态粒度调度与闭环反思重构多事件理解">
+                  【论文分享】长视频Token预算与级联雪崩如何破？清华新作 MoD-VLLM：动态粒度调度与闭环反思重构多事件理解 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">655k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">39:43</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
