@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="流式视频理解（Streaming Video Understanding）的业务形态很像一个“永不结束的日志流 + 随时可能到来的即席查询”：摄像头、行车记录仪、无人机、直播间一直在产生画面，用户会在任意时刻问：“刚才那个红衣服的人把包放哪了？” 对软件工程师来说，这个问题的难点不在“模型有多聪明”，而在一个很朴素的资源约束问题：  显存是硬墙：把历史帧全编码成视觉 Token 并保留 KV Ca">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角）">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/11/08/MEMO-StreamingMemory/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="流式视频理解（Streaming Video Understanding）的业务形态很像一个“永不结束的日志流 + 随时可能到来的即席查询”：摄像头、行车记录仪、无人机、直播间一直在产生画面，用户会在任意时刻问：“刚才那个红衣服的人把包放哪了？” 对软件工程师来说，这个问题的难点不在“模型有多聪明”，而在一个很朴素的资源约束问题：  显存是硬墙：把历史帧全编码成视觉 Token 并保留 KV Ca">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-08T10:30:00.000Z">
+<meta property="article:modified_time" content="2026-11-08T10:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="MEMO">
+<meta property="article:tag" content="免训练">
+<meta property="article:tag" content="流式视频">
+<meta property="article:tag" content="系统架构">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="记忆机制">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/11/08/MEMO-StreamingMemory/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/11/08/MEMO-StreamingMemory/","path":"papers/2026/11/08/MEMO-StreamingMemory/","title":"【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角）"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角） | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">443</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">138</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E9%97%AE%E9%A2%98%E6%9C%AC%E8%B4%A8%EF%BC%9A%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E2%80%9C%E6%B5%81%E5%BC%8F%E6%95%B0%E6%8D%AE%E7%9A%84%E5%88%86%E5%B1%82%E5%AD%98%E5%82%A8%E4%B8%8E%E7%B4%A2%E5%BC%95%E2%80%9D%E9%97%AE%E9%A2%98"><span class="nav-text">01. 问题本质：这是一个“流式数据的分层存储与索引”问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%95%B4%E4%BD%93%E6%9E%B6%E6%9E%84%EF%BC%9A%E5%9B%9B%E6%AE%B5%E5%BC%8F%E6%B5%81%E6%B0%B4%E7%BA%BF"><span class="nav-text">02. 整体架构：四段式流水线</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E6%A8%A1%E5%9D%97%E4%B8%80%EF%BC%9A%E5%A4%9A%E7%BA%A7%E6%84%9F%E7%9F%A5%E2%80%94%E2%80%94%E7%94%A8%E4%B8%89%E6%8A%8A%E5%B0%BA%E5%AD%90%E5%88%A4%E6%96%AD%E2%80%9C%E7%94%BB%E9%9D%A2%E6%98%AF%E5%90%A6%E7%9C%9F%E7%9A%84%E5%8F%98%E4%BA%86%E2%80%9D"><span class="nav-text">03. 模块一：多级感知——用三把尺子判断“画面是否真的变了”</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%B7%A5%E7%A8%8B%E7%9B%B4%E8%A7%89-1%EF%BC%9A%E7%94%A8-EMA-%E6%8A%91%E5%88%B6%E5%8D%95%E5%B8%A7%E6%AF%9B%E5%88%BA"><span class="nav-text">工程直觉 1：用 EMA 抑制单帧毛刺</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%B7%A5%E7%A8%8B%E7%9B%B4%E8%A7%89-2%EF%BC%9A%E6%96%B0%E5%A2%9E%E4%B8%8E%E6%B6%88%E5%A4%B1%E7%9A%84%E6%83%A9%E7%BD%9A%E6%98%AF%E9%9D%9E%E5%AF%B9%E7%A7%B0%E7%9A%84"><span class="nav-text">工程直觉 2：新增与消失的惩罚是非对称的</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E6%A8%A1%E5%9D%97%E4%BA%8C%EF%BC%9A%E5%9C%A8%E7%BA%BF%E8%AF%AD%E4%B9%89%E5%88%86%E5%9D%97%E2%80%94%E2%80%94%E8%87%AA%E9%80%82%E5%BA%94%E9%98%88%E5%80%BC-%E9%98%B2%E6%8A%96-%E6%9C%80%E5%B0%8F%E5%9D%97%E9%95%BF"><span class="nav-text">04. 模块二：在线语义分块——自适应阈值 + 防抖 + 最小块长</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%A8%A1%E5%9D%97%E4%B8%89%EF%BC%9A%E7%BB%93%E6%9E%84%E5%8C%96%E8%AE%B0%E5%BF%86%E2%80%94%E2%80%94GPU-%E5%8F%AA%E6%94%BE%E2%80%9C%E7%B4%A2%E5%BC%95%E2%80%9D%EF%BC%8CCPU-%E6%94%BE%E2%80%9C%E8%AF%81%E6%8D%AE%E2%80%9D"><span class="nav-text">05. 模块三：结构化记忆——GPU 只放“索引”，CPU 放“证据”</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%83%AD%E5%8C%BA%EF%BC%9AGPU-%E5%B8%B8%E9%A9%BB%E7%9A%84%E8%BD%BB%E9%87%8F%E7%B4%A2%E5%BC%95-mathcal-M-i-langle-mathcal-M-global-mathcal-M-entity-rangle"><span class="nav-text">热区：GPU 常驻的轻量索引 M(i)&#x3D;⟨Mglobal,Mentity⟩\mathcal{M}^{(i)} &#x3D; \langle \mathcal{M}_{global}, \mathcal{M}_{entity}\rangleM(i)&#x3D;⟨Mglobal​,Mentity​⟩</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%B7%E5%8C%BA%EF%BC%9ACPU-%E5%86%85%E5%AD%98%E7%9A%84%E5%8E%9F%E5%A7%8B%E9%AB%98%E6%B8%85%E5%B8%A7"><span class="nav-text">冷区：CPU 内存的原始高清帧</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E6%A8%A1%E5%9D%97%E5%9B%9B%EF%BC%9A%E6%9F%A5%E8%AF%A2%E6%A3%80%E7%B4%A2%E2%80%94%E2%80%94%E4%B8%A4%E8%B7%AF%E6%89%93%E5%88%86-Top-K-%E6%8E%A7%E5%88%B6%E5%96%82%E7%BB%99%E6%A8%A1%E5%9E%8B%E7%9A%84%E5%B8%A7%E6%95%B0"><span class="nav-text">06. 模块四：查询检索——两路打分 + Top-K + 控制喂给模型的帧数</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C%EF%BC%9A%E6%95%B0%E6%8D%AE%E8%AF%B4%E6%98%8E%E4%BA%86%E4%BB%80%E4%B9%88"><span class="nav-text">07. 实验结果：数据说明了什么</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%BB%E7%BB%93%E6%9E%9C%EF%BC%88%E5%B9%B3%E5%9D%87%E5%87%86%E7%A1%AE%E7%8E%87%EF%BC%89"><span class="nav-text">主结果（平均准确率）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%95%88%E7%8E%87%EF%BC%88Qwen2-5-VL-7B-MEMO%EF%BC%8CStreamingBench%EF%BC%89"><span class="nav-text">效率（Qwen2.5-VL-7B + MEMO，StreamingBench）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%80%97%E6%97%B6%E6%8B%86%E8%A7%A3%EF%BC%88Qwen2-5-VL-7B-MEMO%EF%BC%89"><span class="nav-text">耗时拆解（Qwen2.5-VL-7B + MEMO）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%B6%88%E8%9E%8D%E5%AE%9E%E9%AA%8C%EF%BC%88Qwen3-VL-8B%EF%BC%8CStreamingBench%EF%BC%89"><span class="nav-text">消融实验（Qwen3-VL-8B，StreamingBench）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92%E7%9A%84%E5%86%B7%E6%80%9D%E8%80%83%EF%BC%9A%E4%BC%98%E5%8A%BF%E4%B8%8E%E4%BB%A3%E4%BB%B7"><span class="nav-text">08. 软件工程视角的冷思考：优势与代价</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%80%BC%E5%BE%97%E5%AD%A6%E4%B9%A0%E7%9A%84%E8%AE%BE%E8%AE%A1"><span class="nav-text">值得学习的设计</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%9C%80%E8%A6%81%E5%86%B7%E9%9D%99%E7%9C%8B%E5%BE%85%E7%9A%84%E9%99%90%E5%88%B6"><span class="nav-text">需要冷静看待的限制</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E8%90%BD%E5%9C%B0%E5%90%AF%E5%8F%91%EF%BC%9A%E5%A6%82%E6%9E%9C%E8%A6%81%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E7%B3%BB%E7%BB%9F%E9%87%8C%E5%80%9F%E9%89%B4-MEMO"><span class="nav-text">09. 落地启发：如果要在自己的系统里借鉴 MEMO</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%B0%8F%E7%BB%93"><span class="nav-text">10. 小结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">138</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">443</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/11/08/MEMO-StreamingMemory/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角） | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角）
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-11-08 18:30:00" itemprop="dateCreated datePublished" datetime="2026-11-08T18:30:00+08:00">2026-11-08</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>4.2k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>15 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>流式视频理解（Streaming Video Understanding）的业务形态很像一个“永不结束的日志流 + 随时可能到来的即席查询”：摄像头、行车记录仪、无人机、直播间一直在产生画面，用户会在任意时刻问：“刚才那个红衣服的人把包放哪了？”</p>
+<p>对软件工程师来说，这个问题的难点不在“模型有多聪明”，而在一个很朴素的<strong>资源约束问题</strong>：</p>
+<ol>
+<li><strong>显存是硬墙</strong>：把历史帧全编码成视觉 Token 并保留 KV Cache，几分钟就 OOM；</li>
+<li><strong>压缩是有损的</strong>：为了省显存，把历史压成定长摘要或粗粒度向量，一旦用户问局部细节（钥匙、车牌、小动作），证据早已丢失；</li>
+<li><strong>无法回头重训</strong>：线上已经部署了 Qwen、LLaVA 这类基座模型，不可能为了“记得住”再去微调一遍。</li>
+</ol>
+<p>来自 ACM MM 2026 的 <strong>MEMO</strong> 给出了一套几乎可以直接对照后端架构理解的方案：<strong>用轻量索引决定“看哪里”，把原始高清证据放在廉价存储，查询时再按需读取、按需编码</strong>。</p>
+<blockquote>
+<p><strong>论文题目</strong>：《MEMO: Multi-Level Entity-Aware Memory for Streaming Video Understanding》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2609.38900" rel="external nofollow noreferrer noopener">arXiv:2609.38900</a><br>
+<strong>HTML 格式</strong>：<a target="_blank" href="https://arxiv.org/html/2609.38900" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2609.38900</a><br>
+<strong>作者</strong>：Yinying Li, Yuqian Fu, Yulin Dai, Jingyu Gong, Tianwen Qian, Xiaoling Wang<br>
+<strong>发表</strong>：ACM Multimedia 2026（论文日期 2026-09-30）<br>
+<strong>核心特点</strong>：<strong>免训练（Training-Free）、即插即用（Plug-and-Play）</strong>，不改动基座模型参数<br>
+<strong>核心战果</strong>：Qwen3-VL-8B + MEMO 在 StreamingBench 上 <strong>73.2% → 83.7%</strong>，OVO-Bench 上 <strong>70.1% → 76.0%</strong></p>
+</blockquote>
+<p>本文不展开公式推导，重点放在 <strong>系统分层、流式切片算法的工程直觉、参数与耗时、以及落地时的坑</strong>。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-问题本质：这是一个“流式数据的分层存储与索引”问题">01. 问题本质：这是一个“流式数据的分层存储与索引”问题</h2>
+<p>先看现有两类主流思路的工程缺陷：</p>
+<table>
+<thead>
+<tr>
+<th>思路</th>
+<th>做法</th>
+<th>工程类比</th>
+<th>缺陷</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>压缩式记忆</strong></td>
+<td>把历史压成固定大小的表示</td>
+<td>日志只保留聚合统计</td>
+<td>细节不可逆丢失</td>
+</tr>
+<tr>
+<td><strong>扩容式记忆</strong></td>
+<td>把历史 KV 卸载到 CPU/磁盘再检索</td>
+<td>把热数据整体搬冷</td>
+<td>检索索引粗（多是全局/帧级向量），查不到“实体级”细节</td>
+</tr>
+<tr>
+<td><strong>MEMO</strong></td>
+<td>轻量索引常驻 GPU，原始证据放 CPU，按需检索与编码</td>
+<td>倒排索引 + 冷热分层 + 懒加载</td>
+<td>感知前端偏重（见后文）</td>
+</tr>
+</tbody>
+</table>
+<p>MEMO 的关键主张只有一句：<strong>流式视频的记忆应该显式结构化，尤其要到“实体（Entity）”这一级</strong>。</p>
+<blockquote>
+<p>通俗理解：不要只记“这一段是客厅场景”，还要记“这一段里有一只黑狗、一个红衣男人、一个背包”。用户问到具体物体时，才能被检索命中。</p>
+</blockquote>
+<hr>
+<h2 id="02-整体架构：四段式流水线">02. 整体架构：四段式流水线</h2>
+<pre><code class="highlight mermaid">flowchart TD
+    S[&quot;视频流 (1 FPS 采样)&quot;] --&gt; P[&quot;1. 多级感知&lt;br/&gt;CLIP 全局 / DINO+SAM 实体 / 空间几何&quot;]
+    P --&gt; C[&quot;2. 在线语义分块&lt;br/&gt;自适应阈值 + 防抖 + 最小块长&quot;]
+    C --&gt; M[&quot;3. 结构化记忆构建&quot;]
+    M --&gt; G[&quot;GPU 常驻: 轻量索引&lt;br/&gt;Global 向量 + Entity 向量集合&quot;]
+    M --&gt; H[&quot;CPU 内存: 原始高清帧&lt;br/&gt;(冷存储 Payload)&quot;]
+    Q[&quot;用户 Query&quot;] --&gt; R[&quot;4. 查询检索&lt;br/&gt;CLIP 文本向量 vs 所有块索引, 取 Top-K&quot;]
+    G --&gt; R
+    R --&gt; L[&quot;按需读取 Top-K 块的帧&lt;br/&gt;送入 MLLM 视觉编码器&quot;]
+    H --&gt; L
+    W[&quot;当前活跃块 (尚未切分的最新帧)&quot;] --&gt; L
+    L --&gt; A[&quot;MLLM 生成答案&quot;]</code></pre>
+<p>对照后端系统可以这样映射：</p>
+<table>
+<thead>
+<tr>
+<th>MEMO 组件</th>
+<th>后端工程类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>活跃片段缓冲（Active Segment Buffer）</td>
+<td>写入中的 WAL / 内存 Memtable</td>
+</tr>
+<tr>
+<td>语义分块</td>
+<td>日志按“事件”而不是按固定大小滚动切分 Segment</td>
+</tr>
+<tr>
+<td>GPU 上的 <code>M_global</code> + <code>M_entity</code></td>
+<td>常驻内存的元数据索引（倒排/向量索引）</td>
+</tr>
+<tr>
+<td>CPU 中的高清帧张量</td>
+<td>冷存储中的原始 Payload</td>
+</tr>
+<tr>
+<td>检索 Top-K + 只编码选中帧</td>
+<td>查询时先查索引、再回表、再做昂贵计算（懒加载）</td>
+</tr>
+<tr>
+<td>多轮问答复用已编码视觉表示</td>
+<td>查询结果缓存</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="03-模块一：多级感知——用三把尺子判断“画面是否真的变了”">03. 模块一：多级感知——用三把尺子判断“画面是否真的变了”</h2>
+<p>分块的前提是：<strong>能稳健地判断“语义是否连续”</strong>。只看整帧相似度不够——镜头里主角换了，背景可能几乎没变；反过来，光照变化会让整帧相似度抖动，但事件其实没变。</p>
+<p>所以 MEMO 同时计算三个连续性得分：</p>
+<ol>
+<li><strong>全局语义 <code>S_global</code></strong>：相邻两帧的 CLIP 全局特征做余弦相似度，归一到 [0,1]。</li>
+<li><strong>局部实体语义 <code>S_local</code></strong>：Grounding DINO 检测 + SAM 分割 + 跨帧关联，给每个物体一个稳定 ID，抠掉背景后提取物体级 CLIP 特征，与该物体的历史状态比较。</li>
+<li><strong>空间结构 <code>S_spatial</code></strong>：匹配物体的 Mask IoU 与包围框中心位移（一致性越好得分越高）。</li>
+</ol>
+<p>最终加权融合：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>S</mi><mrow><mi>t</mi><mi>o</mi><mi>t</mi><mi>a</mi><mi>l</mi></mrow></msub><mo>=</mo><msub><mi>λ</mi><mi>s</mi></msub><msub><mi>S</mi><mrow><mi>s</mi><mi>p</mi><mi>a</mi><mi>t</mi><mi>i</mi><mi>a</mi><mi>l</mi></mrow></msub><mo>+</mo><msub><mi>λ</mi><mi>l</mi></msub><msub><mi>S</mi><mrow><mi>l</mi><mi>o</mi><mi>c</mi><mi>a</mi><mi>l</mi></mrow></msub><mo>+</mo><msub><mi>λ</mi><mi>g</mi></msub><msub><mi>S</mi><mrow><mi>g</mi><mi>l</mi><mi>o</mi><mi>b</mi><mi>a</mi><mi>l</mi></mrow></msub></mrow><annotation encoding="application/x-tex">S_{total} = \lambda_s S_{spatial} + \lambda_l S_{local} + \lambda_g S_{global}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="mord mathnormal mtight">p</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">ia</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">oc</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">ba</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>论文默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>λ</mi><mi>s</mi></msub><mo separator="true">,</mo><msub><mi>λ</mi><mi>l</mi></msub><mo separator="true">,</mo><msub><mi>λ</mi><mi>g</mi></msub><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mn>0.35</mn><mo separator="true">,</mo><mn>0.45</mn><mo separator="true">,</mo><mn>0.20</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(\lambda_s,\lambda_l,\lambda_g) = (0.35, 0.45, 0.20)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">0.35</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.45</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.20</span><span class="mclose">)</span></span></span></span>。注意<strong>局部实体权重最大、全局最小</strong>——这本身就是“实体优先”思想的体现。</p>
+<h3 id="工程直觉-1：用-EMA-抑制单帧毛刺">工程直觉 1：用 EMA 抑制单帧毛刺</h3>
+<p>每个被跟踪的物体维护一个历史语义状态，用指数移动平均更新：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mover accent="true"><mi>f</mi><mo>ˉ</mo></mover><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msup><mo>=</mo><mi>ρ</mi><msup><mi>f</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msup><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ρ</mi><mo stretchy="false">)</mo><msup><mover accent="true"><mi>f</mi><mo>ˉ</mo></mover><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msup><mo separator="true">,</mo><mspace width="1em"/><mi>ρ</mi><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\bar f^{(t)} = \rho f^{(t)} + (1-\rho)\bar f^{(t-1)}, \quad \rho = 0.3
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1324em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8312em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1324em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.188em;vertical-align:-0.25em;"></span><span class="mord mathnormal">ρ</span><span class="mclose">)</span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8312em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">ρ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.3</span></span></span></span></span></p>
+<p>和监控系统里对指标做平滑去毛刺一个道理：单帧遇到模糊、遮挡，不会让物体“身份”瞬间漂移。</p>
+<h3 id="工程直觉-2：新增与消失的惩罚是非对称的">工程直觉 2：新增与消失的惩罚是<strong>非对称</strong>的</h3>
+<p>物体集合变化会拉低局部连续性得分，但两种变化的含义不同：</p>
+<ul>
+<li><strong>新物体出现</strong>：往往意味着镜头切换或新事件，惩罚系数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mrow><mi>n</mi><mi>e</mi><mi>w</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\gamma_{new}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0556em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> <strong>较大</strong>；</li>
+<li><strong>旧物体消失</strong>：更可能是遮挡或检测漏检，惩罚系数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>γ</mi><mrow><mi>d</mi><mi>i</mi><mi>s</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\gamma_{dis}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0556em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">d</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight">s</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> <strong>较小</strong>，并且用“隐藏计数器 + 有界二次函数”随消失时长渐进加大惩罚：</li>
+</ul>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>g</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>=</mo><msup><mrow><mo fence="true">(</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mi>c</mi><mi>k</mi></msub><mi mathvariant="normal">/</mi><msub><mi>H</mi><mrow><mi>h</mi><mi>i</mi><mi>d</mi></mrow></msub><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow><mn>2</mn></msup><mo separator="true">,</mo><mspace width="1em"/><msub><mi>H</mi><mrow><mi>h</mi><mi>i</mi><mi>d</mi></mrow></msub><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">g(c_k) = \left(\min(c_k / H_{hid}, 1)\right)^2, \quad H_{hid} = 5
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.204em;vertical-align:-0.25em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mop">min</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">hi</span><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">)</span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.954em;"><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">hi</span><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span></span></p>
+<blockquote>
+<p>这很像分布式系统里的故障判定：<strong>“节点第一次失联”不应立刻判死，持续失联才逐步提高怀疑度</strong>；而“新节点加入”则是明确的拓扑变更信号。</p>
+</blockquote>
+<p>惩罚中的物体权重取其<strong>像素面积占比</strong>——大物体的出现/消失比小物体更能代表场景变化。</p>
+<hr>
+<h2 id="04-模块二：在线语义分块——自适应阈值-防抖-最小块长">04. 模块二：在线语义分块——自适应阈值 + 防抖 + 最小块长</h2>
+<p>固定窗口（比如每 16 帧一段）实现简单，但会把完整事件切碎，或把多个事件混成一块。MEMO 的做法是<strong>流式地</strong>找语义边界：</p>
+<ol>
+<li>维护<strong>活跃片段缓冲</strong>，新帧到来就追加；</li>
+<li>维护最近 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>=</mo><mn>30</mn></mrow><annotation encoding="application/x-tex">n=30</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">30</span></span></span></span> 个 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi>t</mi><mi>o</mi><mi>t</mi><mi>a</mi><mi>l</mi></mrow></msub></mrow><annotation encoding="application/x-tex">S_{total}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 的滑动窗口，计算均值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi></mrow><annotation encoding="application/x-tex">\mu</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">μ</span></span></span></span> 与标准差 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>σ</mi></mrow><annotation encoding="application/x-tex">\sigma</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span></span></span></span>；</li>
+<li>自适应阈值：</li>
+</ol>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>τ</mi><mo>=</mo><mtext>clip</mtext><mo stretchy="false">(</mo><mi>μ</mi><mo>−</mo><mi>m</mi><mo>⋅</mo><mi>σ</mi><mo separator="true">,</mo><mtext> </mtext><msub><mi>τ</mi><mrow><mi>m</mi><mi>i</mi><mi>n</mi></mrow></msub><mo separator="true">,</mo><mtext> </mtext><msub><mi>τ</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="1em"/><mi>m</mi><mo>=</mo><mn>1.3</mn><mo separator="true">,</mo><mtext> </mtext><mo stretchy="false">(</mo><msub><mi>τ</mi><mrow><mi>m</mi><mi>i</mi><mi>n</mi></mrow></msub><mo separator="true">,</mo><msub><mi>τ</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mn>0.1</mn><mo separator="true">,</mo><mn>0.9</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\tau = \text{clip}(\mu - m\cdot\sigma,\ \tau_{min},\ \tau_{max}),\quad m=1.3,\ (\tau_{min},\tau_{max})=(0.1,0.9)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">clip</span></span><span class="mopen">(</span><span class="mord mathnormal">μ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">min</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ma</span><span class="mord mathnormal mtight">x</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1.3</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">min</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ma</span><span class="mord mathnormal mtight">x</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">0.1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.9</span><span class="mclose">)</span></span></span></span></span></p>
+<ol>
+<li>当 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi>t</mi><mi>o</mi><mi>t</mi><mi>a</mi><mi>l</mi></mrow></msub><mo>&lt;</mo><mi>τ</mi></mrow><annotation encoding="application/x-tex">S_{total} &lt; \tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 持续 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mrow><mi>c</mi><mi>o</mi><mi>n</mi><mi>f</mi><mi>i</mi><mi>r</mi><mi>m</mi></mrow></msub></mrow><annotation encoding="application/x-tex">N_{confirm}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">co</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 帧，<strong>且</strong>当前块长度 ≥ 最小块长 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>m</mi><mi>i</mi><mi>n</mi></mrow></msub></mrow><annotation encoding="application/x-tex">L_{min}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">min</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，才真正切块。</li>
+</ol>
+<p>可以把它理解为：<strong>动态水位线（均值 − 1.3 倍标准差）+ 防抖计数器 + 最小段长限制</strong>。画面平稳时阈值收紧、对突变敏感；画面本来就抖时阈值放宽、不过度切分。</p>
+<blockquote>
+<p>⚠️ 实现细节提醒：论文正文强调“需连续多帧低于阈值才确认”，但<strong>实际默认配置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mrow><mi>c</mi><mi>o</mi><mi>n</mi><mi>f</mi><mi>i</mi><mi>r</mi><mi>m</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">N_{confirm}=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">co</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>m</mi><mi>i</mi><mi>n</mi></mrow></msub><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">L_{min}=4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">min</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span></strong>，也就是“一帧低于阈值即触发，靠最小块长 4 帧来防过碎”。复现时不要想当然地把防抖窗口开得很大，建议当作可调参数自己做敏感性测试。</p>
+</blockquote>
+<hr>
+<h2 id="05-模块三：结构化记忆——GPU-只放“索引”，CPU-放“证据”">05. 模块三：结构化记忆——GPU 只放“索引”，CPU 放“证据”</h2>
+<p>每个切好的块 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>C</mi><mrow><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow></msup></mrow><annotation encoding="application/x-tex">C^{(i)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.888em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">i</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span></span></span></span> 会被拆成两部分存储：</p>
+<h3 id="热区：GPU-常驻的轻量索引-mathcal-M-i-langle-mathcal-M-global-mathcal-M-entity-rangle">热区：GPU 常驻的轻量索引 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi mathvariant="script">M</mi><mrow><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow></msup><mo>=</mo><mo stretchy="false">⟨</mo><msub><mi mathvariant="script">M</mi><mrow><mi>g</mi><mi>l</mi><mi>o</mi><mi>b</mi><mi>a</mi><mi>l</mi></mrow></msub><mo separator="true">,</mo><msub><mi mathvariant="script">M</mi><mrow><mi>e</mi><mi>n</mi><mi>t</mi><mi>i</mi><mi>t</mi><mi>y</mi></mrow></msub><mo stretchy="false">⟩</mo></mrow><annotation encoding="application/x-tex">\mathcal{M}^{(i)} = \langle \mathcal{M}_{global}, \mathcal{M}_{entity}\rangle</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.888em;"></span><span class="mord"><span class="mord mathcal">M</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">i</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mopen">⟨</span><span class="mord"><span class="mord mathcal">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">ba</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">⟩</span></span></span></span></h3>
+<ul>
+<li><strong><code>M_global</code></strong>：块内各帧 CLIP 全局向量的<strong>加权平均</strong>（再 L2 归一化）。权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ω</mi><mi>j</mi></msub><mo>∝</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>c</mi><mo separator="true">,</mo><mn>1</mn><mo>−</mo><msubsup><mi>S</mi><mrow><mi>t</mi><mi>o</mi><mi>t</mi><mi>a</mi><mi>l</mi></mrow><mrow><mo stretchy="false">(</mo><mi>j</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\omega_j \propto \max(c, 1 - S_{total}^{(j-1)})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">ω</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∝</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord mathnormal">c</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3461em;vertical-align:-0.3013em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.3987em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>——<strong>变化越大的帧权重越高</strong>，相当于让“关键帧”在块摘要中占更多话语权；块的首帧权重固定为 1。</li>
+<li><strong><code>M_entity</code></strong>：块末尾时刻各“核心物体”的 EMA 语义向量集合。只保留<strong>活跃实体</strong>（隐藏帧数不超过最大隐藏预算的一半），相当于对索引做了一次简单的垃圾回收，避免噪声实体撑大索引。</li>
+</ul>
+<p>单块索引大小是 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><mi>D</mi><mo>+</mo><msub><mi>N</mi><mi>O</mi></msub><mo>⋅</mo><mi>D</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(D + N_O \cdot D)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">O</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mclose">)</span></span></span></span>，与块里有多少帧、帧分辨率<strong>完全无关</strong>，所以哪怕历史长达数小时，GPU 上的索引依然很小。</p>
+<h3 id="冷区：CPU-内存的原始高清帧">冷区：CPU 内存的原始高清帧</h3>
+<p>块内原始帧张量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>X</mi><mrow><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow></msup><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><msub><mi>T</mi><mi>i</mi></msub><mo>×</mo><mi>H</mi><mo>×</mo><mi>W</mi><mo>×</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">X^{(i)} \in \mathbb{R}^{T_i\times H\times W\times 3}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9271em;vertical-align:-0.0391em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">i</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8413em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:-0.1389em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">×</span><span class="mord mathnormal mtight" style="margin-right:0.0813em;">H</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight" style="margin-right:0.1389em;">W</span><span class="mbin mtight">×</span><span class="mord mtight">3</span></span></span></span></span></span></span></span></span></span></span></span> 直接放在 CPU 内存，<strong>不预先过 MLLM 的视觉编码器</strong>。只有查询命中时，才抽样编码；编码结果会被缓存，多轮追问同一段证据时直接复用。</p>
+<p>论文还对比了三种存储后端：</p>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th>做法</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>混合（默认）</strong></td>
+<td>索引在 GPU，证据在 CPU</td>
+<td>兼顾速度与容量</td>
+</tr>
+<tr>
+<td>GPU-only</td>
+<td>索引与证据都在 GPU，满了淘汰最旧证据</td>
+<td>速度快但会丢历史</td>
+</tr>
+<tr>
+<td>CPU-only</td>
+<td>全放 CPU</td>
+<td>保留全部历史，但传输开销更大</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="06-模块四：查询检索——两路打分-Top-K-控制喂给模型的帧数">06. 模块四：查询检索——两路打分 + Top-K + 控制喂给模型的帧数</h2>
+<p>给定自然语言问题 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi></mrow><annotation encoding="application/x-tex">Q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">Q</span></span></span></span>：</p>
+<ol>
+<li>用 CLIP 文本编码器得到文本向量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>Q</mi></msub></mrow><annotation encoding="application/x-tex">T_Q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">Q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>；</li>
+<li>对<strong>每个块</strong>并行计算两路相似度：
+<ul>
+<li><code>Sim_global = cos(T_Q, M_global)</code>（场景级匹配）</li>
+<li><code>Sim_local = max_e cos(T_Q, e)</code>，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>e</mi><mo>∈</mo><msub><mi>M</mi><mrow><mi>e</mi><mi>n</mi><mi>t</mi><mi>i</mi><mi>t</mi><mi>y</mi></mrow></msub></mrow><annotation encoding="application/x-tex">e \in M_{entity}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">e</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>（块内最匹配的单个实体）</li>
+</ul>
+</li>
+<li>线性融合：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>Score</mtext><mo>=</mo><mn>0.6</mn><mo>⋅</mo><mi>S</mi><mi>i</mi><msub><mi>m</mi><mrow><mi>g</mi><mi>l</mi><mi>o</mi><mi>b</mi><mi>a</mi><mi>l</mi></mrow></msub><mo>+</mo><mn>0.4</mn><mo>⋅</mo><mi>S</mi><mi>i</mi><msub><mi>m</mi><mrow><mi>l</mi><mi>o</mi><mi>c</mi><mi>a</mi><mi>l</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\text{Score} = 0.6\cdot Sim_{global} + 0.4\cdot Sim_{local}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">Score</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="mord mathnormal">i</span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight">ba</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="mord mathnormal">i</span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">oc</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>；</li>
+<li>取 <strong>Top-K（K=3）</strong> 个块；</li>
+<li>从选中块与<strong>当前活跃片段</strong>中，各均匀抽样至多 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mrow><mi>L</mi><mi>L</mi><mi>M</mi></mrow></msub><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">N_{LLM}=8</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">LL</span><span class="mord mathnormal mtight" style="margin-right:0.109em;">M</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span></span></span></span> 帧，<strong>总视觉输入严格封顶 16 帧</strong>；</li>
+<li>与问题一起送入 MLLM 生成答案。</li>
+</ol>
+<p>这里有两个非常“工程”的设计点：</p>
+<ul>
+<li><strong>检索时 Entity 取 max</strong>：问“那只狗”，只要块里任何一个实体向量与之接近就应该命中，而不是被其它实体平均稀释；</li>
+<li><strong>强制包含当前活跃片段</strong>：流式场景下“刚刚发生的事”最常被问到，不能因为还没切块就看不到——这等价于查询同时覆盖“已落盘 Segment + 内存 Memtable”。</li>
+</ul>
+<hr>
+<h2 id="07-实验结果：数据说明了什么">07. 实验结果：数据说明了什么</h2>
+<p>评测基准为 <strong>StreamingBench（real-time）</strong> 与 <strong>OVO-Bench（real-time）</strong>，输入统一以 <strong>1 FPS</strong> 采样。</p>
+<h3 id="主结果（平均准确率）">主结果（平均准确率）</h3>
+<table>
+<thead>
+<tr>
+<th>基座模型</th>
+<th>StreamingBench 基线 → +MEMO</th>
+<th>OVO-Bench 基线 → +MEMO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3-VL-8B</td>
+<td>73.2 → <strong>83.7</strong>（+10.5）</td>
+<td>70.1 → <strong>76.0</strong>（+5.9）</td>
+</tr>
+<tr>
+<td>Qwen2.5-VL-7B</td>
+<td>73.3 → <strong>78.5</strong>（+5.2）</td>
+<td>59.9 → <strong>66.9</strong></td>
+</tr>
+<tr>
+<td>LLaVA-OneVision-7B</td>
+<td>71.1 → <strong>73.2</strong>（+2.1）</td>
+<td>63.1 → <strong>66.6</strong></td>
+</tr>
+<tr>
+<td>LLaVA-OneVision-0.5B</td>
+<td>59.6 → 59.5（基本持平）</td>
+<td>49.7 → 50.4</td>
+</tr>
+</tbody>
+</table>
+<p>几个值得工程师注意的现象：</p>
+<ul>
+<li><strong>越强的基座，增益越大</strong>（0.5B 几乎无增益，Qwen3-VL-8B 增益最高）——说明 MEMO 提供的是“更准的证据”，需要模型有足够能力去消化；</li>
+<li>在同一基座 LLaVA-OneVision-7B 上，对比同类免训练方案 ReKV，StreamingBench 高 4.1 个点，OVO-Bench 高 9.3 个点；</li>
+<li>免训练方法超过了部分<strong>需要训练</strong>的在线模型（如 StreamForest）。</li>
+</ul>
+<h3 id="效率（Qwen2-5-VL-7B-MEMO，StreamingBench）">效率（Qwen2.5-VL-7B + MEMO，StreamingBench）</h3>
+<ul>
+<li>准确率 <strong>78.5%</strong>，峰值显存 <strong>21.1 GB</strong>，平均延迟 <strong>1.2 s</strong>；</li>
+<li>对比同基座的 TimeChat-Online：准确率 +3.2%，显存 −10.9%，延迟 −67.6%；</li>
+<li>换到 LLaVA-OneVision-7B：显存 20.5 GB，延迟 0.8 s，准确率 73.2%。</li>
+</ul>
+<h3 id="耗时拆解（Qwen2-5-VL-7B-MEMO）">耗时拆解（Qwen2.5-VL-7B + MEMO）</h3>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>耗时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CLIP</td>
+<td>16.56 ms / 帧</td>
+</tr>
+<tr>
+<td>Grounding DINO</td>
+<td>154.91 ms / 帧</td>
+</tr>
+<tr>
+<td>SAM</td>
+<td>126.13 ms / 帧</td>
+</tr>
+<tr>
+<td><strong>感知合计</strong></td>
+<td><strong>约 297.6 ms / 帧</strong></td>
+</tr>
+<tr>
+<td>记忆更新</td>
+<td>0.39 ms / 帧</td>
+</tr>
+<tr>
+<td>检索召回</td>
+<td>8.08 ms / 次查询</td>
+</tr>
+<tr>
+<td>LLM 首 Token（TTFT）</td>
+<td>598 ms</td>
+</tr>
+<tr>
+<td>LLM 总生成</td>
+<td>约 1368 ms</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论：记忆与检索本身几乎可忽略，成本集中在前端的检测 + 分割。</strong> 好在论文设定是 1 FPS 采样，约 300 ms/帧的感知耗时仍在预算内；若要处理更高帧率则必须裁剪这部分。</p>
+<h3 id="消融实验（Qwen3-VL-8B，StreamingBench）">消融实验（Qwen3-VL-8B，StreamingBench）</h3>
+<ul>
+<li><strong>多级 vs 单级</strong>：完整模型 <strong>83.69%</strong>；只用实体线索 81.77%；只用全局线索 81.31%。两类信息互补，缺一不可；</li>
+<li><strong>感知 vs 记忆的贡献</strong>：去掉感知（分块退化为定长）、去掉记忆（检索退化为按时间截断）。仅有记忆比基线提升 6.2%，仅有感知提升 4.6%，二者叠加更优；</li>
+<li><strong>检索策略</strong>：完整语义检索约 83.7% 最优，Nearest-K 为 82.32%，Local-only、Global-only、Random-K 更低；</li>
+<li><strong>分块策略</strong>：自适应语义分块优于所有定长窗口；定长窗口里 16、32 帧优于 8、64 帧——<strong>块太碎或太粗都不好</strong>。</li>
+</ul>
+<hr>
+<h2 id="08-软件工程视角的冷思考：优势与代价">08. 软件工程视角的冷思考：优势与代价</h2>
+<h3 id="值得学习的设计">值得学习的设计</h3>
+<ol>
+<li><strong>把“检索路径”和“计算路径”解耦</strong>：不要把所有历史都变成最昂贵的形态（Token/KV Cache）；先用便宜的索引过滤，再对少量候选做昂贵计算。</li>
+<li><strong>冷热分层 + 懒加载 + 结果缓存</strong>：经典的存储系统思想，在多模态场景同样奏效。</li>
+<li><strong>用统计量做自适应阈值，而不是硬编码魔法数字</strong>：均值 − m·σ 的动态水位线可以迁移到任何流式切片/告警场景。</li>
+<li><strong>非对称处理“出现”与“消失”</strong>：对不同类型的信号设置不同置信度，比对称规则更贴近真实噪声来源。</li>
+<li><strong>不改基座模型</strong>：作为“推理前增强模块”，可以随基座升级而持续受益（从 Qwen2.5 到 Qwen3 增益更大）。</li>
+</ol>
+<h3 id="需要冷静看待的限制">需要冷静看待的限制</h3>
+<ol>
+<li><strong>感知前端重且是复合依赖</strong>：CLIP + Grounding DINO + SAM + 跨帧关联，四个模型串联，部署复杂度、显存与延迟都不低；上游任何一环出错（漏检、误关联）都会传导到分块与检索。论文自己也承认这一点。</li>
+<li><strong>索引是“实体中心”的</strong>：对隐含状态或**“没有发生什么”**这类缺失型场景（例如“门有没有被关上”“桌上是不是空的”）表达能力弱。</li>
+<li><strong>跨块的实体身份不持久</strong>：实体关联只在短时范围内有效，无法回答“三小时前出现的那个人又出现了吗”这类跨长时间的身份问题；小时级、天级流的记忆整合（压缩、淘汰）仍是开放问题。</li>
+<li><strong>CPU 内存并非无限</strong>：原始高清帧全量放在 CPU，“无限时长”在工程上最终要面对内存/磁盘容量与淘汰策略，论文没有给出完整方案（自己也列为未来工作）。</li>
+<li><strong>检索依赖 CLIP 文本–图像对齐</strong>：问题若涉及复杂动作、因果、时序关系，CLIP 的相似度未必可靠；也没有二次重排（Re-rank）环节，论文把“证据重排”列为未来方向。</li>
+<li><strong>指标需谨慎外推</strong>：结果来自 StreamingBench 与 OVO-Bench 的 real-time 子集，在你自己的监控/直播数据上，场景分布、物体类别、遮挡程度都不同，必须自建评测集验证。</li>
+</ol>
+<hr>
+<h2 id="09-落地启发：如果要在自己的系统里借鉴-MEMO">09. 落地启发：如果要在自己的系统里借鉴 MEMO</h2>
+<ol>
+<li><strong>先做“轻索引 + 冷存储”骨架</strong>：哪怕不上实体检测，只用 CLIP 全局向量按块建索引、帧放 CPU，也能获得大部分显存收益；实体级索引作为第二阶段增强。</li>
+<li><strong>感知前端做降本</strong>：
+<ul>
+<li>降低采样率（1 FPS 起步）；</li>
+<li>用更轻的检测/分割模型替换 DINO + SAM（需自行评估精度损失）；</li>
+<li>检测结果可跨帧复用，或只对疑似变化帧触发重计算。</li>
+</ul>
+</li>
+<li><strong>把关键参数配置化</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 权重、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mi>m</mi><mi>i</mi><mi>n</mi></mrow></msub></mrow><annotation encoding="application/x-tex">L_{min}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">min</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mrow><mi>c</mi><mi>o</mi><mi>n</mi><mi>f</mi><mi>i</mi><mi>r</mi><mi>m</mi></mrow></msub></mrow><annotation encoding="application/x-tex">N_{confirm}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">co</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">m</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>H</mi><mrow><mi>h</mi><mi>i</mi><mi>d</mi></mrow></msub></mrow><annotation encoding="application/x-tex">H_{hid}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">hi</span><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>、K、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mrow><mi>L</mi><mi>L</mi><mi>M</mi></mrow></msub></mrow><annotation encoding="application/x-tex">N_{LLM}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">LL</span><span class="mord mathnormal mtight" style="margin-right:0.109em;">M</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 都应可调，并配套离线回放评测，不要照搬论文默认值。</li>
+<li><strong>给 CPU 冷区设计淘汰与持久化策略</strong>：按时间/重要性（可参考论文提到的 importance-aware consolidation 方向）淘汰或落盘，避免“理论无限、实际 OOM”。</li>
+<li><strong>保留“当前活跃片段”的直通路径</strong>：实时场景下最近几秒必须始终可见。</li>
+<li><strong>建立可观测性</strong>：记录每次查询命中的块、得分、分块边界与帧数，这是后续调参与排查误检的唯一依据。</li>
+</ol>
+<hr>
+<h2 id="10-小结">10. 小结</h2>
+<p>MEMO 的价值不在某个新模型，而在<strong>一种可迁移的系统范式</strong>：</p>
+<blockquote>
+<p><strong>流式、无界、需要细节回溯的数据 → 事件化分块 → 轻量多级索引常驻热区 → 原始证据落冷区 → 查询时按需取回并计算。</strong></p>
+</blockquote>
+<p>它用免训练的方式，在 16 帧的严格视觉预算下，把 Qwen3-VL-8B 在 StreamingBench 上推到 83.7%。代价是前端感知链路偏重、实体索引对隐含状态与长期身份的覆盖有限。对工程团队而言，最值得先拿走的是<strong>分层存储与自适应分块</strong>这两个思想，再根据自己的场景决定是否投入实体级感知。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84/" rel="tag"># 系统架构</a>
+              <a href="/tags/%E6%B5%81%E5%BC%8F%E8%A7%86%E9%A2%91/" rel="tag"># 流式视频</a>
+              <a href="/tags/MEMO/" rel="tag"># MEMO</a>
+              <a href="/tags/%E8%AE%B0%E5%BF%86%E6%9C%BA%E5%88%B6/" rel="tag"># 记忆机制</a>
+              <a href="/tags/%E5%85%8D%E8%AE%AD%E7%BB%83/" rel="tag"># 免训练</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/09/SpecOPD-BranchParallel-OnPolicyDistillation-SpeculativeDecoding/" rel="prev" title="【论文分享】给大模型推理安上“并发预读器”：解密阿里通义新作 SpecOPD 如何用分支并行在线蒸馏破除推测解码吞吐魔咒">
+                  <i class="fa fa-angle-left"></i> 【论文分享】给大模型推理安上“并发预读器”：解密阿里通义新作 SpecOPD 如何用分支并行在线蒸馏破除推测解码吞吐魔咒
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/06/TensorCompression-ScalableEmbeddingRetrieval-StreamingSystems/" rel="next" title="【论文分享】破除十亿级向量检索的内存与带宽墙：IntechOpen 2026 论文如何用张量压缩与无解压收缩实现流式增量高吞吐">
+                  【论文分享】破除十亿级向量检索的内存与带宽墙：IntechOpen 2026 论文如何用张量压缩与无解压收缩实现流式增量高吞吐 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">660k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">39:59</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
