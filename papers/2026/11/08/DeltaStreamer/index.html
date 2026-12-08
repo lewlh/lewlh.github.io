@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在车载、机器人、安防监控这类实时视频流场景里，多模态大模型面对的不是“一个完整的 mp4”，而是一条永不结束的流：只能看过去、看不到未来，提问还可能在任何时刻到来，问的可能是 5 秒前，也可能是 1 小时前发生的事。 如果把传统“离线视频模型”看作批处理作业，那么流式视频理解更像一个长生命周期、有内存上限的事件处理系统。现有方案（Token 压缩、KV-Cache 复用、多轮对话式记忆）主要在“怎">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】流式视频不只存“快照”：DeltaStreamer 如何用增量记忆、分层 DAG 与按需回放构建会回头查证的视频 Agent">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/11/08/DeltaStreamer/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在车载、机器人、安防监控这类实时视频流场景里，多模态大模型面对的不是“一个完整的 mp4”，而是一条永不结束的流：只能看过去、看不到未来，提问还可能在任何时刻到来，问的可能是 5 秒前，也可能是 1 小时前发生的事。 如果把传统“离线视频模型”看作批处理作业，那么流式视频理解更像一个长生命周期、有内存上限的事件处理系统。现有方案（Token 压缩、KV-Cache 复用、多轮对话式记忆）主要在“怎">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-08T11:10:00.000Z">
+<meta property="article:modified_time" content="2026-11-08T11:10:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="DeltaStreamer">
+<meta property="article:tag" content="流式视频理解">
+<meta property="article:tag" content="系统架构">
+<meta property="article:tag" content="视频 Agent">
+<meta property="article:tag" content="记忆机制">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/11/08/DeltaStreamer/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/11/08/DeltaStreamer/","path":"papers/2026/11/08/DeltaStreamer/","title":"【论文分享】流式视频不只存“快照”：DeltaStreamer 如何用增量记忆、分层 DAG 与按需回放构建会回头查证的视频 Agent"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】流式视频不只存“快照”：DeltaStreamer 如何用增量记忆、分层 DAG 与按需回放构建会回头查证的视频 Agent | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">446</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">139</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E9%97%AE%E9%A2%98%E5%AE%9A%E4%B9%89%EF%BC%9A%E4%B8%80%E4%B8%AA%E2%80%9C%E5%85%88%E5%86%99%E5%85%A5%E3%80%81%E5%90%8E%E6%8F%90%E9%97%AE%E2%80%9D%E7%9A%84%E6%B5%81%E5%BC%8F%E7%B3%BB%E7%BB%9F"><span class="nav-text">01. 问题定义：一个“先写入、后提问”的流式系统</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%84%9F%E7%9F%A5%E5%B1%82%EF%BC%9AState-Delta-%E5%8F%8C%E8%BD%A8%E8%AE%B0%E5%BD%95"><span class="nav-text">02. 感知层：State + Delta 双轨记录</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E9%87%8D%E5%A4%8D%E5%86%85%E5%AE%B9%E9%99%8D%E5%99%AA%EF%BC%9A%E5%AD%97%E6%AE%B5%E5%8A%A0%E6%9D%83%E7%9A%84%E6%96%B0%E9%A2%96%E5%BA%A6%E6%89%93%E5%88%86"><span class="nav-text">2.1 重复内容降噪：字段加权的新颖度打分</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E5%AD%98%E5%82%A8%E5%B1%82%EF%BC%9A%E5%B8%A6%E5%8F%8D%E5%90%91%E6%8C%87%E9%92%88%E7%9A%84%E5%88%86%E5%B1%82-DAG"><span class="nav-text">03. 存储层：带反向指针的分层 DAG</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-Episode-%E6%80%8E%E4%B9%88%E5%88%87%EF%BC%9ABOCPD-%E5%85%9C%E5%BA%95%E8%A7%84%E5%88%99"><span class="nav-text">3.1 Episode 怎么切：BOCPD + 兜底规则</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E5%86%B3%E7%AD%96%E5%B1%82%EF%BC%9AQuery-Planner-%E5%85%88%E5%87%BA%E2%80%9C%E6%89%A7%E8%A1%8C%E8%AE%A1%E5%88%92%E2%80%9D%EF%BC%8C%E5%86%8D%E5%B9%B2%E6%B4%BB"><span class="nav-text">04. 决策层：Query Planner 先出“执行计划”，再干活</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E6%A3%80%E7%B4%A2%E5%88%B0%E5%BA%95%E6%98%AF%E6%80%8E%E4%B9%88%E5%81%9A%E7%9A%84"><span class="nav-text">4.1 检索到底是怎么做的</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%9F%A5%E8%AF%81%E5%B1%82%EF%BC%9A%E8%A7%84%E5%88%99%E9%AA%8C%E8%AF%81%E5%99%A8-%E6%88%90%E6%9C%AC%E6%84%9F%E7%9F%A5%E7%9A%84%E5%9B%9E%E6%94%BE"><span class="nav-text">05. 查证层：规则验证器 + 成本感知的回放</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E9%AA%8C%E8%AF%81%E5%99%A8%EF%BC%9A%E8%BD%BB%E9%87%8F%E8%A7%84%E5%88%99%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%86%8D%E8%B0%83%E4%B8%80%E6%AC%A1%E5%A4%A7%E6%A8%A1%E5%9E%8B"><span class="nav-text">5.1 验证器：轻量规则，不是再调一次大模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E5%9B%9E%E6%94%BE%E7%9A%84%E6%88%90%E6%9C%AC-%E6%94%B6%E7%9B%8A%E8%B0%83%E5%BA%A6"><span class="nav-text">5.2 回放的成本-收益调度</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%B7%A5%E5%85%B7%E7%AE%B1%EF%BC%9AAgent-%E7%9A%84-RPC-%E6%8E%A5%E5%8F%A3"><span class="nav-text">06. 工具箱：Agent 的 RPC 接口</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%AE%9E%E9%AA%8C%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%91%8A%E8%AF%89%E6%88%91%E4%BB%AC%E5%93%AA%E4%BA%9B%E8%AE%BE%E8%AE%A1%E5%80%BC%E9%92%B1"><span class="nav-text">07. 实验：数据告诉我们哪些设计值钱</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E6%88%91%E5%AF%B9%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87%E7%9A%84%E4%BB%B7%E5%80%BC%E5%88%A4%E6%96%AD"><span class="nav-text">08. 我对这篇论文的价值判断</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E7%BB%99%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%9A%84%E8%90%BD%E5%9C%B0%E5%90%AF%E7%A4%BA"><span class="nav-text">09. 给软件工程师的落地启示</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%80%E4%B8%AA%E6%9C%80%E5%B0%8F%E5%8F%AF%E8%A1%8C%E5%AE%9E%E7%8E%B0%E7%9A%84%E5%8F%82%E8%80%83%E9%A1%BA%E5%BA%8F"><span class="nav-text">一个最小可行实现的参考顺序</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">139</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">446</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/11/08/DeltaStreamer/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】流式视频不只存“快照”：DeltaStreamer 如何用增量记忆、分层 DAG 与按需回放构建会回头查证的视频 Agent | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】流式视频不只存“快照”：DeltaStreamer 如何用增量记忆、分层 DAG 与按需回放构建会回头查证的视频 Agent
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-11-08 19:10:00" itemprop="dateCreated datePublished" datetime="2026-11-08T19:10:00+08:00">2026-11-08</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>4.3k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>16 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在车载、机器人、安防监控这类<strong>实时视频流</strong>场景里，多模态大模型面对的不是“一个完整的 mp4”，而是一条永不结束的流：只能看过去、看不到未来，提问还可能在任何时刻到来，问的可能是 5 秒前，也可能是 1 小时前发生的事。</p>
+<p>如果把传统“离线视频模型”看作批处理作业，那么流式视频理解更像一个<strong>长生命周期、有内存上限的事件处理系统</strong>。现有方案（Token 压缩、KV-Cache 复用、多轮对话式记忆）主要在“怎么省 Token 预算”上做文章，但有两个工程上的硬伤：</p>
+<ol>
+<li><strong>只存“状态”，不存“变化”</strong>：相邻帧 90% 以上内容雷同，反复记录“桌上有杯子”会挤占预算，真正的事件跃变（杯子被拿起）反而被淹没。</li>
+<li><strong>压缩不可逆</strong>：帧一旦过去，只剩当时保留下来的内容。后来被问到当时没记的细节，系统无从恢复，只能瞎猜。</li>
+</ol>
+<p>南开大学 VCIP、字节跳动、IQuest Research、中科院自动化所等团队提出了 <strong>DeltaStreamer</strong>，思路是模仿人的“观察、记忆、查证”。</p>
+<blockquote>
+<p><strong>论文题目</strong>：《DeltaStreamer: Towards Human-Like Agentic Streaming Video Understanding》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2610.19849" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2610.19849</a>（HTML 版本：<a target="_blank" href="https://arxiv.org/html/2610.19849" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2610.19849</a>）<br>
+<strong>项目主页</strong>：<a target="_blank" href="https://bbbbchan.github.io/DeltaStreamer/" rel="external nofollow noreferrer noopener">https://bbbbchan.github.io/DeltaStreamer/</a><br>
+<strong>核心工程贡献</strong>：增量观察（State + Delta）、带反向指针的分层 DAG 记忆、查询驱动的执行计划、规则验证器 + 成本感知的历史帧回放。</p>
+</blockquote>
+<p>本文站在<strong>软件开发工程师</strong>的视角，不纠缠算法公式，重点拆解它的<strong>系统架构、数据结构、成本控制和可借鉴的设计模式</strong>，并在最后坦率评估它的真实价值。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-问题定义：一个“先写入、后提问”的流式系统">01. 问题定义：一个“先写入、后提问”的流式系统</h2>
+<p>形式化地看，视频是帧序列，问题在时刻 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>t</mi><mi>q</mi></msub></mrow><annotation encoding="application/x-tex">t_q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9012em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 到达，但<strong>足够证据出现的时间未必与提问时间重合</strong>：</p>
+<ul>
+<li>提问前：系统只能观察，<strong>不知道会被问什么</strong>。</li>
+<li>提问后：可以用已有证据直接答，也可以继续看新来的帧，直到能回答。</li>
+<li>任何时刻都只能访问 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mi>t</mi><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0, t]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">t</span><span class="mclose">]</span></span></span></span> 的帧，不能偷看未来。</li>
+</ul>
+<p>这相当于典型的“<strong>写入时不知道读取模式</strong>”问题，类似日志系统：你得先决定存什么，而查询是事后才来的。DeltaStreamer 的回答是：写入时保留尽量宽的结构化证据，读取时由一个 Planner 决定去哪里找，找不到就回到原始数据查证。</p>
+<p>整体架构如下：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    Stream[&quot;视频流 I_t（抽样帧）&quot;] --&gt; Obs[&quot;增量观察器: VLM 输出 描述 D_t + 变化 Delta_t&quot;]
+    Obs --&gt; Score[&quot;新颖度打分: 降权重复内容 / 标记 change_flag&quot;]
+    Score --&gt; Mem[&quot;分层 DAG 记忆: 工作记忆 → 情景记忆 → 长期 Pin（带反向指针）&quot;]
+
+    Q[&quot;用户提问 q（任意时刻到达）&quot;] --&gt; Plan[&quot;Query Planner: 生成结构化执行计划 P&quot;]
+    Mem --&gt; Plan
+    Plan --&gt; Agent[&quot;Agent 多轮调用工具&quot;]
+    Agent --&gt; Tools[&quot;memory_* / track_* / asr / zoom_crop / replay&quot;]
+    Tools --&gt; Mem
+    Agent --&gt; Verify[&quot;规则验证器: 抽取 claim、查冲突&quot;]
+    Verify --&gt;|&quot;有高优先级冲突&quot;| Replay[&quot;replay(τ): 回看历史原始帧&quot;]
+    Replay --&gt; Agent
+    Verify --&gt;|&quot;通过&quot;| Ans[&quot;输出答案&quot;]</code></pre>
+<hr>
+<h2 id="02-感知层：State-Delta-双轨记录">02. 感知层：State + Delta 双轨记录</h2>
+<p>提问前，每个抽样帧由 VLM 同时输出两样东西：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>O</mi><mi>t</mi></msub><mo>=</mo><mo stretchy="false">(</mo><msub><mi>D</mi><mi>t</mi></msub><mo separator="true">,</mo><msub><mi mathvariant="normal">Δ</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>=</mo><mtext>VLM</mtext><mo stretchy="false">(</mo><msub><mi>I</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo separator="true">,</mo><msub><mi>I</mi><mi>t</mi></msub><mo separator="true">,</mo><msubsup><mi>M</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow><mtext>snapshot</mtext></msubsup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O_t = (D_t, \Delta_t) = \text{VLM}(I_{t-1}, I_t, M_{t-1}^{\text{snapshot}})
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2917em;vertical-align:-0.3246em;"></span><span class="mord text"><span class="mord">VLM</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0785em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0785em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.967em;"><span style="top:-2.4337em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.1809em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">snapshot</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3246em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></p>
+<ul>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">D_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>：当前场景的结构化描述，字段包括 description、actors、objects、actions、OCR、scene。</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="normal">Δ</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">\Delta_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord">Δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>：相对上一抽样帧的<strong>文字化变化</strong>，比如“某物出现”或“某物状态改变”。</li>
+</ul>
+<p>注意输入是<strong>相邻两帧 + 当前记忆快照</strong>，不是单帧。这个选择不是随意的，后面的消融实验会给出数据。</p>
+<p>工程上可以把它类比为：<strong>不只存当前快照，还写一条 binlog / Git commit</strong>，变化本身成为一等公民，可以被检索。</p>
+<h3 id="2-1-重复内容降噪：字段加权的新颖度打分">2.1 重复内容降噪：字段加权的新颖度打分</h3>
+<p>静止画面会产生大量近似重复的描述。论文用一个很朴素的办法：把当前观察与最近至多 <strong>12 条</strong>历史观察，按字段做 Jaccard 相似度，取最高相似度，用 <code>1 - 相似度</code> 作为新颖度，再按字段权重加权平均。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>delta</td>
+<td>0.35</td>
+</tr>
+<tr>
+<td>actions</td>
+<td>0.25</td>
+</tr>
+<tr>
+<td>actors</td>
+<td>0.15</td>
+</tr>
+<tr>
+<td>objects</td>
+<td rowspan="2">0.10</td>
+</tr>
+<tr>
+<td>OCR</td>
+</tr>
+<tr>
+<td>scene</td>
+<td>0.05</td>
+</tr>
+<tr>
+<td>description</td>
+<td>0.05（默认）</td>
+</tr>
+</tbody>
+</table>
+<p>决策规则：</p>
+<ul>
+<li>新颖度 <code>s ≥ 0.3</code>：salience = <code>1 + 0.5s</code>，并标记 <code>change_flag</code>。</li>
+<li>否则 salience 降为 <code>0.5</code>。</li>
+<li>另有一个“重复模板守卫”：重复出现的 delta 模板，强制降为 0.5 并清除 change 标记。</li>
+</ul>
+<p><strong>关键点：低显著性记录不会被删除</strong>，只是检索排名降低。这是一个很好的设计习惯：降噪用“降权”而不是“丢弃”，保留日后翻案的可能。</p>
+<hr>
+<h2 id="03-存储层：带反向指针的分层-DAG">03. 存储层：带反向指针的分层 DAG</h2>
+<p>记忆被组织成三层，类似冷热分层存储：</p>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>内容</th>
+<th>类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工作记忆 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">W</mi></mrow><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.0822em;">W</span></span></span></span></td>
+<td>每个抽样帧的观察：时间戳、观察文本、delta、salience、change 标记、指向的帧、所属 episode ID</td>
+<td>热数据 / 明细表</td>
+</tr>
+<tr>
+<td>情景记忆 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">E</mi></mrow><annotation encoding="application/x-tex">\mathcal{E}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.0894em;">E</span></span></span></span></td>
+<td>一段连续事件的摘要：时间跨度、摘要、支撑的 working event ID 列表</td>
+<td>聚合表</td>
+</tr>
+<tr>
+<td>长期 Pin <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">L</mi></mrow><annotation encoding="application/x-tex">\mathcal{L}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span></span></span></span></td>
+<td>更紧凑的摘要，保留来源 episode ID</td>
+<td>汇总索引</td>
+</tr>
+</tbody>
+</table>
+<p>核心设计是<strong>反向指针（source pointers / reverse pointers）</strong>：高层摘要都带着指向下层的 ID，最终指向原始帧。这就像分布式系统里的 Trace ID：看概览时是压缩过的文字，需要时能一路下钻到底层数据。论文还特别说明，反向指针的加入不会让层级抽象边出现环。</p>
+<p>此外还有一个<strong>实体索引</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">J</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">\mathcal{J}_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.1847em;">J</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.1847em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，把 actor / object 名称映射到出现的时间点，通过规则匹配抽取实体，并做保守的名称归一化（例如 “man” 与 “man in white” 可以合并）。</p>
+<h3 id="3-1-Episode-怎么切：BOCPD-兜底规则">3.1 Episode 怎么切：BOCPD + 兜底规则</h3>
+<p>情景记忆的边界检测用的是经典的<strong>贝叶斯在线变点检测（BOCPD）</strong>，并叠加了不少工程规则：</p>
+<ul>
+<li>观察文本被哈希成 <strong>512 维词袋计数向量</strong>并做 L2 归一化，作为 BOCPD 的输入。注意这<strong>不是神经网络 embedding</strong>。</li>
+<li>最可能的假设是“新序列开始”，且当前 run 已有至少 3 条观察，才提议切分。</li>
+<li>切分前做一次<strong>内容连续性检查</strong>：若与 run 首条观察的场景描述相同、且 actor 数量一致，则抑制切分，避免把一个连续场景拆开。</li>
+<li>最多保留 500 个 run 假设（状态规模上限）。</li>
+</ul>
+<p>对于没被在线边界覆盖的事件，渲染时还有<strong>聚合与覆盖兜底</strong>：</p>
+<ul>
+<li>相邻事件间隔超过 10 秒、或组长度会超过 45 秒，就新开一组。</li>
+<li>一组至少 5 个事件且含 1 个变化观察才保留。</li>
+<li>相邻保留组平均相似度 ≥ 0.85 且间隔 ≤ 30 秒时合并。</li>
+<li>对长时间静止区间，兜底生成“锚点 Episode”（基础 salience 较低），保证时间线没有空洞。</li>
+</ul>
+<p>这部分很值得学：<strong>主路径用算法，边角用规则兜底，并明确“不丢覆盖度”这条不变量</strong>。</p>
+<hr>
+<h2 id="04-决策层：Query-Planner-先出“执行计划”，再干活">04. 决策层：Query Planner 先出“执行计划”，再干活</h2>
+<p>提问到达时，系统不直接答题，而是先让一个专门的 Planner 调用 VLM，产出一个结构化计划 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span>：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>need</code></td>
+<td>目标及其时间锚点（形成检索 query）</td>
+</tr>
+<tr>
+<td><code>pov</code></td>
+<td>相关参与者的视角（第一/第三人称）</td>
+</tr>
+<tr>
+<td><code>info_type</code></td>
+<td>需要的证据类型：动作顺序、计数、属性等</td>
+</tr>
+<tr>
+<td><code>evidence_locus</code></td>
+<td>决定性证据在时间上的位置：过去、当前、未来或混合</td>
+</tr>
+<tr>
+<td><code>answerability</code></td>
+<td>选项里是否包含“无法回答”</td>
+</tr>
+<tr>
+<td><code>meta</code></td>
+<td>问题是否涉及可答性或事件的开始/结束</td>
+</tr>
+<tr>
+<td><code>strategy</code></td>
+<td>记忆访问与工具使用的初始顺序（可根据新证据调整）</td>
+</tr>
+</tbody>
+</table>
+<p>随后用<strong>规则匹配</strong>解读这些自由文本字段，推导出证据类别与工具使用指引。检索 query 则是去掉选项文本、通用指令词、重复 token 后的问题，加上 <code>need</code> 字段。</p>
+<p>给 LLM 的上下文不是全量历史，而是一个<strong>渲染出的记忆快照</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>M</mi><mi>t</mi><mtext>snapshot</mtext></msubsup><mo>=</mo><mtext>Render</mtext><mo stretchy="false">(</mo><msub><mi mathvariant="script">L</mi><mi>t</mi></msub><mo separator="true">,</mo><msub><mi mathvariant="script">E</mi><mi>t</mi></msub><mo separator="true">,</mo><msubsup><mi mathvariant="script">W</mi><mi>t</mi><mtext>recent</mtext></msubsup><mo separator="true">,</mo><mtext>Recall</mtext><mo stretchy="false">(</mo><mi>q</mi><mo separator="true">,</mo><msubsup><mi mathvariant="script">W</mi><mi>t</mi><mtext>middle</mtext></msubsup><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">M_t^{\text{snapshot}} = \text{Render}(\mathcal{L}_t, \mathcal{E}_t, \mathcal{W}_t^{\text{recent}}, \text{Recall}(q, \mathcal{W}_t^{\text{middle}}))
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2128em;vertical-align:-0.2458em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.967em;"><span style="top:-2.4542em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.1809em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">snapshot</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2458em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1491em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">Render</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0894em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0894em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0822em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8436em;"><span style="top:-2.453em;margin-left:-0.0822em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">recent</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">Recall</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0822em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.0822em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">middle</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mclose">))</span></span></span></span></span></p>
+<p>即：长期 Pin + 情景摘要 + 最近的明细 + 按问题从“中间段”召回的相关明细。超出文本预算时，修剪较旧的原文条目，但保留摘要，<strong>被省略的记录仍然存储、仍可检索</strong>。</p>
+<h3 id="4-1-检索到底是怎么做的">4.1 检索到底是怎么做的</h3>
+<p>这里要说清楚，免得误解：</p>
+<ul>
+<li><code>Backtrack</code>：按<strong>关键词重叠 + salience</strong> 选起点（最多 2 个 pin、3 个 episode、3 个 working event），再沿来源指针展开，每个 episode 至多展开 3 个 working event；跨多层的路径有排名加分，按起点去重，最多 8 条路径。</li>
+<li><code>Recall</code>：对关键词匹配的工作记录，按 salience、变化加分、近因排序；<strong>有缓存 embedding 时</strong>再附加一个 token-hash 相似度分数。</li>
+</ul>
+<p>也就是说，<strong>检索基本是关键词与规则驱动，没有用图像 embedding，也没有神经网络语义向量检索</strong>。所有视觉信息先被 VLM 转成文字，之后的记忆与检索都在文字上操作。</p>
+<hr>
+<h2 id="05-查证层：规则验证器-成本感知的回放">05. 查证层：规则验证器 + 成本感知的回放</h2>
+<p>文字记忆必然有损。DeltaStreamer 的关键补救是 <code>replay(τ)</code>：回到历史帧 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo>≤</mo><mi>τ</mi><mo>≤</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">0 \le \tau \le t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7804em;vertical-align:-0.136em;"></span><span class="mord">0</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>）重新查看原始画面。触发有两个入口：</p>
+<ol>
+<li>Agent 主动请求缺失的视觉细节。</li>
+<li>验证器发现检索到的记录之间存在<strong>未解决的冲突</strong>。</li>
+</ol>
+<h3 id="5-1-验证器：轻量规则，不是再调一次大模型">5.1 验证器：轻量规则，不是再调一次大模型</h3>
+<p>验证器最多取 16 条证据路径，用<strong>固定文本模式</strong>抽取 claim（状态标签、位置短语、少量属性、数值计数），按“主体 + 属性”分组，然后按顺序应用前置规则，命中第一条就跳过后续检查，且不触发自动回放：</p>
+<ol>
+<li>一组少于 2 条 claim：标记为不确定，不回放。</li>
+<li>工作层与情景层值集合相同、仅长期层不同：通过。</li>
+<li>相邻 claim 的时间间隔都不超过 2 秒（按 1 fps 时间线）：通过。</li>
+<li>所有 claim 值一致：通过。</li>
+<li>至少 85% 的 claim 一致：标记为不确定，不回放。</li>
+</ol>
+<p>仍未解决的组，再做<strong>跨层检查</strong>（越靠近原始观察的层权重越大）和<strong>时间转移检查</strong>（可能暗示缺失了中间证据），产生回放候选。论文明确指出：这些结果只表示“是否需要回放”，<strong>并不证明答案在视觉上正确</strong>。</p>
+<h3 id="5-2-回放的成本-收益调度">5.2 回放的成本-收益调度</h3>
+<p>回放要重新读帧并做视觉处理，延迟很高。因此候选按下面的优先级排序：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>ρ</mi><mo stretchy="false">(</mo><mi>u</mi><mo stretchy="false">)</mo><mo>=</mo><mrow><mo fence="true">[</mo><msub><mi>p</mi><mtext>rep</mtext></msub><mo>−</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo>−</mo><msub><mi>c</mi><mi>u</mi></msub><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow><mo>⋅</mo><mi>max</mi><mo>⁡</mo><mrow><mo fence="true">(</mo><msub><mi>d</mi><mi>min</mi><mo>⁡</mo></msub><mo separator="true">,</mo><mtext> </mtext><mn>1</mn><mo>−</mo><mi>λ</mi><mtext> </mtext><mi mathvariant="normal">∣</mi><mtext>time</mtext><mo stretchy="false">(</mo><msub><mi>τ</mi><mi>u</mi></msub><mo stretchy="false">)</mo><mo>−</mo><mtext>time</mtext><mo stretchy="false">(</mo><msub><mi>t</mi><mi>q</mi></msub><mo stretchy="false">)</mo><mi mathvariant="normal">∣</mi><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\rho(u) = \left[p_{\text{rep}} - \max(0, 1 - c_u)\right] \cdot \max\left(d_{\min},\ 1 - \lambda\,|\text{time}(\tau_u) - \text{time}(t_q)|\right)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">ρ</span><span class="mopen">(</span><span class="mord mathnormal">u</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">[</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">rep</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">]</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mop">max</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∣</span><span class="mord text"><span class="mord">time</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord text"><span class="mord">time</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">∣</span><span class="mclose delimcenter" style="top:0em;">)</span></span></span></span></span></span></p>
+<ul>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>u</mi></msub></mrow><annotation encoding="application/x-tex">c_u</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>：冲突严重度。</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mtext>rep</mtext></msub><mo>=</mo><mn>0.95</mn></mrow><annotation encoding="application/x-tex">p_{\text{rep}} = 0.95</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">rep</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.95</span></span></span></span>：假设回放后答案的正确率。</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo>−</mo><msub><mi>c</mi><mi>u</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\max(0, 1-c_u)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>：不回放时的启发式估计。</li>
+<li>后一项是时间衰减：离提问时间越远优先级越低，下限 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>min</mi><mo>⁡</mo></msub><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">d_{\min} = 0.5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.5</span></span></span></span>，衰减率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0.02</mn><mtext> </mtext><msup><mtext>s</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\lambda = 0.02\,\text{s}^{-1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">0.02</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord text"><span class="mord">s</span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span>。</li>
+<li>优先级 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>≤</mo><mi>η</mi><mo>=</mo><mn>0.15</mn></mrow><annotation encoding="application/x-tex">\rho \le \eta = 0.15</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8304em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.15</span></span></span></span> 的候选直接丢弃；其余按优先级降序、按目标帧去重，<strong>最多保留 3 个</strong>。</li>
+</ul>
+<p>这就是典型的<strong>熔断 + 限流 + ROI 排序</strong>：昂贵操作不是想用就用，而是先估算划不划算。</p>
+<hr>
+<h2 id="06-工具箱：Agent-的-RPC-接口">06. 工具箱：Agent 的 RPC 接口</h2>
+<p>工具通过统一模板描述（名称、用途、JSON 参数 schema），Agent 以 <code>&lt;tool_call&gt;</code> 块发起调用，等待 <code>&lt;tool_result&gt;</code> 返回后继续。</p>
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>工具</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>记忆</td>
+<td><code>memory_search</code> / <code>memory_read</code> / <code>memory_list</code> / <code>memory_write</code></td>
+<td>跨层关键词检索、按时间范围读取、按类型列出、写入模型确认的事实</td>
+</tr>
+<tr>
+<td>跟踪</td>
+<td><code>track_init</code> / <code>track_query</code> / <code>track_end</code></td>
+<td>基于 SAM2 的目标跟踪</td>
+</tr>
+<tr>
+<td>音频</td>
+<td><code>asr_segment</code></td>
+<td>基于 Whisper 转写指定时间窗的语音</td>
+</tr>
+<tr>
+<td>时间</td>
+<td><code>replay</code></td>
+<td>调度某个历史帧作为视觉输入，并记住原流位置以便返回</td>
+</tr>
+<tr>
+<td>空间</td>
+<td><code>zoom_crop</code></td>
+<td>裁剪放大当前帧局部，带基于 IoU 的去重防止重复放大</td>
+</tr>
+<tr>
+<td>能效</td>
+<td><code>set_sample_rate</code></td>
+<td>调整采样率</td>
+</tr>
+</tbody>
+</table>
+<p>两个细节值得注意：提问后的每次模型调用只收到<strong>单张当前帧</strong>，额外图像由空间工具提供；以及工具结果的解读会<strong>回写记忆</strong>。</p>
+<hr>
+<h2 id="07-实验：数据告诉我们哪些设计值钱">07. 实验：数据告诉我们哪些设计值钱</h2>
+<p>论文在 OVO-Bench 和 StreamingBench 上报告整体成绩分别为 <strong>66.07%</strong> 与 <strong>59.53%</strong>。StreamingBench 上，作为对比的 STRIDE 为 57.58、StreamAgent 为 57.02，提升幅度约 2 个点，并不算压倒性。更有参考价值的是消融实验（均在 OVO-Bench 上）：</p>
+<table>
+<thead>
+<tr>
+<th>消融项</th>
+<th>设置</th>
+<th>得分</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td rowspan="2">Delta</td>
+<td>两帧输入、不输出 Delta（2F-NoDelta）</td>
+<td>61.12</td>
+</tr>
+<tr>
+<td>两帧输入、显式视觉 Delta（2F-VisualDelta，最终方案）</td>
+<td><strong>66.07</strong></td>
+</tr>
+<tr>
+<td rowspan="2">记忆组织</td>
+<td>扁平记忆</td>
+<td>61.25</td>
+</tr>
+<tr>
+<td>分层记忆</td>
+<td><strong>66.07</strong></td>
+</tr>
+<tr>
+<td rowspan="4">记忆渲染</td>
+<td>完整历史</td>
+<td>59.18</td>
+</tr>
+<tr>
+<td>只保留最近尾部</td>
+<td>60.04</td>
+</tr>
+<tr>
+<td>Pin + Episode + 尾部</td>
+<td>63.69</td>
+</tr>
+<tr>
+<td>分层 + 中间段召回</td>
+<td><strong>66.07</strong></td>
+</tr>
+<tr>
+<td rowspan="2">Planner</td>
+<td>无 Planner</td>
+<td>59.30</td>
+</tr>
+<tr>
+<td>+ 计划生成 / + 持久化 / + POV / + 证据契约</td>
+<td>63.85 / 64.77 / 65.14 / <strong>66.07</strong></td>
+</tr>
+<tr>
+<td rowspan="3">工具</td>
+<td>去掉 Replay</td>
+<td>63.28</td>
+</tr>
+<tr>
+<td>去掉 Tracking</td>
+<td>65.31</td>
+</tr>
+<tr>
+<td>去掉 Zoom</td>
+<td>64.16</td>
+</tr>
+</tbody>
+</table>
+<p>几点工程结论：</p>
+<ul>
+<li><strong>Planner 贡献最大</strong>（从 59.30 到 66.07）。在 HLD 子任务上，无 Planner 为 45.28，加上计划生成后升到 65.83，这提示“先明确要找什么再去找”对幻觉检测尤其关键。</li>
+<li><strong>“全塞进上下文”反而是最差之一</strong>（59.18）。可见在超长历史下，精心渲染比堆全量更好。</li>
+<li><strong>回放是兜底而非主力</strong>：去掉后下降约 2.8 分，价值明确但幅度有限。</li>
+<li>组件之间有<strong>协同效应</strong>：在启用分层记忆的前提下，加入 Delta 在无 Planner 时只带来 +0.93，有 Planner 时是 +4.95。意思是，记下变化还不够，还得有 Planner 知道该去用它。</li>
+</ul>
+<hr>
+<h2 id="08-我对这篇论文的价值判断">08. 我对这篇论文的价值判断</h2>
+<p>先说结论：<strong>它的价值在“经过实验验证的设计清单”，而不在算法创新</strong>。</p>
+<p><strong>容易的部分</strong>：核心思路用现有 LLM 很快就能搭出 demo。逐帧调 VLM 输出“描述 + 变化”，存列表，提问时关键词检索再回答。论文自己的实现也大量使用手写规则、正则、经典算法（BOCPD、Jaccard）和现成模型（SAM2、Whisper），没有训练新模型。</p>
+<p><strong>真正有价值的部分</strong>：</p>
+<ol>
+<li><strong>把直觉变成数据</strong>：哪些模块值得做、值多少分，有消融数据支撑。</li>
+<li><strong>把魔鬼细节写出来</strong>：降噪窗口与阈值、静止区间覆盖兜底、回放成本阈值与上限、验证器的前置规则。这些是 demo 到可用系统之间的距离。</li>
+<li><strong>给出了清晰的问题框架</strong>：流式理解是“主动信息收集”，并点明“状态隐式”与“证据不可恢复”两个缺陷。</li>
+</ol>
+<p><strong>需要保持怀疑的地方</strong>：</p>
+<ul>
+<li><strong>成本没有被充分量化</strong>：每帧一次 VLM 调用，加上多轮工具调用，实际延迟与费用可能很高。回放和验证器的设计恰恰说明作者清楚成本问题，但与更便宜基线的成本对比，我没有在正文中看到。</li>
+<li><strong>评测是 benchmark 选择题</strong>，与真实开放式流式场景有差距。</li>
+<li><strong>检索是关键词级别</strong>，同义词、改写（sofa / couch）容易漏召回。</li>
+<li><strong>文字化是单向有损</strong>：VLM 观察时漏描述的内容，只能靠回放救回，而回放本身依赖验证器或 Agent 意识到“缺了点什么”。</li>
+</ul>
+<hr>
+<h2 id="09-给软件工程师的落地启示">09. 给软件工程师的落地启示</h2>
+<ol>
+<li><strong>“状态 + 增量”双轨持久化</strong>：做审计、监控、实时流水时，当前快照 + 变迁增量，比单存其中一种更利于回溯与根因分析。</li>
+<li><strong>有损聚合必须保留反向指针</strong>：每层摘要都带下层 ID，直到原始数据，需要时才能按图索骥。</li>
+<li><strong>降噪用降权，不要直接删</strong>：低价值数据降低排序权重，保留翻案路径。</li>
+<li><strong>复杂任务先出执行计划</strong>：把问题转成含目标、时间范围、证据类型、策略的结构化 Plan，再驱动执行，这是消融里收益最大的一环。</li>
+<li><strong>昂贵操作加“规则检测 + ROI 调度 + 上限”</strong>：先用轻量规则判断是否值得，再用优先级阈值和次数上限限流。</li>
+<li><strong>如果自己实现，一个自然的升级点</strong>：在 working event 上增加文本或图像的 dense embedding，做关键词 + 向量的混合检索。论文的 DAG + 反向指针结构不依赖具体检索方式，替换检索层不需要动整体设计。</li>
+</ol>
+<h3 id="一个最小可行实现的参考顺序">一个最小可行实现的参考顺序</h3>
+<p>按消融数据的收益排序，建议这样起步：</p>
+<ol>
+<li>先做<strong>分层记忆 + Planner</strong>（收益最大的两项）。</li>
+<li>再加 <strong>State + Delta</strong> 的观察输出。</li>
+<li>接着做<strong>按需 replay</strong>，先用简单规则触发，再逐步加成本调度。</li>
+<li>最后才考虑跟踪、ASR、Zoom 等专用工具。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84/" rel="tag"># 系统架构</a>
+              <a href="/tags/%E6%B5%81%E5%BC%8F%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 流式视频理解</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91-Agent/" rel="tag"># 视频 Agent</a>
+              <a href="/tags/%E8%AE%B0%E5%BF%86%E6%9C%BA%E5%88%B6/" rel="tag"># 记忆机制</a>
+              <a href="/tags/DeltaStreamer/" rel="tag"># DeltaStreamer</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/09/SpecOPD-BranchParallel-OnPolicyDistillation-SpeculativeDecoding/" rel="prev" title="【论文分享】给大模型推理安上“并发预读器”：解密阿里通义新作 SpecOPD 如何用分支并行在线蒸馏破除推测解码吞吐魔咒">
+                  <i class="fa fa-angle-left"></i> 【论文分享】给大模型推理安上“并发预读器”：解密阿里通义新作 SpecOPD 如何用分支并行在线蒸馏破除推测解码吞吐魔咒
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/08/MEMO-StreamingMemory/" rel="next" title="【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角）">
+                  【论文分享】无限视频流不炸显存、细节不丢：MEMO 如何用“GPU 轻索引 + CPU 冷存储 + 按需懒加载”重构流式视频理解（软件工程视角） <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">664k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">40:16</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
