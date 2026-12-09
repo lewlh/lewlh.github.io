@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在实时流式视频交互（如智能眼镜伴侣、厨房&#x2F;工业防呆提醒、安防监控助手）的工程落地中，很多团队在从“被动问答”转向“主动监控（Proactive Streaming）”时，往往会第一时间撞上一对经典的性能与体验矛盾：  及时性（Timeliness）：用户交代了“水烧开了提醒我”，视频流每秒推入 1 帧，证据一旦出现就必须第一时间开口，不能等水烧干了才后知后觉。 触发精准度（Firing Preci">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/09/BLIP-Live/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在实时流式视频交互（如智能眼镜伴侣、厨房&#x2F;工业防呆提醒、安防监控助手）的工程落地中，很多团队在从“被动问答”转向“主动监控（Proactive Streaming）”时，往往会第一时间撞上一对经典的性能与体验矛盾：  及时性（Timeliness）：用户交代了“水烧开了提醒我”，视频流每秒推入 1 帧，证据一旦出现就必须第一时间开口，不能等水烧干了才后知后觉。 触发精准度（Firing Preci">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-09T09:15:00.000Z">
+<meta property="article:modified_time" content="2026-12-09T09:15:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="BLIP-Live">
+<meta property="article:tag" content="实时交互">
+<meta property="article:tag" content="流式多模态大模型">
+<meta property="article:tag" content="系统架构">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/09/BLIP-Live/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/09/BLIP-Live/","path":"papers/2026/12/09/BLIP-Live/","title":"【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">450</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">141</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E8%AF%84%E6%B5%8B%E4%B8%8E%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%E7%BA%A0%E5%81%8F%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E5%8F%AA%E7%9C%8B%E5%8F%AC%E5%9B%9E%E2%80%9D%E4%BC%9A%E8%AE%AD%E5%87%BA%E5%A4%8D%E8%AF%BB%E6%9C%BA%EF%BC%9F"><span class="nav-text">01. 评测与可观测性纠偏：为什么“只看召回”会训出复读机？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%A8%A1%E5%9E%8B%E6%97%A0%E5%85%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%84%9A%E6%89%8B%E6%9E%B6%EF%BC%88Inference-Harness%EF%BC%89%EF%BC%9A%E4%B8%8D%E5%BE%AE%E8%B0%83%E4%B9%9F%E8%83%BD%E8%B7%91%E6%B5%81%E5%BC%8F"><span class="nav-text">02. 模型无关的工程脚手架（Inference Harness）：不微调也能跑流式</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E6%A0%B8%E5%BF%83%E9%98%B2%E6%8A%96%E8%8C%83%E5%BC%8F%EF%BC%9A%E4%BB%8E%E4%BA%8C%E5%85%83%E5%BC%80%E5%85%B3%E6%BC%94%E8%BF%9B%E5%88%B0%E2%80%9C%E4%B8%89%E7%8A%B6%E6%80%81%E6%9C%89%E9%99%90%E7%8A%B6%E6%80%81%E6%9C%BA%E2%80%9D"><span class="nav-text">03. 核心防抖范式：从二元开关演进到“三状态有限状态机”</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E4%BD%8E%E6%88%90%E6%9C%AC%E5%BE%AE%E8%B0%83%E9%85%8D%E6%96%B9%EF%BC%9AMoE-%E5%9F%BA%E5%BA%A7-%E5%86%BB%E7%BB%93%E8%A7%86%E8%A7%89-Loss-Masking"><span class="nav-text">04. 低成本微调配方：MoE 基座 + 冻结视觉 + Loss Masking</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%9F%BA%E5%BA%A7%E9%80%89%E4%BA%86-Qwen3-5-35B-A3B-%E5%92%8C-Gemma4-26B-A4B%EF%BC%9F"><span class="nav-text">4.1 为什么基座选了 Qwen3.5-35B-A3B 和 Gemma4-26B-A4B？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E8%AE%AD%E7%BB%83%E5%B7%A5%E7%A8%8B%E4%B8%8E%E2%80%9C%E9%98%B2%E8%BA%BA%E5%B9%B3%E2%80%9D%E6%8A%80%E5%B7%A7"><span class="nav-text">4.2 训练工程与“防躺平”技巧</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E5%8F%8C%E9%9B%84%E6%A8%AA%E8%AF%84%EF%BC%9ABLIP-Live-vs-AURA-2-0-%E5%B7%A5%E7%A8%8B%E6%9E%B6%E6%9E%84-Diff"><span class="nav-text">05. 双雄横评：BLIP-Live vs AURA 2.0 工程架构 Diff</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%BC%80%E6%BA%90%E7%94%9F%E6%80%81%E4%B8%8E%E6%9C%AC%E5%9C%B0%E5%AE%9E%E6%B5%8B%E9%81%BF%E5%9D%91%E6%8C%87%E5%8D%97"><span class="nav-text">06. 开源生态与本地实测避坑指南</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">141</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">450</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/09/BLIP-Live/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-09 17:15:00" itemprop="dateCreated datePublished" datetime="2026-12-09T17:15:00+08:00">2026-12-09</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>3.3k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>12 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在实时流式视频交互（如智能眼镜伴侣、厨房/工业防呆提醒、安防监控助手）的工程落地中，很多团队在从“被动问答”转向“主动监控（Proactive Streaming）”时，往往会第一时间撞上一对经典的性能与体验矛盾：</p>
+<ul>
+<li><strong>及时性（Timeliness）</strong>：用户交代了“水烧开了提醒我”，视频流每秒推入 1 帧，证据一旦出现就必须第一时间开口，不能等水烧干了才后知后觉。</li>
+<li><strong>触发精准度（Firing Precision）</strong>：绝对不能“抢答”，更不能在事件持续期间每秒疯狂复读一遍（告警风暴 / Spam）。</li>
+</ul>
+<p>此前我们在<a href="/papers/2026/11/16/AURA2-Streaming/">《告别被动问答：AURA 2.0 如何用流式事件循环与分级记忆打造 344ms 极速主动多模态助手》</a>中，拆解过香港中文大学等团队如何通过魔改底层推理引擎与 LSM-Tree 分级记忆来打造全能型流式副驾驶。而几乎在同一时期，Salesforce AI Research 团队发布了另一篇直击主动交互痛点的重磅工作——<strong>BLIP-Live</strong>：</p>
+<blockquote>
+<p><strong>论文题目</strong>：《BLIP-Live: Balancing Timeliness &amp; Firing Precision in Proactive Streaming Video Agents》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.21553" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.21553</a>（HTML 版本：<a target="_blank" href="https://arxiv.org/html/2611.21553v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2611.21553v1</a>）<br>
+<strong>官方项目主页</strong>：<a target="_blank" href="https://bliplive.salesforceresearch.ai" rel="external nofollow noreferrer noopener">https://bliplive.salesforceresearch.ai</a><br>
+<strong>开源模型权重</strong>：<a target="_blank" href="https://huggingface.co/Salesforce/BLIP-Live" rel="external nofollow noreferrer noopener">Salesforce/BLIP-Live</a>（基于 <code>Qwen3.5-35B-A3B</code>）、<a target="_blank" href="https://huggingface.co/Salesforce/BLIP-Live-Gemma" rel="external nofollow noreferrer noopener">Salesforce/BLIP-Live-Gemma</a>（基于 <code>Gemma4-26B-A4B</code>，注意微调权重为 <code>CC BY-NC 4.0</code> 非商用协议）<br>
+<strong>核心工程贡献</strong>：模型无关的流式脚手架（Inference Harness）、显式防复读的“三状态有限状态机”、兼顾召回与误报率的 <code>PAUC-F</code> 评测指标、以及 78 万条人工校对时间戳的 <code>BLIP-Live-780K</code> 数据集。</p>
+</blockquote>
+<p>如果说 <strong>AURA 2.0</strong> 走的是“重引擎、大而全”的原生底座路线，那么 <strong>BLIP-Live</strong> 则提供了一套极其克制、可插拔的**“轻脚手架 + 精准防抖状态机”**工程范式。本文站在软件开发工程师的视角，拆解它的架构设计、微调配方，并与 AURA 2.0 进行一次全面的工程对比。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-评测与可观测性纠偏：为什么“只看召回”会训出复读机？">01. 评测与可观测性纠偏：为什么“只看召回”会训出复读机？</h2>
+<p>做后端监控或告警系统的同学都知道：<strong>如果考核指标只看“故障发生后有没有报警（召回率）”和“报警够不够早（MTTD）”，不考核误报率，那最优策略就是每 500 毫秒无脑发一次告警。</strong></p>
+<p>论文指出，此前学术界的主流流式评测指标（如 <code>PAUC</code>）恰恰存在这个致命漏洞：</p>
+<ul>
+<li><strong>旧指标的 Bug</strong>：只统计模型在目标黄金时间窗口（Gold Window）内是否给出了正确回复以及回复得有多早。如果一个 Agent 在窗口外胡乱抢答，或者在窗口内每隔 0.5 秒连续刷屏 5 次，旧指标根本不会扣分。</li>
+</ul>
+<p>为此，作者提出了 <strong><code>PAUC-F</code></strong> 指标，直接引入类似经典 <code>F1-Score</code> 的调和平均思想：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>Recall </mtext><mi>R</mi><mo>=</mo><mrow><mi mathvariant="normal">P</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">U</mi><mi mathvariant="normal">C</mi></mrow><mo separator="true">,</mo><mspace width="2em"/><mtext>Precision </mtext><mi>P</mi><mo>=</mo><mfrac><msub><mi>N</mi><mtext>value</mtext></msub><msub><mi>N</mi><mtext>fires</mtext></msub></mfrac><mo separator="true">,</mo><mspace width="2em"/><mrow><mi mathvariant="normal">P</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">U</mi><mi mathvariant="normal">C</mi><mtext>-</mtext><mi mathvariant="normal">F</mi></mrow><mo>=</mo><mfrac><mrow><mn>2</mn><mi>P</mi><mi>R</mi></mrow><mrow><mi>P</mi><mo>+</mo><mi>R</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{Recall } R = \mathrm{PAUC}, \qquad \text{Precision } P = \frac{N_{\text{value}}}{N_{\text{fires}}}, \qquad \mathrm{PAUC\text{-}F} = \frac{2PR}{P+R}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord text"><span class="mord">Recall </span></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathrm">PAUC</span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">Precision </span></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1963em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">fires</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">value</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathrm">PAUC</span><span class="mord text"><span class="mord">-</span></span><span class="mord mathrm">F</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<ul>
+<li><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext>value</mtext></msub></mrow><annotation encoding="application/x-tex">N_{\text{value}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">value</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（有效触发数）</strong>：每个目标事件在黄金时间窗口内，<strong>只有第一次</strong>满足质量要求的回答算有效贡献（最多记 1 次）。</li>
+<li><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mtext>fires</mtext></msub></mrow><annotation encoding="application/x-tex">N_{\text{fires}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">fires</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（总触发次数）</strong>：只要模型开口，无论是窗口外的乱叫，还是窗口内的重复复读，全部计入分母。</li>
+</ul>
+<p>这相当于给流式 Agent 加上了**“告警信噪比”**的硬性约束：一旦变成话痨复读机，Precision 瞬间雪崩，直接拉垮总分。</p>
+<hr>
+<h2 id="02-模型无关的工程脚手架（Inference-Harness）：不微调也能跑流式">02. 模型无关的工程脚手架（Inference Harness）：不微调也能跑流式</h2>
+<p>在真实业务中，很多团队并没有算力和数据去微调几十 B 的多模态大模型，更希望直接封装现成的闭源 API（如 GPT-4.1、Gemini）或开源通用模型。</p>
+<p>BLIP-Live 设计了一套<strong>模型无关（Model-Agnostic）的推理脚手架（Inference Harness）</strong>，将“流式状态维护”与“底层多模态推理”彻底解耦：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    subgraph StreamInput [&quot;流式输入 (1 FPS 采样)&quot;]
+        Frame[&quot;实时视频帧 Frame(t)&quot;]
+        UserQuery[&quot;用户指令 (支持中途动态追加/修改)&quot;]
+    end
+
+    subgraph Harness [&quot;Inference Harness (模型无关工程脚手架)&quot;]
+        FIFO[&quot;滑动视觉窗口 (FIFO Window)&lt;br/&gt;固定保留最近 L 帧 (离线模型3帧 / 微调模型32帧)&quot;]
+        Mem[&quot;紧凑交互记忆 (Memory m=1)&lt;br/&gt;仅保留用户 Query 与上一次触发的回答&quot;]
+        PromptBuilder[&quot;Prompt 组装器&lt;br/&gt;(System Prompt + Output Schema)&quot;]
+        Parser[&quot;结构化解析与门控 (Response Gate)&quot;]
+    end
+
+    subgraph CoreModel [&quot;底层 VLM 推理引擎 (Frozen API 或微调模型)&quot;]
+        VLM[&quot;多模态大模型&quot;]
+    end
+
+    subgraph StateOutput [&quot;三状态决策与输出&quot;]
+        Silence[&quot;&lt;/Silence&gt; (无事发生，保持静默)&quot;]
+        Hold[&quot;&lt;/Hold&gt; (事件持续中，抑制复读)&quot;]
+        Response[&quot;&lt;/Response&gt; (首次满足条件，触发播报!)&quot;]
+    end
+
+    Frame --&gt; FIFO
+    UserQuery --&gt; Mem
+    FIFO --&gt; PromptBuilder
+    Mem --&gt; PromptBuilder
+    PromptBuilder --&gt; VLM
+    VLM --&gt; Parser
+
+    Parser --&gt; Silence
+    Parser --&gt; Hold
+    Parser --&gt; Response
+
+    Response -.-&gt;|&quot;仅触发时写入最近1条记录&quot;| Mem
+    Hold -.-&gt;|&quot;静默，不更新 Memory&quot;| StreamInput</code></pre>
+<p>这套 Harness 体现了非常典型的<strong>工程克制（Simplicity）</strong>：</p>
+<ol>
+<li><strong>定长滑动视觉窗口（FIFO）</strong>：拒绝把所有历史帧无休止塞进 Context，只保留最近 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> 帧（冻结模型仅需 3 帧，微调模型 32 帧，1Hz 采样），保证每次请求的计算延迟与显存开销恒定。</li>
+<li><strong>极简交互记忆（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）</strong>：旧视频帧滑出窗口后，靠什么防止模型失忆后重复报警？Harness 仅在文本上下文中维护<strong>最近 1 次已发送的回答（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）</strong>。只要模型看到“我刚才已经提醒过水开了”，就会自我抑制。</li>
+<li><strong>Agent 自动调优 Harness</strong>：作者甚至没有纯靠人工盲猜 Prompt，而是写了一个自动化调优循环（10 轮、100 个候选方案），用 <code>PAUC-F</code> 指标在验证集上自动演化出了最优的 System Prompt 和结构化输出 Schema。</li>
+</ol>
+<hr>
+<h2 id="03-核心防抖范式：从二元开关演进到“三状态有限状态机”">03. 核心防抖范式：从二元开关演进到“三状态有限状态机”</h2>
+<p>在微调专用流式模型时，BLIP-Live 没有沿用常见的“二元选择（开口 vs 闭嘴）”，而是显式定义了<strong>三状态有限状态机（FSM）</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">状态 Token</th>
+<th style="text-align:left">触发语义</th>
+<th style="text-align:left">系统动作</th>
+<th style="text-align:left">工程类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Silence&gt;</code></strong></td>
+<td style="text-align:left">当前画面与任务无关，或证据尚不充分</td>
+<td style="text-align:left">静默，不更新 Memory</td>
+<td style="text-align:left"><strong>正常巡检（OK）</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Response&gt;</code></strong></td>
+<td style="text-align:left"><strong>首次</strong>观测到满足条件的充分证据</td>
+<td style="text-align:left"><strong>触发回答</strong>，将文本推给用户并更新 Memory</td>
+<td style="text-align:left"><strong>触发告警（Trigger）</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Hold&gt;</code></strong></td>
+<td style="text-align:left">目标事件仍在持续，但此前已经报告过</td>
+<td style="text-align:left">静默，不播报，也不更新 Memory</td>
+<td style="text-align:left"><strong>告警收敛/防抖（Debounce）</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>为什么要专门拆出一个 <code>&lt;/Hold&gt;</code> 状态？</strong><br>
+在视频流里，“水烧开”、“人在切菜”往往是一个持续数秒到数十秒的过程。如果只有二元状态，模型在第 10 秒看到水开了输出 <code>Response</code>，第 11 秒水还在开，它极易再次判定为满足条件并复读。</p>
+<p>论文的消融实验（Table 15）给出了非常硬核的对比数据：在 WEB 测试集上，如果<strong>去掉 <code>&lt;/Hold&gt;</code> 状态</strong>：</p>
+<ul>
+<li>总触发次数从 <strong>978 次暴增到 2,840 次</strong>；</li>
+<li>触发精准度（Precision）从 <strong>75.1% 断崖式暴跌至 25.8%</strong>；</li>
+<li>复读率（Repeated Fires）从 <strong>15% 飙升至 65%</strong>。</li>
+</ul>
+<blockquote>
+<p><strong>工程直觉</strong>：把“新事件首次触发”与“老事件持续抑制”在协议层显式拆开，比指望大模型靠长上下文自己悟出“别重复说话”要可靠得多。</p>
+</blockquote>
+<hr>
+<h2 id="04-低成本微调配方：MoE-基座-冻结视觉-Loss-Masking">04. 低成本微调配方：MoE 基座 + 冻结视觉 + Loss Masking</h2>
+<p>很多人以为训练流式视频模型必须上复杂的强化学习（PPO / GRPO），但 BLIP-Live 证明了<strong>只要数据与损失掩码设计得当，标准的 Teacher-Forcing SFT（监督微调）就能打出 SOTA 效果</strong>。</p>
+<h3 id="4-1-为什么基座选了-Qwen3-5-35B-A3B-和-Gemma4-26B-A4B？">4.1 为什么基座选了 <code>Qwen3.5-35B-A3B</code> 和 <code>Gemma4-26B-A4B</code>？</h3>
+<p>作者微调了两个版本：<strong>BLIP-Live-Qwen</strong> 与 <strong>BLIP-Live-Gemma</strong>，基座全部选用了 <strong>MoE（混合专家）架构</strong>，原因非常符合生产直觉：</p>
+<ul>
+<li><strong>低激活延迟</strong>：推理时每次仅激活 <strong>3B ~ 4B</strong> 参数，完全扛得住 1Hz 甚至更高的实时流式吞吐；</li>
+<li><strong>高语义上限</strong>：26B ~ 35B 的总参数量保留了充足的多模态常识与复杂指令理解能力。</li>
+</ul>
+<h3 id="4-2-训练工程与“防躺平”技巧">4.2 训练工程与“防躺平”技巧</h3>
+<ol>
+<li><strong>三阶段数据清洗（BLIP-Live-780K）</strong>：复用 <code>LLaVA-Video-178K</code> 的 17.7 万个视频，先由 VLM 按 1 FPS 生成初稿，再经过<strong>人工逐帧校对时间戳与回答内容</strong>，最后由博士级专家按批次质检抽查，彻底解决以往合成数据集“开口时间不准”的硬伤。</li>
+<li><strong>轻量化 LoRA + 冻结视觉塔</strong>：<strong>Visual Encoder 完全冻结</strong>，仅在语言模型部分插入 LoRA（<code>Rank=64, Alpha=128</code>），视频帧统一缩放到 <code>384 × 384</code>。在 <code>8 × NVIDIA H200</code> 上仅需训练 <strong>1 个 Epoch</strong>（Global Batch Size = 8，学习率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2 \times 10^{-4}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>）即可收敛。</li>
+<li><strong>长流切片（Chunking）</strong>：将长视频按每段最多 <strong>32 帧（32 秒）</strong> 切分成标准 SFT 样本，输入格式与推理时的 Harness 保持 100% 一致：<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">[System Prompt] + [Memory (Query + 上次回复)] + [帧1 -&gt; 状态1, ..., 帧32 -&gt; 状态32]</span><br></pre></td></tr></table></figure>
+</li>
+<li><strong>Token 级 Loss Masking（防 Silence Collapse）</strong>：流式视频中 90% 以上都是无事发生的 <code>&lt;/Silence&gt;</code>。如果不做处理，模型会直接收敛为“永远闭嘴”。BLIP-Live 对所有 <code>&lt;/Response&gt;</code> 及其回答文本 <strong>100% 计算交叉熵损失</strong>，而对连续的 <code>&lt;/Silence&gt;</code> 和 <code>&lt;/Hold&gt;</code> 状态执行<strong>随机降采样掩码（Masking）</strong>，让正负样本梯度回归健康比例。</li>
+</ol>
+<hr>
+<h2 id="05-双雄横评：BLIP-Live-vs-AURA-2-0-工程架构-Diff">05. 双雄横评：BLIP-Live vs AURA 2.0 工程架构 Diff</h2>
+<p>既然此前我们已经深入解读过 <a href="/papers/2026/11/16/AURA2-Streaming/">AURA 2.0（2611.17048）</a>，站在软件架构师的视角把这两篇同期代表作放在一起做一次“横向 Diff”，能帮我们看得更透彻：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比维度</th>
+<th style="text-align:left">AURA 2.0 (<code>2611.17048</code>)</th>
+<th style="text-align:left">BLIP-Live (<code>2611.21553</code>)</th>
+<th style="text-align:left">工程取舍解读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>核心定位</strong></td>
+<td style="text-align:left"><strong>全能副驾驶</strong>：主动搭话（MIC）+ 调工具（SATC）+ 视觉画框（IVG）</td>
+<td style="text-align:left"><strong>精准门控专家</strong>：专注 Query 驱动下的及时发现与防复读抑制</td>
+<td style="text-align:left">AURA 2.0 能力全面；BLIP-Live 聚焦垂直痛点做到极致</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>系统架构</strong></td>
+<td style="text-align:left"><strong>重底座与推理引擎</strong>（深度绑定 <code>vLLM-Omni</code> 与增量 Prefix Caching）</td>
+<td style="text-align:left"><strong>重外围脚手架</strong>（模型无关的 Harness，可无缝挂载闭源 API 或开源模型）</td>
+<td style="text-align:left">想快速验证业务或接闭源 API 选 BLIP-Live；自研极致低延迟选 AURA 2.0</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>状态机协议</strong></td>
+<td style="text-align:left">二元控制（<code>&lt;|silent|&gt;</code> vs <code>&lt;|respond|&gt;</code>）</td>
+<td style="text-align:left">三元防抖（<code>&lt;/Silence&gt;</code> / <code>&lt;/Response&gt;</code> / <code>&lt;/Hold&gt;</code>）</td>
+<td style="text-align:left">BLIP-Live 显式引入 <code>Hold</code> 状态，工程上解决连续事件复读更彻底</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>长程记忆</strong></td>
+<td style="text-align:left"><strong>LHIM 分级压缩</strong>（类似 LSM-Tree，保留 30s 帧 + L1/L2/L3 摘要）</td>
+<td style="text-align:left"><strong>无状态滑窗 + <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 文本记忆</strong>（3 帧或 32 帧 + 最近 1 次回答）</td>
+<td style="text-align:left">AURA 2.0 适合几十分钟的长程回溯；BLIP-Live 内存与逻辑极简、无状态负担</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>静默倾斜治理</strong></td>
+<td style="text-align:left"><strong>改损失函数</strong>：类平衡归一化 + Focal Loss（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\gamma=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>）</td>
+<td style="text-align:left"><strong>改数据采样</strong>：标准 Cross-Entropy + Token 级降采样 Loss Masking</td>
+<td style="text-align:left">两者殊途同归，BLIP-Live 对标准训练框架零入侵</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>开源与商用</strong></td>
+<td style="text-align:left">基于 <code>Qwen3.5-9B</code> 全参微调，开源于 GitHub / HF</td>
+<td style="text-align:left">基于 <code>Qwen3.5-35B-A3B</code> / <code>Gemma4-26B-A4B</code> LoRA 微调，权重为 <strong><code>CC BY-NC 4.0</code>（非商用）</strong></td>
+<td style="text-align:left">商业落地需特别注意 BLIP-Live 的开源协议限制</td>
+</tr>
+</tbody>
+</table>
+<p><strong>两篇论文如何拼成一张完整的工程蓝图？</strong></p>
+<ul>
+<li><strong>冷启动验证期</strong>：直接抄 <strong>BLIP-Live 的 Harness 架构</strong>（滑动窗口 + <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 记忆 + 三状态约束），套在现成多模态大模型上，几天内就能上线 MVP 跑通流式交互，并用 <strong><code>PAUC-F</code></strong> 作为自动化回归测试的核心监控指标。</li>
+<li><strong>规模化演进期</strong>：当业务需要处理数小时超长视频、需要主动闲聊与工具调用、且对端到端延迟有极致要求（如 <code>&lt; 400ms</code>）时，再引入 <strong>AURA 2.0</strong> 的增量 Prefix Caching 推流管线与 LHIM 分级记忆压缩。</li>
+</ul>
+<hr>
+<h2 id="06-开源生态与本地实测避坑指南">06. 开源生态与本地实测避坑指南</h2>
+<p>目前社区围绕 BLIP-Live 的生态适配已经快速展开：</p>
+<ol>
+<li><strong>本地量化实测</strong>：Hugging Face 社区（如 <code>mradermacher</code>）已推出 <strong>GGUF 量化版本</strong>，开发者可以通过 <code>llama.cpp</code> 在本地 Mac 或消费级 GPU 上利用 MoE 仅激活 3B~4B 参数的优势跑通实时视频流 Demo。</li>
+<li><strong>高并发服务衍生</strong>：GitHub 社区已有结合 <code>vLLM</code> 的适配探索（如 <code>BLIP-Live-Jev</code> 思路，利用 Prefill-only 或 Logit 评分将“状态门控”与“文本生成”解耦以提升并发吞吐）。</li>
+<li><strong>测试最大踩坑提醒</strong>：
+<ul>
+<li><strong>切勿直接用通用 Chat 模板测试！</strong> Salesforce 在模型卡中明确提示：这两个模型是为流式格式微调的，必须配合官方仓库的 <strong>Streaming Inference Harness</strong>（组装滑动帧窗口、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> Memory 并解析三状态 Token）才能复现正常效果，直接用 Ollama/vLLM 默认对话格式提问会表现异常。</li>
+<li><strong>注意商业协议</strong>：由于微调权重和数据集采用 <strong><code>CC BY-NC 4.0</code></strong>，只可用于研究与个人测试；若需商用，建议参考其开源代码与配方，在 Apache 2.0 协议的基座模型上使用自有数据重新微调。</li>
+</ul>
+</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E6%B5%81%E5%BC%8F%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 流式多模态大模型</a>
+              <a href="/tags/%E5%AE%9E%E6%97%B6%E4%BA%A4%E4%BA%92/" rel="tag"># 实时交互</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84/" rel="tag"># 系统架构</a>
+              <a href="/tags/BLIP-Live/" rel="tag"># BLIP-Live</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/04/SkimPrefill/" rel="next" title="【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速">
+                  【论文分享】让 0.8B 小模型先“扫读”一遍：SkimPrefill 如何实现多模态长上下文 11.6 倍 Prefill 加速 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">672k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">40:44</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
