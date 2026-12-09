@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在构建实时多模态系统（如 AI 智能眼镜、行车记录监控、具身智能体）时，很多工程师团队都会陷入一个共同的系统设计纠结：源源不断的视频流（Unbounded Video Stream）推过来，模型既要像真人一样对当前画面有敏锐感知，又要能回答‘十分钟前我把车钥匙放在哪了’。 如果把所有视频帧特征都常驻显存，系统不出几分钟就会遭遇上下文爆炸与 OOM；而如果像传统流式系统那样只保留最近几十帧（FIFO">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/09/OneStreamer/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在构建实时多模态系统（如 AI 智能眼镜、行车记录监控、具身智能体）时，很多工程师团队都会陷入一个共同的系统设计纠结：源源不断的视频流（Unbounded Video Stream）推过来，模型既要像真人一样对当前画面有敏锐感知，又要能回答‘十分钟前我把车钥匙放在哪了’。 如果把所有视频帧特征都常驻显存，系统不出几分钟就会遭遇上下文爆炸与 OOM；而如果像传统流式系统那样只保留最近几十帧（FIFO">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-09T09:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-09T09:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="OneStreamer">
+<meta property="article:tag" content="实时交互">
+<meta property="article:tag" content="流式多模态大模型">
+<meta property="article:tag" content="系统架构">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/09/OneStreamer/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/09/OneStreamer/","path":"papers/2026/12/09/OneStreamer/","title":"【论文分享】告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">451</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">142</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%AD%98%E5%82%A8%E6%9E%B6%E6%9E%84%E8%A7%A3%E6%9E%84%EF%BC%9AL1-%E8%A7%86%E8%A7%89%E7%BC%93%E5%AD%98-L2-%E7%BA%AF%E6%96%87%E6%9C%AC%E6%97%A5%E5%BF%97%E5%BD%92%E6%A1%A3%EF%BC%88PHCM%EF%BC%89"><span class="nav-text">01. 存储架构解构：L1 视觉缓存 + L2 纯文本日志归档（PHCM）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E4%BB%A5%E6%96%87%E6%9C%AC%E4%BB%A3%E7%89%B9%E5%BE%81%E2%80%9D%E6%98%AF%E6%9E%81%E4%BD%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E5%8F%96%E8%88%8D%EF%BC%9F"><span class="nav-text">1.1 为什么“以文本代特征”是极佳的工程取舍？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E5%8F%8C%E7%B2%92%E5%BA%A6%E7%BB%93%E6%9E%84%E5%8C%96%E6%97%A5%E5%BF%97%E5%8D%8F%E8%AE%AE"><span class="nav-text">1.2 双粒度结构化日志协议</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E8%B0%83%E5%BA%A6%E5%8D%8F%E8%AE%AE%EF%BC%9A%E4%BA%94%E7%8A%B6%E6%80%81%E5%8F%8C%E9%80%9A%E9%81%93%E6%9C%89%E9%99%90%E7%8A%B6%E6%80%81%E6%9C%BA%EF%BC%88In-Context-FSM%EF%BC%89"><span class="nav-text">02. 调度协议：五状态双通道有限状态机（In-Context FSM）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E7%8A%B6%E6%80%81%E8%BD%AC%E7%A7%BB%E7%9A%84%E4%BC%98%E9%9B%85%E4%B9%8B%E5%A4%84%EF%BC%9A%E4%BB%A5-Standby-%E7%8A%B6%E6%80%81%E5%8C%96%E8%A7%A3%E2%80%9C%E8%AF%81%E6%8D%AE%E6%8B%BC%E5%9B%BE%E2%80%9D%E9%9A%BE%E9%A2%98"><span class="nav-text">2.1 状态转移的优雅之处：以 &lt;&#x2F;Standby&gt; 状态化解“证据拼图”难题</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E8%AE%AD%E7%BB%83%E5%B7%A5%E7%A8%8B%E6%B2%BB%E7%90%86%EF%BC%9A%E5%9F%BA%E4%BA%8E%E9%85%8D%E9%A2%9D%E7%9A%84%E6%B5%81%E9%87%8F%E5%89%8A%E5%B3%B0%EF%BC%88PSTL-%E6%9C%BA%E5%88%B6%EF%BC%89"><span class="nav-text">03. 训练工程治理：基于配额的流量削峰（PSTL 机制）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E6%A0%B7%E6%9C%AC%E5%80%BE%E6%96%9C%E5%BC%95%E5%8F%91%E7%9A%84%E2%80%9C%E7%8A%B6%E6%80%81%E5%9D%8D%E5%A1%8C%EF%BC%88Silence-Collapse%EF%BC%89%E2%80%9D"><span class="nav-text">3.1 样本倾斜引发的“状态坍塌（Silence Collapse）”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-PSTL-%E7%9A%84%E6%B5%81%E9%87%8F%E6%95%B4%E5%BD%A2%E6%80%9D%E6%83%B3"><span class="nav-text">3.2 PSTL 的流量整形思想</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E8%BD%AF%E4%BB%B6%E6%9E%B6%E6%9E%84%E5%B8%88%E8%A7%86%E8%A7%92%E7%9C%8B-PSTL-%E7%9A%84%E4%B8%A4%E5%A4%A7%E7%B2%BE%E9%AB%93"><span class="nav-text">软件架构师视角看 PSTL 的两大精髓</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E5%AE%9E%E9%AA%8C%E8%AF%84%E4%BC%B0%E4%B8%8E%E5%AE%9E%E6%B5%8B%E6%80%A7%E8%83%BD%E6%95%B0%E6%8D%AE"><span class="nav-text">04. 实验评估与实测性能数据</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BB%8E%E8%BF%99%E7%BB%84%E6%95%B0%E6%8D%AE%E4%B8%AD%E8%83%BD%E6%8F%90%E7%82%BC%E5%87%BA%E7%9A%84%E5%B7%A5%E7%A8%8B%E4%BA%8B%E5%AE%9E"><span class="nav-text">从这组数据中能提炼出的工程事实</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%B5%81%E5%BC%8F%E4%B8%89%E9%9B%84%E5%B7%85%E5%B3%B0%E6%A8%AA%E8%AF%84%EF%BC%9AOneStreamer-vs-AURA-2-0-vs-BLIP-Live-%E6%9E%B6%E6%9E%84-Diff"><span class="nav-text">05. 流式三雄巅峰横评：OneStreamer vs AURA 2.0 vs BLIP-Live 架构 Diff</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%9A%84%E6%9E%B6%E6%9E%84%E9%80%89%E5%9E%8B%E5%86%B3%E7%AD%96%E6%A0%91"><span class="nav-text">5.1 软件工程师的架构选型决策树</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E8%90%BD%E5%9C%B0%E5%AE%9E%E8%B7%B5%E4%B8%8E%E7%94%9F%E6%80%81%E9%81%BF%E5%9D%91%E6%8C%87%E5%8D%97"><span class="nav-text">06. 落地实践与生态避坑指南</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E6%80%BB%E7%BB%93%E4%B8%8E%E6%80%9D%E8%80%83"><span class="nav-text">07. 总结与思考</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">142</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">451</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/09/OneStreamer/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-09 17:30:00" itemprop="dateCreated datePublished" datetime="2026-12-09T17:30:00+08:00">2026-12-09</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>4.9k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>18 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在构建实时多模态系统（如 AI 智能眼镜、行车记录监控、具身智能体）时，很多工程师团队都会陷入一个共同的系统设计纠结：<strong>源源不断的视频流（Unbounded Video Stream）推过来，模型既要像真人一样对当前画面有敏锐感知，又要能回答‘十分钟前我把车钥匙放在哪了’</strong>。</p>
+<p>如果把所有视频帧特征都常驻显存，系统不出几分钟就会遭遇上下文爆炸与 OOM；而如果像传统流式系统那样只保留最近几十帧（FIFO 滑窗），模型在老帧滑出窗口的瞬间就直接“失忆”。</p>
+<p>此前我们在：</p>
+<ul>
+<li><a href="/papers/2026/11/16/AURA2-Streaming/">《告别被动问答：AURA 2.0 如何用流式事件循环与分级记忆打造 344ms 极速主动多模态助手》</a> 中，拆解了香港中文大学等团队如何通过**魔改底层推理引擎（vLLM-Omni）结合类似 LSM-Tree 的后台异步归并记忆（LHIM）**来打造极速副驾驶；</li>
+<li>在 <a href="/papers/2026/12/09/BLIP-Live/">《流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案》</a> 中，拆解了 Salesforce 团队如何通过<strong>外挂式轻量脚手架（Harness）与显式 <code>Hold</code> 防抖三状态机</strong>在不碰模型底座的前提下治理告警风暴。</li>
+</ul>
+<p>而几乎在同一时期，南京大学（MCG-NJU）与上海人工智能实验室等团队发布了另一篇极具工程美感的工作——<strong>OneStreamer</strong>。它提出了第三种更内聚、更极客的解法：<strong>不依赖任何后台异步压缩 Worker，也不外挂向量数据库，完全靠模型自身自回归输出的“纯文本分级日志（WAL 思路）”和“双通道状态机”，实现毫秒级低延迟与长程记忆的统一。</strong></p>
+<blockquote>
+<p><strong>论文题目</strong>：《OneStreamer: Unifying Perception, Memory, and Proactive Response in Streaming Video Interaction》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2610.01762" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2610.01762</a>（HTML 版本：<a target="_blank" href="https://arxiv.org/html/2610.01762" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2610.01762</a>）<br>
+<strong>官方项目主页</strong>：<a target="_blank" href="https://mcg-nju.github.io/OneStreamer" rel="external nofollow noreferrer noopener">https://mcg-nju.github.io/OneStreamer</a><br>
+<strong>官方开源仓库</strong>：<a target="_blank" href="https://github.com/MCG-NJU/OneStreamer" rel="external nofollow noreferrer noopener">https://github.com/MCG-NJU/OneStreamer</a><br>
+<strong>开源模型权重</strong>：<a target="_blank" href="https://huggingface.co/MCG-NJU/OneStreamer-4B" rel="external nofollow noreferrer noopener">MCG-NJU/OneStreamer-4B</a>（基于 <code>Qwen3-VL-4B-Instruct</code>，采用商用友好的 <strong>Apache-2.0</strong> 协议）<br>
+<strong>开源数据集</strong>：<a target="_blank" href="https://huggingface.co/datasets/MCG-NJU/OneStreamer-1M" rel="external nofollow noreferrer noopener">MCG-NJU/OneStreamer-1M</a>（包含超 100 万条流式时序对齐交互样本）<br>
+<strong>核心工程贡献</strong>：基于纯文本的主动分级日志记忆（PHCM）、因果配额流量削峰训练（PSTL）、双通道有限状态机协议、以及首字延迟从 4.56s 骤降至 **0.124s（提速近 37 倍）**的极致流式推理优化。</p>
+</blockquote>
+<p>本文站在 <strong>后端与系统架构工程师</strong> 的视角，拆解 OneStreamer 的多级存储设计与状态机协议，并将其与 AURA 2.0、BLIP-Live 放在一起完成一次系统级的“流式三雄横向架构 Diff”。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-存储架构解构：L1-视觉缓存-L2-纯文本日志归档（PHCM）">01. 存储架构解构：L1 视觉缓存 + L2 纯文本日志归档（PHCM）</h2>
+<p>在分布式存储和数据库系统开发中，遇到海量数据写入与低延迟检索需求时，最经典的范式就是<strong>存储分级与降维转储</strong>。OneStreamer 提出的 <strong>PHCM（Proactive Hierarchical Caption Memory）</strong> 机制，正是这种思想在多模态大模型上的完美投射：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    subgraph StreamInput[&quot;无限视频输入流 (Unbounded Streaming Input)&quot;]
+        ClipPrev[&quot;历史视频切片 Clip (t-2)&quot;] --&gt; ClipOld[&quot;即将滑出切片 Clip (t-1)&quot;] --&gt; ClipNow[&quot;当前最新切片 Clip (t)&quot;]
+    end
+
+    subgraph L1Cache[&quot;L1: 活跃视觉缓存 (Recent-16 FIFO Window)&quot;]
+        VTokens[&quot;最近 16 帧高分辨率原始视觉特征 (Visual Tokens)&lt;br/&gt;保证毫秒级近场高精度感知 (手势、瞬时变化)&quot;]
+    end
+
+    subgraph L2Storage[&quot;L2: 结构化持久日志 (In-Context Caption Memory)&quot;]
+        Observe[&quot;&lt;/Observe&gt; 细粒度局部快照 (短时间密集细节: 物品摆放、动作转移)&quot;]
+        Summary[&quot;&lt;/Summary&gt; 粗粒度阶段摘要 (长时间事件完结: 完成咖啡冲泡)&quot;]
+    end
+
+    subgraph LLMContext[&quot;LLM 因果上下文 (Causal Context: 纯文本历史 + L1 视觉)&quot;]
+        TextHistory[&quot;累计对话 + 历史文本日志 (Token 消耗极低)&quot;]
+    end
+
+    ClipNow --&gt; L1Cache
+    ClipOld --&gt;|帧滑出 L1 丢弃前| GenAction&#123;&quot;模型自回归触发&quot;&#125;
+    GenAction --&gt;|生成局部细节| Observe
+    GenAction --&gt;|生成事件总结| Summary
+    Observe --&gt; TextHistory
+    Summary --&gt; TextHistory
+    L1Cache --&gt; LLMContext
+    TextHistory --&gt; LLMContext</code></pre>
+<h3 id="1-1-为什么“以文本代特征”是极佳的工程取舍？">1.1 为什么“以文本代特征”是极佳的工程取舍？</h3>
+<p>很多团队做长视频理解，总想着把视频特征压缩后存入向量数据库（Vector DB），需要时再用多模态 Retriever 检索出来重插回上下文。但在实时工程落地中，这套流水线有三大硬伤：</p>
+<ol>
+<li><strong>多模态特征维度极高</strong>：单帧图像经过视觉编码器后往往展开为数百个高维嵌入，显存吞吐受不了；</li>
+<li><strong>检索切片的时间连贯性断裂</strong>：向量检索出来的 Top-K 片段往往丢失了前因后果的时序因果链；</li>
+<li><strong>引入额外中间件的高可用成本</strong>：在线路中增加 Retriever 与 Embedding 模型，链路多跳，排障与超时预算极难控制。</li>
+</ol>
+<p>OneStreamer 的破局点在于：<strong>文本的语义密度比原始视觉特征高几个数量级！</strong></p>
+<ul>
+<li>1 帧图像在 Transformer 中占用数百个 Token；</li>
+<li>而一句浓缩的结构化描述（例如 <code>[01:15-01:20] 用户将钥匙随手放在了门厅鞋柜上层</code>），仅消耗十几个文本 Token；</li>
+<li><strong>信息压缩比高达数十倍至上百倍！</strong></li>
+</ul>
+<h3 id="1-2-双粒度结构化日志协议">1.2 双粒度结构化日志协议</h3>
+<p>OneStreamer 在推理过程中，完全不需要外挂异步任务，而是利用模型自身的自回归前向计算，在时序线上生成两类带绝对时间戳的文本日志：</p>
+<ul>
+<li><strong><code>&lt;/Observe&gt;</code>（密集快照层）</strong>：针对短时间窗口内的瞬时动作、物体状态突变进行高保真文字记录；</li>
+<li><strong><code>&lt;/Summary&gt;</code>（阶段摘要层）</strong>：当一个完整事件或行为闭环时，生成粗粒度语义概括。</li>
+</ul>
+<p>当视频帧滑出 Recent-16 窗口后，<strong>底层的视觉特征被物理丢弃释放显存，而生成的结构化文本日志则永久驻留在对话历史中</strong>。随后任何关于过去的提问，LLM 直接依靠自身的原生注意力（Attention）检索文本日志，既拥有完整的因果上下文，又保证了全局恒定的显存开销。</p>
+<hr>
+<h2 id="02-调度协议：五状态双通道有限状态机（In-Context-FSM）">02. 调度协议：五状态双通道有限状态机（In-Context FSM）</h2>
+<p>不同于单向被动问答，流式系统面临两种并发需求：<strong>系统自主记录环境记忆（通道 A）</strong> 与 <strong>响应用户随时下发的任务（通道 B）</strong>。</p>
+<p>OneStreamer 并没有在外部构建多进程状态协调器，而是通过注册 5 个专门的原生控制 Token，将复杂的调度逻辑完全映射为自回归解码的 Next-Token 决策：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">状态 Token</th>
+<th style="text-align:left">所属通道</th>
+<th style="text-align:left">触发语义</th>
+<th style="text-align:left">对应系统行为</th>
+<th style="text-align:left">软件工程类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Silence&gt;</code></strong></td>
+<td style="text-align:left">共享通道</td>
+<td style="text-align:left">当前无新事件，证据不足或无需记录</td>
+<td style="text-align:left">不产生输出，单步提前退出</td>
+<td style="text-align:left"><strong>系统空转（No-Op / Heartbeat）</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Observe&gt;</code></strong></td>
+<td style="text-align:left" rowspan="2">记忆通道</td>
+<td style="text-align:left">刚刚观察到值得记录的局部状态变化</td>
+<td style="text-align:left">输出局部快照文本并追加至 Text Memory</td>
+<td style="text-align:left"><strong>写入细粒度 WAL 日志</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Summary&gt;</code></strong></td>
+<td style="text-align:left">刚刚目睹一个完整事件阶段结束</td>
+<td style="text-align:left">输出事件摘要文本并追加至 Text Memory</td>
+<td style="text-align:left"><strong>写入归并 Checkpoint 摘要</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Standby&gt;</code></strong></td>
+<td style="text-align:left" rowspan="2">交互通道</td>
+<td style="text-align:left">收到用户提问，但<strong>关键证据尚未出现</strong></td>
+<td style="text-align:left">维持挂起，继续监听视频流，不向用户发声</td>
+<td style="text-align:left"><strong>异步任务挂起（Pending / Await）</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>&lt;/Response&gt;</code></strong></td>
+<td style="text-align:left">观测到了充分的证据拼图</td>
+<td style="text-align:left">激活对外输出管线，向下游推流回答内容</td>
+<td style="text-align:left"><strong>任务完成并回调（Resolve / Emit）</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-1-状态转移的优雅之处：以-Standby-状态化解“证据拼图”难题">2.1 状态转移的优雅之处：以 <code>&lt;/Standby&gt;</code> 状态化解“证据拼图”难题</h3>
+<p>在流式交互中，用户可能会随时下达前置任务：<em>“等那个穿红衣服的人进门后告诉我他手里拿了什么。”</em></p>
+<p>很多简单模型面对这个问题会陷入死锁：要么在指令下达瞬间立刻抢答“我没看到”（用户体验极差），要么直接静默死机。</p>
+<p>OneStreamer 引入的 <strong><code>&lt;/Standby&gt;</code></strong> 状态完美解决了这个异步挂起场景：</p>
+<pre><code class="highlight mermaid">stateDiagram-v2
+    [*] --&gt; Silence: 初始监听状态
+    
+    Silence --&gt; Observe: 发现局部细节 -&gt; 写入日志
+    Observe --&gt; Silence: 日志完成
+    
+    Silence --&gt; Summary: 发现阶段完结 -&gt; 写入摘要
+    Summary --&gt; Silence: 摘要完成
+    
+    Silence --&gt; Standby: 用户提问到达，但目标画面尚未出现
+    Standby --&gt; Standby: 持续观察流，证据仍不充分 (保持挂起)
+    Standby --&gt; Response: 目标事件出现，证据链闭环!
+    
+    Response --&gt; Silence: 回答完毕，回归待命</code></pre>
+<p>这种设计让系统在单一控制循环中，既能并发执行环境日志沉淀，又能处理异步事件监听。</p>
+<hr>
+<h2 id="03-训练工程治理：基于配额的流量削峰（PSTL-机制）">03. 训练工程治理：基于配额的流量削峰（PSTL 机制）</h2>
+<p>在后台流式监控任务中，真实世界的视频有 90%~95% 以上的时间都是完全静止或平淡无奇的，即绝大多数时刻打标都是 <code>&lt;/Silence&gt;</code>。</p>
+<h3 id="3-1-样本倾斜引发的“状态坍塌（Silence-Collapse）”">3.1 样本倾斜引发的“状态坍塌（Silence Collapse）”</h3>
+<p>在模型微调时，如果对每一个时钟步的 Token 都盲目施加标准的交叉熵损失（Cross-Entropy）：</p>
+<ul>
+<li>海量的“保持沉默”梯度会迅速淹没稀疏的“记录日志”或“开口回答”梯度；</li>
+<li><strong>最终导致模型学成严重摆烂的‘植物人’</strong>：无论画面中发生什么剧烈变动，它都一律预测 <code>&lt;/Silence&gt;</code>。</li>
+<li>但如果走另一个极端——“只在状态切换的瞬间计算 Loss”，模型又会失去在正常场景下“维持静止状态（State Persistence）”的定力，在连续帧中反复躁动抽搐。</li>
+</ul>
+<h3 id="3-2-PSTL-的流量整形思想">3.2 PSTL 的流量整形思想</h3>
+<p>针对这个痛点，作者提出了 <strong>PSTL（Proactive State Transition Learning）</strong>，其本质是一套<strong>基于输出锚点的配额采样与 Loss 掩码机制</strong>：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph StreamTokens[&quot;训练时序序列中的状态转移分组 (X -&gt; Y)&quot;]
+        T1[&quot;Silence -&gt; Silence (海量高频，占比 &gt;90%)&quot;]
+        T2[&quot;Standby -&gt; Standby (中频持续)&quot;]
+        T3[&quot;Silence -&gt; Observe (稀缺业务锚点)&quot;]
+        T4[&quot;Standby -&gt; Response (稀缺业务锚点)&quot;]
+    end
+
+    subgraph QuotaCalc[&quot;配额上限计算 (Quota q)&quot;]
+        Calc[&quot;统计所有直接通向 Output Anchor&lt;br/&gt;(Observe / Summary / Response) 的最大频次 q&quot;]
+    end
+
+    subgraph Sampling[&quot;基于配额的无放回下采样&quot;]
+        Cap[&quot;对超频分组按配额 q 随机下采样截断&lt;br/&gt;未被选中的 Token 仅做 Loss Masking，&lt;br/&gt;物理上依然完整保留在前序上下文序列中！&quot;]
+    end
+
+    StreamTokens --&gt; QuotaCalc
+    QuotaCalc --&gt; Cap
+    Cap --&gt; Loss[&quot;计算状态分类 Loss (梯度反向传播)&quot;]</code></pre>
+<h4 id="软件架构师视角看-PSTL-的两大精髓">软件架构师视角看 PSTL 的两大精髓</h4>
+<ol>
+<li><strong>以业务产出状态定义流量上限（Anchor-Driven Quota）</strong>：系统统计所有真正产生业务价值的输出状态（<code>Observe</code>、<code>Summary</code>、<code>Response</code>）的最大转移次数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span>。以此 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 作为所有状态转移类别的采样上限，强行将海量的 <code>Silence-&gt;Silence</code> 空转状态削平至与有效业务状态同一数量级。</li>
+<li><strong>因果掩码而非物理删除（Masking vs Deletion）</strong>：未被选中的空转 Token <strong>绝不能从训练序列中剔除</strong>，因为一旦物理删除，时序连贯性和因果前序状态就会彻底断裂。PSTL 仅在反向传播计算 Loss 时将其 Mask 掉（Loss Weight = 0），完美兼顾了时序因果的真实性与梯度的均衡性。</li>
+</ol>
+<hr>
+<h2 id="04-实验评估与实测性能数据">04. 实验评估与实测性能数据</h2>
+<p>论文在单张 NVIDIA H200 上针对 360 秒的连续视频交互进行了严苛的端到端压测，对比了三种典型实现模式（Table 4）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">策略方案</th>
+<th style="text-align:left">视觉上下文管理机制</th>
+<th style="text-align:center">结构化文本日志 (PHCM)</th>
+<th style="text-align:center">GPU 显存占用 (GB) ↓</th>
+<th style="text-align:center">上下文 Token 数 ↓</th>
+<th style="text-align:center">首字到达延迟 (TTFT) ↓</th>
+<th style="text-align:left">长程历史记忆能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Full History (全量模式)</strong></td>
+<td style="text-align:left">保留所有历史帧 Visual Tokens</td>
+<td style="text-align:center" rowspan="2"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>×</mo></mrow><annotation encoding="application/x-tex">\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">×</span></span></span></span></td>
+<td style="text-align:center">25.18 GB</td>
+<td style="text-align:center">62,094 tokens</td>
+<td style="text-align:center"><strong>4.560 秒</strong></td>
+<td style="text-align:left">强（但高并发下直接爆显存）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>FIFO (纯滑动窗口)</strong></td>
+<td style="text-align:left">仅保留最近 16 帧 Visual Tokens</td>
+<td style="text-align:center"><strong>9.69 GB</strong></td>
+<td style="text-align:center"><strong>3,036 tokens</strong></td>
+<td style="text-align:center"><strong>0.094 秒</strong></td>
+<td style="text-align:left">极差（老帧一滑出立刻失忆）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OneStreamer (PHCM)</strong></td>
+<td style="text-align:left"><strong>最近 16 帧 + 结构化文本日志</strong></td>
+<td style="text-align:center"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">✓</mi></mrow><annotation encoding="application/x-tex">\checkmark</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6922em;"></span><span class="mord amsrm">✓</span></span></span></span></td>
+<td style="text-align:center"><strong>9.98 GB</strong></td>
+<td style="text-align:center"><strong>4,308 tokens</strong></td>
+<td style="text-align:center"><strong>0.124 秒</strong></td>
+<td style="text-align:left"><strong>接近全量模式！</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="从这组数据中能提炼出的工程事实">从这组数据中能提炼出的工程事实</h3>
+<ol>
+<li><strong>首字延迟从 4.56s 骤降到 124ms（提速近 37 倍）</strong>：4.56 秒的 TTFT 在实时对话中意味着长达数秒的“死机感”，而 124ms 则直接跨入了人类舒适对话的实时门槛（&lt;200ms）；</li>
+<li><strong>Token 消耗砍掉 93.1%，显存节省 60.4%</strong>：从 6.2 万 Token 压缩到 4300 Token，极大地释放了并发吞吐容量；</li>
+<li><strong>极低代价换取长程记忆</strong>：相比于彻底丧失记忆能力的纯 FIFO，OneStreamer <strong>仅增加了 0.29 GB 显存开销与 30ms 的延迟代价</strong>，就完整换回了跨越数分钟的全局事件召回能力。</li>
+</ol>
+<hr>
+<h2 id="05-流式三雄巅峰横评：OneStreamer-vs-AURA-2-0-vs-BLIP-Live-架构-Diff">05. 流式三雄巅峰横评：OneStreamer vs AURA 2.0 vs BLIP-Live 架构 Diff</h2>
+<p>至此，当前流式多模态交互领域的三大代表作均已完整拆解。站在后端与系统架构师的角度，我们将它们放在同一个维度进行深度横评：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">架构对比维度</th>
+<th style="text-align:left"><strong>OneStreamer</strong> (<code>2610.01762</code>)</th>
+<th style="text-align:left"><strong>AURA 2.0</strong> (<code>2611.17048</code>)</th>
+<th style="text-align:left"><strong>BLIP-Live</strong> (<code>2611.21553</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>核心系统隐喻</strong></td>
+<td style="text-align:left"><strong>“自发记流水账的速记员”</strong></td>
+<td style="text-align:left"><strong>“全栈自研的重型副驾驶”</strong></td>
+<td style="text-align:left"><strong>“轻量外挂式的门控防抖专家”</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>系统架构侵入性</strong></td>
+<td style="text-align:left"><strong>模型算法内聚闭环</strong>：标准自回归生成，无需魔改底层 Serving 引擎</td>
+<td style="text-align:left"><strong>底层重型深度绑定</strong>：魔改 <code>vLLM-Omni</code>、定制增量 Prefix Caching 与流式 TTS 切片</td>
+<td style="text-align:left"><strong>外围无侵入脚手架</strong>：代码全写在外层 Harness，底层可接开源甚至闭源商业 API</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>状态机协议设计</strong></td>
+<td style="text-align:left"><strong>五状态双通道协议</strong>：<br>• <code>&lt;/Silence&gt;</code> (空转)<br>• <code>&lt;/Observe&gt;</code> (写局部快照)<br>• <code>&lt;/Summary&gt;</code> (写阶段总结)<br>• <code>&lt;/Standby&gt;</code> (挂起等待证据)<br>• <code>&lt;/Response&gt;</code> (触发对外发声)</td>
+<td style="text-align:left"><strong>二元极简状态机</strong>：<br>• <code>&lt;|silent|&gt;</code> (单步短路退出)<br>• <code>&lt;|respond|&gt;</code> (触发发话/工具/画框)</td>
+<td style="text-align:left"><strong>三状态显式防抖协议</strong>：<br>• <code>&lt;/Silence&gt;</code> (无关/等待)<br>• <code>&lt;/Response&gt;</code> (首次满足触发)<br>• <code>&lt;/Hold&gt;</code> (事件持续中，显式抑制复读)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>长期记忆架构</strong></td>
+<td style="text-align:left"><strong>PHCM（在线自生成文本日志）</strong>：<br>模型在自回归步自主吐出 <code>Observe</code> 与 <code>Summary</code> 随时间沉淀在对话历史中。<strong>无后台异步 Worker。</strong></td>
+<td style="text-align:left"><strong>LHIM（LSM-Tree 式后台归并）</strong>：<br>保留 30s 活跃帧 + <strong>独立异步后台 Worker</strong> 定时扫描归并 L1/L2/L3 摘要。</td>
+<td style="text-align:left"><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 极简内存（放弃长记忆）</strong>：<br>仅在 Harness 缓存最近 1 次已发回答，专注于单次任务防抖，不背历史包袱。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>静默数据倾斜治理</strong></td>
+<td style="text-align:left"><strong>PSTL 机制</strong>：<br>以输出状态频次为配额上限进行流量整形下采样，未选中 Token 施加 <strong>Loss Masking</strong>。</td>
+<td style="text-align:left"><strong>改损失函数</strong>：<br>类平衡归一化（各占 0.25 基础权重）+ <strong>Focal Loss</strong>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\gamma=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span> 削减确定静默梯度）。</td>
+<td style="text-align:left"><strong>改数据与采样</strong>：<br>人工逐帧校对时间戳 + 对训练集连续 Silence 执行随机降采样 Loss Masking。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>端到端输出延迟</strong></td>
+<td style="text-align:left">主打纯文本推理低延迟，<strong>TTFT 降至 124ms</strong>。</td>
+<td style="text-align:left"><strong>极致压榨到 344ms TTFP（首包音频延迟）</strong>，包含 ASR、首字、流式 TTS 与网络传输。</td>
+<td style="text-align:left">不强调端到端音频时延，主打 1Hz 视频流下的高并发与准确触发。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>开源商用许可</strong></td>
+<td style="text-align:left"><strong>Apache 2.0</strong>（代码、权重、数据全开源，<strong>商用极其友好</strong>）</td>
+<td style="text-align:left">开源代码 + 全参权重，商用友好</td>
+<td style="text-align:left">微调权重与数据集为 <strong><code>CC BY-NC 4.0</code>（非商用）</strong>，商业落地受限</td>
+</tr>
+</tbody>
+</table>
+<h3 id="5-1-软件工程师的架构选型决策树">5.1 软件工程师的架构选型决策树</h3>
+<p>面对真实的业务需求，你可以参考如下决策链条进行方案选型：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    Start[&quot;业务需求: 实时流式视频 AI 助手&quot;] --&gt; Q1&#123;&quot;是否需要回溯 5~30 分钟前的历史事件?&quot;&#125;
+    
+    Q1 --&gt;|不需要, 核心是告警防抖与低成本冷启动| BLIP[&quot;选 BLIP-Live 范式:
+    - 研发成本最低: 直接写 Python Harness 脚手架
+    - 快速挂载现有开源或闭源大模型
+    - 利用三状态机 (Silence/Response/Hold) 彻底治理刷屏复读&quot;]
+    
+    Q1 --&gt;|必须具备强大的长程记忆回溯能力| Q2&#123;&quot;团队的核心工程优势在哪里?&quot;&#125;
+    
+    Q2 --&gt;|擅长模型调优, 希望推理部署简单通用| OS[&quot;选 OneStreamer 范式:
+    - 单模型闭环 (PHCM 自写文本日志，WAL 思路)
+    - 具备 Standby 挂起等待决策能力
+    - 全套 Apache 2.0 商业友好协议&quot;]
+    
+    Q2 --&gt;|具备高性能工程团队, 追求 &lt;400ms 极速语音对齐| AURA[&quot;选 AURA 2.0 范式:
+    - 深度重构 vLLM-Omni 底层与 Prefix Caching
+    - 后台 Worker 执行类似 LSM-Tree 的多级压缩 (LHIM)
+    - 句子级流式切片交接 TTS 语音合成&quot;]</code></pre>
+<hr>
+<h2 id="06-落地实践与生态避坑指南">06. 落地实践与生态避坑指南</h2>
+<p>如果你打算在本地或测试环境中把玩和验证 OneStreamer，以下是基于社区现状整理的一线避坑注意事项：</p>
+<ol>
+<li><strong>开箱即用与在线体验</strong>：
+<ul>
+<li>Hugging Face 社区团队已为其搭建了在线可交互 Demo：<a target="_blank" href="https://huggingface.co/spaces/hugging-apps/onestreamer" rel="external nofollow noreferrer noopener">hugging-apps/onestreamer</a>（基于 ZeroGPU 运行），无需本地显卡即可直观体验流式状态响应；</li>
+<li>模型权重 <a target="_blank" href="https://huggingface.co/MCG-NJU/OneStreamer-4B" rel="external nofollow noreferrer noopener">MCG-NJU/OneStreamer-4B</a> 原生兼容 <code>transformers</code> 库，可以直接使用标准流水线加载。</li>
+</ul>
+</li>
+<li><strong>源码仓库现状（务必注意！）</strong>：
+<ul>
+<li>截至目前，官方 GitHub 仓库已开放了完整的推理和评测脚本，并合入了第三方评测基准 InteractionBench；</li>
+<li>但<strong>训练代码目前尚未完全正式放出</strong>（官方在 Issue #2 中回应正在整理中）。如果团队需要自行复现训练，主要工作量在于参考论文第 4 节实现时序数据的因果合成流水线以及 PSTL 的 Loss Masking 逻辑。</li>
+</ul>
+</li>
+<li><strong>评测细节与业务落地的差异（官方 Issue #4 披露）</strong>：
+<ul>
+<li>在阅读论文指标时需要注意：官方在 InteractionBench 等基准测试的主动问答（Proactive QA）评测中，为了与其他基准对齐，<strong>并没有同时开启 PHCM 文本日志记录</strong>，而是让模型仅专注于 <code>&lt;/Silence&gt;</code>、<code>&lt;/Standby&gt;</code> 与 <code>&lt;/Response&gt;</code>；</li>
+<li>在真实业务落地中，如果你希望同时实现“边看边记笔记”和“到时机主动提醒”，建议在 Prompt 编排或多任务输入中做好通道的协同验证。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="07-总结与思考">07. 总结与思考</h2>
+<p>从 AURA 2.0 到 BLIP-Live 再到 OneStreamer，我们可以清晰地看到多模态流式视频交互的演进脉络：</p>
+<ul>
+<li><strong>模型不仅仅是计算节点，更是自驱动的状态机</strong>；</li>
+<li><strong>面对无限数据流，软件工程中的经典模式（L1/L2 分层缓存、WAL 预写日志、配额流量削峰、状态挂起）在 AI 时代依然展现出无与伦比的架构生命力</strong>。</li>
+</ul>
+<p>OneStreamer 用一种极其纯粹的模型自闭环方式，证明了无需复杂的分布式中间件和外部检索器，仅仅通过精妙的协议设计与分层文本日志，就能在有限算力下跑通毫秒级的流式长程交互。对于希望在端侧或私有云打造低成本流式助手的工程团队来说，这无疑是一份极具参考价值的工业级设计范式。</p>
+<hr>
+<blockquote>
+<p><strong>相关系列阅读（流式多模态工程三部曲）</strong>：</p>
+<ol>
+<li><a href="/papers/2026/11/16/AURA2-Streaming/">《告别被动问答：AURA 2.0 如何用流式事件循环与分级记忆打造 344ms 极速主动多模态助手》</a></li>
+<li><a href="/papers/2026/12/09/BLIP-Live/">《流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案》</a></li>
+<li><strong>本文</strong>：<a href="/papers/2026/12/09/OneStreamer/">《告别外部记忆库：OneStreamer 如何用分层文本日志与状态机让流式视频交互提速 37 倍》</a></li>
+</ol>
+</blockquote>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E6%B5%81%E5%BC%8F%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 流式多模态大模型</a>
+              <a href="/tags/%E5%AE%9E%E6%97%B6%E4%BA%A4%E4%BA%92/" rel="tag"># 实时交互</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84/" rel="tag"># 系统架构</a>
+              <a href="/tags/OneStreamer/" rel="tag"># OneStreamer</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/09/BLIP-Live/" rel="next" title="【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案">
+                  【论文分享】流式视频如何兼顾“早提醒”与“别刷屏”？BLIP-Live 用三状态机与模型无关脚手架给出工程答案 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">677k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">41:03</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
