@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="从 1971 年只有 4 位整数的 Intel 4004 出发，通用处理器的算力在五十年间暴涨了 10510^5105 倍，主流数据字长也一路膨胀到科学计算常用的 64 位双精度浮点（binary64）。 但过去十年里，随着深度学习接管全球算力大盘，计算机体系结构却上演了一出耐人寻味的**“逆向进化”：数据位宽不增反降，从 32 位收缩到 16 位（bfloat16）、8 位（FP8）、6 位（F">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】位宽从 64 缩回 4-Bit？从 IEEE 754 到 OCP MX 与 IEEE P3109，软件工程师视角拆解《低精度浮点的崛起》">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/11/30/Low-Precision-FP/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="从 1971 年只有 4 位整数的 Intel 4004 出发，通用处理器的算力在五十年间暴涨了 10510^5105 倍，主流数据字长也一路膨胀到科学计算常用的 64 位双精度浮点（binary64）。 但过去十年里，随着深度学习接管全球算力大盘，计算机体系结构却上演了一出耐人寻味的**“逆向进化”：数据位宽不增反降，从 32 位收缩到 16 位（bfloat16）、8 位（FP8）、6 位（F">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-30T15:44:00.000Z">
+<meta property="article:modified_time" content="2026-11-30T15:44:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="IEEE P3109">
+<meta property="article:tag" content="OCP MX">
+<meta property="article:tag" content="低精度浮点">
+<meta property="article:tag" content="数值计算">
+<meta property="article:tag" content="模型量化">
+<meta property="article:tag" content="硬件架构">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/11/30/Low-Precision-FP/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/11/30/Low-Precision-FP/","path":"papers/2026/11/30/Low-Precision-FP/","title":"【论文分享】位宽从 64 缩回 4-Bit？从 IEEE 754 到 OCP MX 与 IEEE P3109，软件工程师视角拆解《低精度浮点的崛起》"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】位宽从 64 缩回 4-Bit？从 IEEE 754 到 OCP MX 与 IEEE P3109，软件工程师视角拆解《低精度浮点的崛起》 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">471</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">148</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E8%AE%BA%E6%96%87%E9%80%90%E7%AB%A0%E5%85%A8%E6%99%AF%E6%8B%86%E8%A7%A3%EF%BC%88%C2%A71-%E2%80%93-%C2%A78-%E4%B8%8E-Sidebars%EF%BC%89"><span class="nav-text">01. 论文逐章全景拆解（§1 – §8 与 Sidebars）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A71-%E5%BC%95%E8%A8%80%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E7%AE%97%E5%8A%9B%E7%8B%82%E9%A3%99%E4%BA%86-10-5-%E5%80%8D%EF%BC%8C%E4%BD%8D%E5%AE%BD%E5%8D%B4%E5%80%92%E9%80%80%E5%9B%9E-4-Bit%EF%BC%9F"><span class="nav-text">§1 引言：为什么算力狂飙了 10510^5105 倍，位宽却倒退回 4-Bit？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A72-%E5%8A%A8%E6%9C%BA%EF%BC%9A%E5%BE%AE%E8%A7%82%E8%83%BD%E8%80%97%E8%B4%A6%E6%9C%AC%E4%B8%8E%E5%AE%8F%E8%A7%82%E7%AE%97%E5%8A%9B%E5%8D%B1%E6%9C%BA"><span class="nav-text">§2 动机：微观能耗账本与宏观算力危机</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#1-%E5%BE%AE%E8%A7%82%E5%B0%BA%E5%BA%A6%EF%BC%9A7nm-%E5%B7%A5%E8%89%BA%E4%B8%8B%EF%BC%8C%E8%AE%BF%E5%AD%98%E8%83%BD%E8%80%97%E6%98%AF%E8%AE%A1%E7%AE%97%E7%9A%84%E7%99%BE%E5%80%8D%E8%87%B3%E4%B8%A4%E4%B8%87%E5%80%8D"><span class="nav-text">1. 微观尺度：7nm 工艺下，访存能耗是计算的百倍至两万倍</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#2-%E5%AE%8F%E8%A7%82%E5%B0%BA%E5%BA%A6%EF%BC%9A%E5%8D%83%E4%BA%BF%E7%BE%8E%E5%85%83%E5%9F%BA%E5%BB%BA%E4%B8%8E%E8%A2%AB-HBM-%E6%8C%A4%E7%88%86%E7%9A%84-DDR5-%E4%BE%9B%E5%BA%94%E9%93%BE"><span class="nav-text">2. 宏观尺度：千亿美元基建与被 HBM 挤爆的 DDR5 供应链</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A73-%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0%E7%9A%84%E8%AE%A1%E7%AE%97%E5%BD%A2%E6%80%81%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E5%AE%83%E8%83%BD%E5%AE%B9%E5%BF%8D%E6%9E%81%E7%AA%84%E4%BD%8D%E5%AE%BD%EF%BC%9F"><span class="nav-text">§3 深度学习的计算形态：为什么它能容忍极窄位宽？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A74-%E6%B5%AE%E7%82%B9%E8%AE%A1%E7%AE%97%E5%9F%BA%E7%A1%80%E4%B8%8E-IEEE-754-%E6%A0%87%E5%87%86%E5%9B%9E%E9%A1%BE"><span class="nav-text">§4 浮点计算基础与 IEEE 754 标准回顾</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A75-%E4%BD%8E%E7%B2%BE%E5%BA%A6%E7%A1%AC%E4%BB%B6%E7%9A%84%E5%85%B4%E8%B5%B7%EF%BC%9A%E4%BB%8E-AlexNet-%E5%88%B0-Blackwell"><span class="nav-text">§5 低精度硬件的兴起：从 AlexNet 到 Blackwell</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A76-Open-Compute-Project%EF%BC%88OCP%EF%BC%89%E6%A0%BC%E5%BC%8F%E4%BD%93%E7%B3%BB"><span class="nav-text">§6 Open Compute Project（OCP）格式体系</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A77-IEEE-P3109-%E6%A0%87%E5%87%86%E6%A0%BC%E5%BC%8F%E4%BD%93%E7%B3%BB%EF%BC%9A%E9%9D%A2%E5%90%91%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0%E7%9A%84%E2%80%9C%E7%BB%9F%E4%B8%80%E8%AF%AD%E6%B3%95%E2%80%9D"><span class="nav-text">§7 IEEE P3109 标准格式体系：面向机器学习的“统一语法”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%C2%A78-%E5%B1%95%E6%9C%9B%E4%B8%8E-Sidebars-1%E2%80%932%EF%BC%9A%E8%90%BD%E5%9C%B0%E7%8E%B0%E7%8A%B6%E3%80%81%E6%8C%91%E6%88%98%E4%B8%8E%E5%AE%9E%E9%AA%8C%E7%9B%B4%E8%A7%89"><span class="nav-text">§8 展望与 Sidebars 1–2：落地现状、挑战与实验直觉</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%B7%A5%E7%A8%8B%E7%9B%B4%E8%A7%89%E9%87%8D%E5%A1%91%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E7%9C%81%E6%98%BE%E5%AD%98%E2%80%9D%E6%9C%AC%E8%B4%A8%E4%B8%8A%E6%98%AF%E2%80%9C%E7%9C%81%E8%AE%BF%E5%AD%98%E4%B8%8E%E7%9C%81%E7%94%B5%E2%80%9D%EF%BC%9F"><span class="nav-text">02. 工程直觉重塑：为什么“省显存”本质上是“省访存与省电”？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E9%97%AE%E9%A2%98%E8%A7%A3%E5%86%B3%E8%8C%83%E5%BC%8F%EF%BC%9A%E8%BF%91%E4%BC%BC%E8%AE%A1%E7%AE%97%E7%9A%84%E2%80%9C%E5%B1%80%E9%83%A8%E6%9C%89%E6%8D%9F-%E7%BC%A9%E6%94%BE%E5%85%9C%E5%BA%95-%E9%AB%98%E7%B2%BE%E5%BA%A6%E7%B4%AF%E5%8A%A0%E2%80%9D"><span class="nav-text">03. 问题解决范式：近似计算的“局部有损 + 缩放兜底 + 高精度累加”</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E7%A1%AC%E4%BB%B6%E9%80%89%E5%9E%8B%E4%B8%8E%E7%94%9F%E6%80%81%E5%85%BC%E5%AE%B9%E6%80%A7%E9%81%BF%E5%9D%91%EF%BC%9A%E5%88%AB%E8%A2%AB%E2%80%9C%E5%90%8C%E5%8F%AB-FP8-4-bit%E2%80%9D%E7%9A%84%E5%90%8D%E5%AD%97%E9%AA%97%E4%BA%86%EF%BC%81"><span class="nav-text">04. 硬件选型与生态兼容性避坑：别被“同叫 FP8 &#x2F; 4-bit”的名字骗了！</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%81%BF%E5%9D%91-1%EF%BC%9A%E5%90%8C%E5%90%8D%E4%B8%8D%E5%90%8C%E4%B9%89%EF%BC%8C%E7%BB%9D%E5%AF%B9%E6%95%B0%E5%80%BC%E5%B7%AE%E4%B8%80%E5%80%8D%EF%BC%81"><span class="nav-text">避坑 1：同名不同义，绝对数值差一倍！</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%81%BF%E5%9D%91-2%EF%BC%9A%E2%80%9C%E7%A1%AC%E4%BB%B6%E6%94%AF%E6%8C%81%E6%A0%BC%E5%BC%8F%E2%80%9D%E4%B8%8E%E2%80%9C%E7%A1%AC%E4%BB%B6%E8%B7%91%E5%BE%97%E5%BF%AB-%E7%9C%81%E5%86%85%E5%AD%98%E2%80%9D%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B"><span class="nav-text">避坑 2：“硬件支持格式”与“硬件跑得快&#x2F;省内存”是两回事</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%81%BF%E5%9D%91-3%EF%BC%9A%E8%A7%A3%E8%80%A6%E2%80%9C%E5%AD%98%E5%82%A8%E3%80%81%E4%BC%A0%E8%BE%93%E3%80%81%E8%AE%A1%E7%AE%97%E2%80%9D%E4%B8%89%E5%B1%82%E4%BD%8D%E5%AE%BD%E5%A5%91%E7%BA%A6"><span class="nav-text">避坑 3：解耦“存储、传输、计算”三层位宽契约</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%80%BB%E7%BB%93"><span class="nav-text">05. 总结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">148</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">471</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/11/30/Low-Precision-FP/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】位宽从 64 缩回 4-Bit？从 IEEE 754 到 OCP MX 与 IEEE P3109，软件工程师视角拆解《低精度浮点的崛起》 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】位宽从 64 缩回 4-Bit？从 IEEE 754 到 OCP MX 与 IEEE P3109，软件工程师视角拆解《低精度浮点的崛起》
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-11-30 23:44:00" itemprop="dateCreated datePublished" datetime="2026-11-30T23:44:00+08:00">2026-11-30</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>6.4k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>23 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>从 1971 年只有 4 位整数的 Intel 4004 出发，通用处理器的算力在五十年间暴涨了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">10^5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span> 倍，主流数据字长也一路膨胀到科学计算常用的 64 位双精度浮点（<code>binary64</code>）。</p>
+<p>但过去十年里，随着深度学习接管全球算力大盘，计算机体系结构却上演了一出耐人寻味的**“逆向进化”<strong>：数据位宽不增反降，从 32 位收缩到 16 位（<code>bfloat16</code>）、8 位（<code>FP8</code>）、6 位（<code>FP6</code>），甚至一路下探到 <strong>4 位浮点</strong>——例如 NVIDIA 在 2025 年 Blackwell 架构中推出的 <code>NVFP4</code>，整个格式在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>6.0</mn><mo separator="true">,</mo><mn>6.0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-6.0, 6.0]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">6.0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">6.0</span><span class="mclose">]</span></span></span></span> 之间</strong>总共只能表示 16 个不同的数值**。</p>
+<p>站在软件开发工程师、AI 基础设施与推理部署研发的视角来看，这种变化绝不只是“算法调参 Tricks”，而是直接改写显存规划、通信带宽、算子兼容与线上精度排障范式的底层硬件契约转移。</p>
+<p>2026 年 11 月，英属哥伦比亚大学（UBC）的 <strong>Guy Lemieux</strong> 与纽约大学 Courant 研究所的 <strong>Michael L. Overton</strong>（经典数值计算教材《Numerical Computing with IEEE Floating Point Arithmetic》作者，二人均为 IEEE P3109 工作组成员）联合撰写了一篇极具系统梳理价值的综述论文：</p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>The Rise of Low Precision Floating Point</em><br>
+<strong>论文编号</strong>：arXiv:2611.00301（v1: 2026-10-30，v2: 2026-11-09）<br>
+<strong>论文作者</strong>：Guy Lemieux（University of British Columbia, ECE），Michael L. Overton（New York University, Courant Institute）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.00301" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.00301</a>（<a target="_blank" href="https://arxiv.org/html/2611.00301v2" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>核心脉络</strong>：系统解释深度学习为何能倒逼出 16/8/6/4 位低精度浮点、位宽压缩背后的微观能耗与宏观算力账本、从 GPU Tensor Core 到 TPU 的硬件演进史，以及当前两大标准阵营——<strong>Open Compute Project（OCP OFP8 / MX）</strong> 与 <strong>IEEE P3109</strong>——的比特级语义分歧与未来博弈。</p>
+</blockquote>
+<p>这篇文章没有堆砌晦涩的数值证明，而是把“为什么省显存本质上是省电与省访存”“为什么同叫 FP8 却可能算出完全不同的数值”讲得极为透彻。下文将先按原文章节脉络（§1–§8 及 Sidebars 1–2）还原完整技术图景，再从<strong>软件开发与系统架构工程实践</strong>的角度提炼可落地的排查直觉与选型避坑指南。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-论文逐章全景拆解（§1-–-§8-与-Sidebars）">01. 论文逐章全景拆解（§1 – §8 与 Sidebars）</h2>
+<h3 id="§1-引言：为什么算力狂飙了-10-5-倍，位宽却倒退回-4-Bit？">§1 引言：为什么算力狂飙了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">10^5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span> 倍，位宽却倒退回 4-Bit？</h3>
+<p>1971 至 2021 年间，微处理器性能提升了约 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">10^5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span> 倍，字长也从 4-bit 整数一路迈向 64-bit 浮点。然而 AI 时代却反向冲向 4-bit 浮点（如仅能表示 16 个离散值的 <code>NVFP4</code>）。论文开门见山给出三条核心解释：</p>
+<ol>
+<li><strong>显著的资源红利</strong>：窄位宽直接带来巨大的能耗削减、内存/显存占用压缩以及吞吐性能跃升；</li>
+<li><strong>深度学习的精度钝感</strong>：神经网络对单点数值精度的敏感度远低于传统科学计算（论文在 Sidebar 1 和 Sidebar 2 给出了直观实证）；</li>
+<li><strong>缩放因子兜底范围短板</strong>：窄格式虽然动态范围极小，但可以通过**分级缩放因子（Scale Factors）**来补偿——例如 <code>NVFP4</code> 为每 <strong>16 个值</strong>配一个 8-bit 块缩放因子，再为整张张量配一个 32-bit 全局缩放因子。</li>
+</ol>
+<hr>
+<h3 id="§2-动机：微观能耗账本与宏观算力危机">§2 动机：微观能耗账本与宏观算力危机</h3>
+<p>为什么要对位宽斤斤计较？论文把账算到了两个尺度：</p>
+<h4 id="1-微观尺度：7nm-工艺下，访存能耗是计算的百倍至两万倍">1. 微观尺度：7nm 工艺下，访存能耗是计算的百倍至两万倍</h4>
+<p>论文引用 Jouppi 等人（2021）在 7nm 硅工艺下的实测能耗数据（Table 1），揭示了硬件工程师最忌讳的“数据搬运税”：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">操作类型</th>
+<th style="text-align:center">单次能耗 (fJ)</th>
+<th style="text-align:center">相对 8-bit 整数加法的倍数</th>
+<th style="text-align:center">每 Bit 相对能耗倍数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">8-bit 整数加法</td>
+<td style="text-align:center">7</td>
+<td style="text-align:center">1×</td>
+<td style="text-align:center" rowspan="2">1×</td>
+</tr>
+<tr>
+<td style="text-align:left">32-bit 整数加法</td>
+<td style="text-align:center">30</td>
+<td style="text-align:center">4×</td>
+</tr>
+<tr>
+<td style="text-align:left">8-bit 整数乘法</td>
+<td style="text-align:center">70</td>
+</tr>
+<tr>
+<td style="text-align:left">32-bit 整数乘法</td>
+<td style="text-align:center">1,480</td>
+<td style="text-align:center">210×</td>
+<td style="text-align:center">53×</td>
+</tr>
+<tr>
+<td style="text-align:left">16-bit 浮点加法 (<code>bfloat16</code>)</td>
+<td style="text-align:center">110</td>
+<td style="text-align:center">16×</td>
+<td style="text-align:center">8×</td>
+</tr>
+<tr>
+<td style="text-align:left">32-bit 浮点加法 (<code>binary32</code>)</td>
+<td style="text-align:center">380</td>
+<td style="text-align:center">54×</td>
+<td style="text-align:center">14×</td>
+</tr>
+<tr>
+<td style="text-align:left">16-bit 浮点乘法 (<code>bfloat16</code>)</td>
+<td style="text-align:center">210</td>
+<td style="text-align:center">30×</td>
+<td style="text-align:center">15×</td>
+</tr>
+<tr>
+<td style="text-align:left">32-bit 浮点乘法 (<code>binary32</code>)</td>
+<td style="text-align:center">1,310</td>
+<td style="text-align:center">190×</td>
+<td style="text-align:center">47×</td>
+</tr>
+<tr>
+<td style="text-align:left">8 KiB 片上内存（64-bit 访问）</td>
+<td style="text-align:center">7,500</td>
+<td style="text-align:center">1,100×</td>
+<td style="text-align:center"><strong>130×</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">HBM2 片外高带宽内存（64-bit 访问）</td>
+<td style="text-align:center">350,000</td>
+<td style="text-align:center">50,000×</td>
+<td style="text-align:center"><strong>6,300×</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">DDR3/4 片外内存（64-bit 访问）</td>
+<td style="text-align:center">1,300,000</td>
+<td style="text-align:center">185,000×</td>
+<td style="text-align:center"><strong>23,000×</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>数据背后的工程真相</strong>：每访问一次片外内存，平均到每个 bit 的能耗竟然是 8-bit 整数加法的 <strong>130 倍到 23,000 倍</strong>！把字长从 32 位压到 4 位，不仅缩小了容量，更能在单时钟周期从内存拉取更多参数、在单个网络数据包中塞进更多权重，直接缓解总线拥堵与电费账单。</p>
+<h4 id="2-宏观尺度：千亿美元基建与被-HBM-挤爆的-DDR5-供应链">2. 宏观尺度：千亿美元基建与被 HBM 挤爆的 DDR5 供应链</h4>
+<ul>
+<li>国际能源署（IEA，2025 年 4 月）估算 2024 年全球数据中心用电量为 <strong>415 TWh</strong>（占全球发电量 1.5%），并预测到 2035 年最高可飙升至 <strong>1,750 TWh</strong>；</li>
+<li>Amazon、Google、Meta 与 Microsoft 四大云厂预计 2026 年在 AI 数据中心上的资本开支高达 <strong>7,000 亿美元</strong>；</li>
+<li>高利润的 HBM 需求暴涨吸引晶圆厂转向 HBM 产能，挤压普通内存供应，甚至导致 <strong>DDR5 价格在 2025 年 9 月至 2026 年 8 月期间暴涨 5 倍</strong>。</li>
+</ul>
+<hr>
+<h3 id="§3-深度学习的计算形态：为什么它能容忍极窄位宽？">§3 深度学习的计算形态：为什么它能容忍极窄位宽？</h3>
+<ol>
+<li><strong>训练 vs 推理的算力重心迁移</strong>：训练往往需要动辄数万张 GPU 跑数月（多轮 Epoch 反向传播更新权重）；单次推理虽只需少量 GPU，但面向数亿用户与高频自主调用的 AI Agent 时，<strong>全生命周期的推理总算力消耗可能远超训练</strong>。</li>
+<li><strong>高度集中的 MMA 与 FMA 算子</strong>：无论训练还是推理，90% 以上的算力都落在矩阵乘累加（MMA）：<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="bold">C</mi><mo>←</mo><mi mathvariant="bold">A</mi><mi mathvariant="bold">W</mi><mo>+</mo><mi mathvariant="bold">B</mi></mrow><annotation encoding="application/x-tex">\mathbf{C} \leftarrow \mathbf{A}\mathbf{W} + \mathbf{B}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">C</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7694em;vertical-align:-0.0833em;"></span><span class="mord mathbf" style="margin-right:0.016em;">AW</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">B</span></span></span></span></span></p>
+其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">A</mi></mrow><annotation encoding="application/x-tex">\mathbf{A}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">A</span></span></span></span>（激活）和 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">W</mi></mrow><annotation encoding="application/x-tex">\mathbf{W}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf" style="margin-right:0.016em;">W</span></span></span></span>（权重）通常比 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">B</mi></mrow><annotation encoding="application/x-tex">\mathbf{B}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">B</span></span></span></span>（偏置）和累加结果 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">C</mi></mrow><annotation encoding="application/x-tex">\mathbf{C}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">C</span></span></span></span> 使用更窄的格式。其硬件底层原子操作是<strong>融合乘加（FMA）</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>←</mo><mi>a</mi><mo>×</mo><mi>b</mi><mo>+</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">d \leftarrow a \times b + c</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">c</span></span></span></span>：乘积以精确形式直接送入加法器，只在求和完成后执行一次舍入。</li>
+<li><strong>乘法器面积呈平方级增长的硅片法则</strong>：两个 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> 位尾数的浮点相乘，其精确乘积需要 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>m</mi></mrow><annotation encoding="application/x-tex">2m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mord mathnormal">m</span></span></span></span> 位尾数，乘法器逻辑门数量大致随 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> 呈<strong>平方级（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><msup><mi>m</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(m^2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>）增长</strong>。当位宽大幅收窄时，<strong>乘法硬件代价骤降，加法器代价反而开始占主导</strong>（Pun et al., 2026），芯片得以在单位面积（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mtext>mm</mtext><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\text{mm}^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord text"><span class="mord">mm</span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span>）上塞入高得多的算力密度。</li>
+<li><strong>统计归纳天然抗噪</strong>：深度学习计算形态单一且依赖海量数据做统计拟合——就像图像识别里“单个像素的绝对色值远不如局部 2D Patch 的变化趋势关键”。超出窄格式动态范围的数值，则交由量化（Quantization）与缩放（Scaling）来桥接。</li>
+</ol>
+<hr>
+<h3 id="§4-浮点计算基础与-IEEE-754-标准回顾">§4 浮点计算基础与 IEEE 754 标准回顾</h3>
+<p>论文简要回顾了自 1940 年代 Konrad Zuse 起步、1985 年确立 IEEE 754 并经 2008/2019 年修订（将 <code>single</code>/<code>double</code> 正式命名为 <code>binary32</code>/<code>binary64</code> 并引入 <code>binary16</code>）的二进制浮点数学模型：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>σ</mi><mtext> </mtext><mo stretchy="false">(</mo><msub><mi>b</mi><mn>0</mn></msub><mtext mathvariant="bold">.</mtext><msub><mi>b</mi><mn>1</mn></msub><msub><mi>b</mi><mn>2</mn></msub><mo>⋯</mo><msub><mi>b</mi><mi>m</mi></msub><msub><mo stretchy="false">)</mo><mn>2</mn></msub><mo>×</mo><msup><mn>2</mn><mi>E</mi></msup></mrow><annotation encoding="application/x-tex">\sigma\,(b_0\textbf{.}b_1b_2\cdots b_m)_2 \times 2^E
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord text"><span class="mord textbf">.</span></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">⋯</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8913em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">E</span></span></span></span></span></span></span></span></span></span></span></span></p>
+<ul>
+<li><strong>关键参数</strong>：符号位 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>σ</mi><mo>∈</mo><mo stretchy="false">{</mo><mo>+</mo><mn>1</mn><mo separator="true">,</mo><mo>−</mo><mn>1</mn><mo stretchy="false">}</mo></mrow><annotation encoding="application/x-tex">\sigma \in \{+1, -1\}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord">+</span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">−</span><span class="mord">1</span><span class="mclose">}</span></span></span></span>；精度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mi>m</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p = m+1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>（含隐藏最高位 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">b_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，存储尾数位为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span>）；指数位宽 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mi>k</mi><mo>−</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">w = k - p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span>；储存偏置指数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>+</mo><mi>β</mi></mrow><annotation encoding="application/x-tex">E + \beta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span>，IEEE 754 规定偏置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><msub><mi>E</mi><mi>max</mi><mo>⁡</mo></msub><mo>=</mo><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\beta = E_{\max} = 2^{w-1}-1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>，合法正规指数范围 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>min</mi><mo>⁡</mo></msub><mo>=</mo><mo>−</mo><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>+</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">E_{\min} = -2^{w-1}+2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span> 到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>E</mi><mi>max</mi><mo>⁡</mo></msub></mrow><annotation encoding="application/x-tex">E_{\max}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（预留了全 0 与全 1 两个指数模式）；十进制有效精度约为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mtext> </mtext><mi>p</mi></mrow><annotation encoding="application/x-tex">0.3\,p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">0.3</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">p</span></span></span></span> 位；默认舍入模式为<strong>向最近偶数舍入（round to nearest, ties to even）</strong>。</li>
+<li><strong>次正规数（Subnormals）与特殊值</strong>：
+<ul>
+<li>指数全 <code>0</code> 时，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mn>0</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">b_0 = 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，表示 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\pm 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">±</span><span class="mord">0</span></span></span></span> 以及填补零附近间隙的均匀分布次正规数（相邻间距恒为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><msub><mi>E</mi><mi>min</mi><mo>⁡</mo></msub><mo>−</mo><mi>m</mi></mrow></msup></mrow><annotation encoding="application/x-tex">2^{E_{\min}-m}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8413em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.334em;"><span style="top:-2.357em;margin-left:-0.0576em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">m</span></span></span></span></span></span></span></span></span></span></span></span>）；</li>
+<li>指数全 <code>1</code> 且尾数全 <code>0</code> 表示 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\pm\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">±</span><span class="mord">∞</span></span></span></span>；指数全 <code>1</code> 且尾数非 <code>0</code> 表示 <code>NaN</code>（必须向后传播以防无效计算静默出错）。</li>
+</ul>
+</li>
+</ul>
+<p>论文通过 <strong>Figure 1</strong> 直观排列了机器学习演进至今的主流浮点格式比特位宽布局（<code>σ</code> = 符号位，<code>E</code> = 指数位，<code>M</code> = 存储尾数位）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">格式名称（发布年份）</th>
+<th style="text-align:center">总位宽 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span></th>
+<th style="text-align:left">比特布局 (<code>σ / E / M</code>)</th>
+<th style="text-align:center">存储尾数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> / 精度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span></th>
+<th style="text-align:left">典型定位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>IEEE 754 <code>binary32</code></strong> (1985)</td>
+<td style="text-align:center">32</td>
+<td style="text-align:left"><code>1 / 8 / 23</code></td>
+<td style="text-align:center">23 / 24</td>
+<td style="text-align:left">传统黄金基准</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>IEEE 754 <code>binary16</code></strong> (2008)</td>
+<td style="text-align:center" rowspan="2">16</td>
+<td style="text-align:left"><code>1 / 5 / 10</code></td>
+<td style="text-align:center">10 / 11</td>
+<td style="text-align:left">早期半精度（范围较窄）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Google <code>bfloat16</code></strong> (2017)</td>
+<td style="text-align:left"><code>1 / 8 / 7</code></td>
+<td style="text-align:center">7 / 8</td>
+<td style="text-align:left">现代训练默认基座</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NVIDIA <code>tensorfloat32</code></strong> (2020)</td>
+<td style="text-align:center">19</td>
+<td style="text-align:left"><code>1 / 8 / 10</code></td>
+<td style="text-align:center">10 / 11</td>
+<td style="text-align:left">仅计算加速、不省内存</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OCP OFP8-E5M2</strong> / IEEE <code>Binary8p3se</code></td>
+<td style="text-align:center" rowspan="2">8</td>
+<td style="text-align:left"><code>1 / 5 / 2</code></td>
+<td style="text-align:center">2 / 3</td>
+<td style="text-align:left">偏动态范围（多用于梯度）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OCP OFP8-E4M3</strong> / IEEE <code>Binary8p4sf</code></td>
+<td style="text-align:left"><code>1 / 4 / 3</code></td>
+<td style="text-align:center">3 / 4</td>
+<td style="text-align:left">偏精度（多用于权重/激活）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OCP MXFP6-E3M2</strong> / IEEE <code>Binary6p3sf</code></td>
+<td style="text-align:center" rowspan="2">6</td>
+<td style="text-align:left"><code>1 / 3 / 2</code></td>
+<td style="text-align:center">2 / 3</td>
+<td style="text-align:left" rowspan="2">6-bit 块量化格式</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OCP MXFP6-E2M3</strong> / IEEE <code>Binary6p4sf</code></td>
+<td style="text-align:left"><code>1 / 2 / 3</code></td>
+<td style="text-align:center">3 / 4</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NVIDIA NVFP4 / OCP MXFP4</strong> / IEEE <code>Binary4p2sf</code></td>
+<td style="text-align:center">4</td>
+<td style="text-align:left"><code>1 / 2 / 1</code></td>
+<td style="text-align:center">1 / 2</td>
+<td style="text-align:left">4-bit 极致压缩（需块缩放）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="§5-低精度硬件的兴起：从-AlexNet-到-Blackwell">§5 低精度硬件的兴起：从 AlexNet 到 Blackwell</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;2012 AlexNet&lt;br/&gt;GTX 580 FP32 (1.6 TFLOPS)&lt;br/&gt;甩开同时代 CPU&quot;] --&gt; B[&quot;2016-2017 Pascal / Volta&lt;br/&gt;重引 binary16 + 4×4 Tensor Core&lt;br/&gt;算力飙至 125 TFLOPS (80×)&quot;]
+    B --&gt; C[&quot;2017 TPUv2: bfloat16&lt;br/&gt;8位指数兼容 FP32 范围&lt;br/&gt;零扩展互转、成训练默认&quot;]
+    C --&gt; D[&quot;2018-2020 Turing / Ampere&lt;br/&gt;INT4/INT8 + BF16 + TF32&quot;]
+    D --&gt; E[&quot;2023 Hopper&lt;br/&gt;FP8 + 张量级 FP32 缩放&quot;]
+    E --&gt; F[&quot;2025 Blackwell&lt;br/&gt;FP6/FP4 + 块级 8-bit 缩放&quot;]</code></pre>
+<p>这一章中有几个非常犀利的工程观察：</p>
+<ul>
+<li><strong>为什么 2012 年 AlexNet 不敢用 FP64？</strong> 当时 Intel Sandy Bridge 4 核 CPU 的 <code>binary32</code> 峰值约 240 GFLOPS，NVIDIA GTX 580 高达 1.6 TFLOPS；但如果算 <code>binary64</code>，Intel 是 120 GFLOPS、GTX 580 只有 200 GFLOPS，GPU 优势几乎归零。选择 <code>binary32</code> 本质上是<strong>为了吃满 GPU 算力红利的刻意妥协</strong>。</li>
+<li><strong><code>bfloat16</code> 的爆火密码</strong>：保留与 <code>binary32</code> 相同的 8 位指数，因此<strong>动态范围几乎一致，无需改写训练算法即可直接平替 FP32</strong>；转 FP32 只需低位补零，且硬件实现 7 位尾数的代价远低于 <code>binary16</code> 的 10 位尾数。不过需注意：<strong>并非所有 <code>bfloat16</code> 硬件实现都支持次正规数，部分硬件会直接 flush to zero</strong>。</li>
+<li><strong>锐评 NVIDIA <code>tensorfloat32</code>（TF32）</strong>：它拼合了 <code>bfloat16</code> 的 8 位指数与 <code>binary16</code> 的 10 位尾数（共 19 位），可以在兼容硬件上跑得很快。但作者一针见血地指出：相对 <code>bfloat16</code> 多出的 3 位尾数实用收益存疑，且 <strong>TF32 在内存中仍占 32 位，完全不省显存和带宽</strong>。</li>
+<li><strong>碎片化警报</strong>：各厂自造轮子（如 IBM <code>DLFloat</code> 16 位用 6 位指数且合并 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span>/NaN、Tesla Dojo 的 <code>CFloat8</code>/<code>CFloat16</code> 带可编程 6-bit 偏置）让生态面临严重割裂风险，由此催生了两条标准化路径：<strong>速度优先的行业联盟 OCP</strong>，与 <strong>严谨求全的标准委员会 IEEE P3109</strong>。</li>
+</ul>
+<hr>
+<h3 id="§6-Open-Compute-Project（OCP）格式体系">§6 Open Compute Project（OCP）格式体系</h3>
+<p>2019 年起，8-bit 混合精度训练逐渐跑通，业界形成分工共识：<strong>E5M2</strong> 指数范围宽，适合<strong>梯度</strong>；<strong>E4M3</strong> 尾数多一位，适合<strong>权重与激活</strong>。为了填补动态范围不足，**张量缩放（Tensor Scaling）**成为标配：先将张量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">T</mi></mrow><annotation encoding="application/x-tex">\mathbf{T}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf">T</span></span></span></span> 乘以缩放因子 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>T</mi></msub></mrow><annotation encoding="application/x-tex">s_T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 使最大值对齐目标格式上界，量化得 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">T</mi><mi>Q</mi></msub><mo>=</mo><mi>Q</mi><mo stretchy="false">(</mo><msub><mi>s</mi><mi>T</mi></msub><mi mathvariant="bold">T</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{T}_Q = Q(s_T \mathbf{T})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9722em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathbf">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">Q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathbf">T</span><span class="mclose">)</span></span></span></span>，矩阵乘后再还原 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>s</mi><mi>A</mi></msub><msub><mi>s</mi><mi>W</mi></msub><msup><mo stretchy="false">)</mo><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="false">(</mo><msub><mi mathvariant="bold">A</mi><mi>Q</mi></msub><msub><mi mathvariant="bold">W</mi><mi>Q</mi></msub><mo stretchy="false">)</mo><mo>≈</mo><mi mathvariant="bold">A</mi><mi mathvariant="bold">W</mi></mrow><annotation encoding="application/x-tex">(s_A s_W)^{-1}(\mathbf{A}_Q \mathbf{W}_Q) \approx \mathbf{A}\mathbf{W}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1002em;vertical-align:-0.2861em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">A</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">W</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathbf">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">Q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">Q</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6861em;"></span><span class="mord mathbf" style="margin-right:0.016em;">AW</span></span></span></span>。</p>
+<p>2023 年，AMD、Arm、Google、Intel、Meta、NVIDIA、Microsoft、Qualcomm 等巨头在 OCP 下接连落地两份核心规范：</p>
+<ol>
+<li><strong>OFP8 规范（2023 年中）</strong>：正式定义 <code>OFP8-E5M2</code>（6 个 NaN、2 个 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span>）与 <code>OFP8-E4M3</code>（2 个 NaN、<strong>无 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span></strong>），并强制要求同时提供**饱和（saturating，溢出截断到最大有限数）<strong>与</strong>非饱和（溢出到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\pm\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">±</span><span class="mord">∞</span></span></span></span> 或 NaN）**两种行为。</li>
+<li><strong>MX 微缩放规范（Microscaling, 2023 年末）</strong>：引入<strong>块浮点（Block Floating Point）</strong>——<strong>每 32 个窄格式元素共享一个 8-bit 的 2 的幂次缩放因子</strong>（范围 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><mo>−</mo><mn>127</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2^{-127}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">127</span></span></span></span></span></span></span></span></span></span></span></span> 到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mn>127</mn></msup></mrow><annotation encoding="application/x-tex">2^{127}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">127</span></span></span></span></span></span></span></span></span></span></span></span>）。这让局部块内能保持窄位宽，全局张量又能跨极大动态范围。规范涵盖 5 种浮点：<code>MXFP8</code>（E5M2 / E4M3）、<code>MXFP6</code>（E3M2 / E2M3）以及 <code>MXFP4</code>（E2M1，共 16 个值：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mn>0</mn><mo separator="true">,</mo><mo>±</mo><mn>0.5</mn><mo separator="true">,</mo><mo>±</mo><mn>1</mn><mo separator="true">,</mo><mo>±</mo><mn>1.5</mn><mo separator="true">,</mo><mo>±</mo><mn>2</mn><mo separator="true">,</mo><mo>±</mo><mn>3</mn><mo separator="true">,</mo><mo>±</mo><mn>4</mn><mo separator="true">,</mo><mo>±</mo><mn>6</mn></mrow><annotation encoding="application/x-tex">\pm 0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">±</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">0.5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">1.5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">3</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">4</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">±</span><span class="mord">6</span></span></span></span>）。由于 MXFP6/4 自身没有 NaN 位模式，规范专门在 8-bit 块缩放因子中保留一个编码用于标记“整块均为 NaN”。</li>
+<li><strong><code>NVFP4</code> 的再工程化与 Four-Over-Six 技巧</strong>：NVIDIA 在 Blackwell 上没有原封不动照搬 MXFP4，而是将块大小缩减一半至 <strong>16 个元素</strong>，块缩放因子改用 <strong>OFP-E4M3</strong>（引入了小数的细粒度缩放，而非仅限 2 的幂），并再套一层 <strong>FP32 张量级缩放因子</strong>。此外，论文引用 Cook 等人（2026）指出：4-bit 块缩放依然会有较大量化误差，工程上可通过<strong>把部分块的最大幅值缩放上限从 <code>6.0</code> 改为 <code>4.0</code></strong> 来显著降低误差。</li>
+</ol>
+<hr>
+<h3 id="§7-IEEE-P3109-标准格式体系：面向机器学习的“统一语法”">§7 IEEE P3109 标准格式体系：面向机器学习的“统一语法”</h3>
+<p>相比 OCP 针对 5 个特定格式快速抢跑，IEEE 754 的姊妹工作组 <strong>P3109</strong>（预期 2027 年正式定稿，2026 年已发布 Interim Report v4.1 并进入 IEEE 审批）选择了一条高度系统化、参数化且经过 Lean 等工具形式化验证的路线：</p>
+<ul>
+<li><strong>参数化命名法则</strong>：<code>Binary&lt;k&gt;p&lt;p&gt;{s,u}{e,f}</code>，支持任意总位宽 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>≥</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">k \ge 3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8304em;vertical-align:-0.136em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>。
+<ul>
+<li>注意精度定义：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> <strong>包含隐藏位</strong>（即 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mi>m</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p = m+1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>），而 OCP 名字里的 <code>M</code> 指的是<strong>存储尾数位</strong>！例如 <code>OFP8-E4M3</code> 存储 3 位尾数，对应 P3109 的精度是 <code>p4</code>（<code>Binary8p4sf</code>）。</li>
+<li>正交尾缀：<code>s</code>/<code>u</code> 代表有符号/无符号；<code>e</code>/<code>f</code> 代表扩展实数（含 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\pm\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">±</span><span class="mord">∞</span></span></span></span>）/ 纯有限值集（无 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span>，原本表示无穷大的比特位被释放出来表示更大的有限正规数）。</li>
+</ul>
+</li>
+</ul>
+<p>结合论文 <strong>Table 2</strong>，P3109 与 OCP / IEEE 754 在底层比特语义上存在<strong>三个极具迷惑性的关键差异</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比维度</th>
+<th style="text-align:left">IEEE 754 / OCP MX (OFP8)</th>
+<th style="text-align:left">IEEE P3109 (<code>Binary&lt;k&gt;p&lt;p&gt;{s,u}{e,f}</code>)</th>
+<th style="text-align:left">工程影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>负零 <code>-0</code> 与 <code>NaN</code></strong></td>
+<td style="text-align:left">保留 <code>-0</code>；允许多个 NaN 位模式</td>
+<td style="text-align:left"><strong>彻底取消 <code>-0</code></strong>；<strong>唯一 <code>NaN</code></strong>（有符号用原 <code>-0</code> 位模式 <code>1_000...0</code>，无符号用全 <code>1</code>）</td>
+<td style="text-align:left">窄位宽省出编码空间；<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi mathvariant="normal">/</mi><mi mathvariant="normal">∞</mi><mo>=</mo><mn>1</mn><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mo>−</mo><mi mathvariant="normal">∞</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">1/\infty = 1/(-\infty) = 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/∞</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mopen">(</span><span class="mord">−</span><span class="mord">∞</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，但 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi mathvariant="normal">/</mi><mn>0</mn><mo>→</mo><mtext>NaN</mtext></mrow><annotation encoding="application/x-tex">1/0 \to \text{NaN}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/0</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">→</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">NaN</span></span></span></span></span></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>指数偏置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi></mrow><annotation encoding="application/x-tex">\beta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span></strong></td>
+<td style="text-align:left"><strong>奇偏置</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\beta = 2^{w-1} - 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span></td>
+<td style="text-align:left"><strong>偶偏置</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\beta = 2^{w-1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">合并 NaN 省出额外一个正规 binade；<code>1.0</code> 对齐在正中间比特串，<strong>同配置数值幅值仅为 OCP 的一半</strong>！</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>特殊值一致性</strong></td>
+<td style="text-align:left">各格式 NaN / <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span> 位置不完全统一</td>
+<td style="text-align:left"><code>0</code>、<code>±1</code>、<code>±∞</code>、<code>NaN</code> 的比特编码<strong>与精度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> 无关</strong></td>
+<td style="text-align:left">跨精度硬件解码电路更统一规整</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>块格式与算子规范</strong></td>
+<td style="text-align:left">MX 固定 32 元素 + 8-bit 幂次缩放；无强制算子集</td>
+<td style="text-align:left">块大小、元素格式、缩放格式<strong>全参数化</strong>；强制规定<strong>最小算子集</strong>（加/减/乘/FMA/比较，不强制除法）与舍入模式</td>
+<td style="text-align:left">P3109 除默认舍入外还支持 <strong>round to odd</strong> 与 <strong>stochastic rounding（随机舍入）</strong></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="§8-展望与-Sidebars-1–2：落地现状、挑战与实验直觉">§8 展望与 Sidebars 1–2：落地现状、挑战与实验直觉</h3>
+<ol>
+<li><strong>当前工业界标准配方</strong>：
+<ul>
+<li><code>bfloat16</code> 已成为替代 <code>binary32</code> 的稳妥默认选择；</li>
+<li><strong>FP8 已大规模走入生产</strong>：微软报告（Peng et al., 2023）显示 FP8 较 BF16 <strong>节省 39% 显存、速度提升 75%</strong>；Meta <strong>Llama 3</strong> 在推理中使用 FP8，而 <strong>DeepSeek-V3</strong> 与 <strong>Llama 4</strong> 均已实现全流程 FP8 训练与推理；NVIDIA 也已演示直接在 <strong>NVFP4</strong> 下预训练 LLM；</li>
+<li><strong>高精度累加底线仍在</strong>：多数系统中，权重和激活虽然压到 8-bit 送入 MMA，但 <strong>MMA 输出累加器与主权重副本（Master Copy）依然保留 <code>bfloat16</code> 或 <code>binary32</code></strong>，防止微小的梯度更新在窄格式中直接被 flush to zero。</li>
+</ul>
+</li>
+<li><strong>未解矛盾与生态博弈</strong>：
+<ul>
+<li>推理自身就分裂成两个物理性格截然不同的阶段：<strong>Prefill（算力受限）</strong> 与 <strong>Decode（访存受限）</strong>，两者的最优格式未必相同；</li>
+<li>OCP 靠 2023 年的先发优势占领了大量既有软硬件生态；P3109 设计更规整、可验证性更强，但未来能否翻盘，取决于它带来的收益是否足够抵消生态迁移成本；</li>
+<li><strong>低精度硬件反哺科学计算</strong>：利用低精度 Tensor Core 仿真高精度 <code>binary64</code> 矩阵乘法，速度比原生 FP64 硬件快 <strong>80 倍以上</strong>（Mazumder et al., 2026）。</li>
+</ul>
+</li>
+<li><strong>Sidebar 1（4-bit 神经网络精确判别斐波那契数）</strong>：用一个只有 2 层的 ReLU 微型网络判断 4-bit 整数是否属于 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">{</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo separator="true">,</mo><mn>2</mn><mo separator="true">,</mo><mn>3</mn><mo separator="true">,</mo><mn>5</mn><mo separator="true">,</mo><mn>8</mn><mo separator="true">,</mo><mn>13</mn><mo stretchy="false">}</mo></mrow><annotation encoding="application/x-tex">\{0, 1, 2, 3, 5, 8, 13\}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">3</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">8</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">13</span><span class="mclose">}</span></span></span></span>。FP32 训出的权重（如 <code>2.661, -4.151</code>）与一组<strong>完全可用 4-bit 浮点精确表示</strong>的权重（如 <code>1.0, 0.5, -0.5, -2.0</code>），在全部 16 种输入上均达到了 <strong>100% 准确率</strong>。</li>
+<li><strong>Sidebar 2（ResNet-110 on CIFAR-10 与张量分布直方图）</strong>：
+<ul>
+<li>在精度曲线（Figure 2a）上，FP8（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">w=5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span>）和 FP6（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">w=4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>）在训练早期略逊于 <code>binary32</code>，但多跑几个 Epoch 后差距迅速收敛；</li>
+<li>在归一化绝对值分布直方图（Figure 2b）中：<strong>梯度（Gradients）跨越的动态范围最宽（下探至 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><mo>−</mo><mn>51</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2^{-51}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">51</span></span></span></span></span></span></span></span></span></span></span></span> 量级），激活值次之，权重分布最窄</strong>。由于大量微小梯度会随着训练步数逐步累积成有效权重更新，<strong>梯度对截断/下溢归零（flush to zero）最为敏感</strong>——这也从统计上解释了为什么混合精度里必须把最宽的指数位留给梯度。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="02-工程直觉重塑：为什么“省显存”本质上是“省访存与省电”？">02. 工程直觉重塑：为什么“省显存”本质上是“省访存与省电”？</h2>
+<p>对于不做数值分析、日常写后端、网关、推理引擎或检索底座的软件工程师来说，读懂这篇论文的第一个核心收益，就是建立**“数据搬运税”的架构直觉**。</p>
+<p>写业务代码时，我们很容易把量化简单理解成“磁盘/显存不够装，把模型体积压小一点”。但论文 Table 1 给出了冰冷的物理现实：<strong>7nm 工艺下，一次片外 DDR 访问的每 bit 能耗高达 8-bit 整数加法的 23,000 倍，HBM2 也是 6,300 倍</strong>。</p>
+<p>把这一规律映射到当前 AI 工程的两个高频战场，瞬间豁然开朗：</p>
+<ol>
+<li><strong>LLM 推理的 Prefill vs Decode 分裂</strong>：
+<ul>
+<li><strong>Prefill 阶段</strong>输入 Prompt 动辄几千上万 Token，计算密度极高，属于 <strong>Compute-bound（算力受限）</strong>——此时低位宽矩阵乘法器面积呈 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><msup><mi>m</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(m^2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 缩小带来的硅片算力密度红利会被彻底吃满；</li>
+<li><strong>Decode 阶段</strong>每生成一个 Token，都要把整套模型权重和 KV Cache 从显存搬进计算核心，计算强度极低，属于典型的 <strong>Memory-bandwidth-bound（访存带宽受限）</strong>。把权重或 KV Cache 从 16-bit 压到 8-bit 或 4-bit，本质上是在<strong>把每次吐字周期的总线搬运字节数砍掉一半甚至四分之三</strong>。</li>
+</ul>
+</li>
+<li><strong>多模态特征检索与向量库扫描</strong>：
+<ul>
+<li>在高并发多模态检索/视频湖底座中，百万到十亿级特征扫描同样受限于内存与总线带宽。理解了“窄位宽 = 减少字节搬运”，就能看清为什么近年来混合精度/低比特特征存储配合高精度内积累加，正在成为端云协同检索的标配优化。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="03-问题解决范式：近似计算的“局部有损-缩放兜底-高精度累加”">03. 问题解决范式：近似计算的“局部有损 + 缩放兜底 + 高精度累加”</h2>
+<p>传统软件工程追求的是 <strong>bit-exact（比特级精确匹配）</strong> 与确定性契约；而低精度 AI 系统建立了一套截然不同的<strong>容错近似计算范式</strong>：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    T[&quot;原始高精度张量 A, W&lt;br/&gt;(动态范围极大)&quot;] --&gt; S[&quot;离线/在线分级缩放&lt;br/&gt;(Tensor Scale + 16/32元素 Block Scale)&quot;]
+    S --&gt; Q[&quot;窄位宽量化存储与搬运&lt;br/&gt;(FP8 / MXFP6 / NVFP4)&quot;]
+    Q --&gt; MMA[&quot;窄位宽硬件乘加阵&lt;br/&gt;(乘法逻辑门按 m² 剧降)&quot;]
+    MMA --&gt; ACC[&quot;高精度累加器与主副本&lt;br/&gt;(BF16 / binary32 兜住微小增量)&quot;]
+    ACC --&gt; R[&quot;反缩放还原&lt;br/&gt;(s_A · s_W)⁻¹ · (A_Q W_Q)&quot;]</code></pre>
+<p>掌握了这个范式，当你在生产环境遇到<strong>低精度推理/微调精度突然雪崩、输出乱码或全盘 <code>NaN</code></strong> 时，排障路径就不再是盲目怀疑业务逻辑，而是直接按以下 <strong>4 个工程检查点</strong>定位：</p>
+<ol>
+<li><strong>检查缩放因子（Scale Factor）是否溢出/下溢，或编码被占用</strong>：例如 OCP MX 规范里专门留了一个 8-bit 缩放编码代表整块 <code>NaN</code>，且 <code>NVFP4</code> 的缩放因子本身也只是 8-bit 的 <code>OFP-E4M3</code>（无 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord">∞</span></span></span></span>），极端离群值极易触发局部块失真；</li>
+<li><strong>检查块大小（Block Size）是否过粗</strong>：一个 32 元素的共享缩放块里只要混入 1 个超大离群值（Outlier），剩下 31 个正常小值就全被压扁成 0——这也是为什么 NVIDIA 要把 <code>NVFP4</code> 的块大小从 OCP MX 的 <strong>32 砍半到 16</strong>，并辅以“4-over-6”策略调节缩放上界；</li>
+<li><strong>检查累加器（Accumulator）与 Master 副本位宽</strong>：只要长序列矩阵乘或微调反向传播中的累加位宽不足，大量小值就会在累加前被直接截断；</li>
+<li><strong>警惕“静默 flush to zero”引发的长链路偏移</strong>：结合 Sidebar 2 的直方图教训，某些硬件对 <code>bfloat16</code> 或窄格式不处理次正规数而直接清零。单步看似毫无波澜，但在深层网络或长周期迭代后，微小分量的系统性丢失就会放大为显著的精度漂移。</li>
+</ol>
+<hr>
+<h2 id="04-硬件选型与生态兼容性避坑：别被“同叫-FP8-4-bit”的名字骗了！">04. 硬件选型与生态兼容性避坑：别被“同叫 FP8 / 4-bit”的名字骗了！</h2>
+<p>这篇论文对软件与基础架构工程师最有警告意味的一节，在于揭示了<strong>标准碎片化带来的隐形兼容性地雷</strong>。在对接跨框架量化工具链（如 PyTorch / TensorRT-LLM / vLLM）或异构 GPU 集群时，务必避开以下三个深坑：</p>
+<h3 id="避坑-1：同名不同义，绝对数值差一倍！">避坑 1：同名不同义，绝对数值差一倍！</h3>
+<p>对比 <strong>OCP <code>OFP8-E4M3</code></strong> 与 <strong>IEEE P3109 <code>Binary8p4sf</code></strong>，哪怕它们都是 <code>1 + 4 + 3</code> 的 8-bit 布局，底层语义却有实质差异：</p>
+<ul>
+<li><strong>命名偏移</strong>：OCP 的 <code>M3</code> 指存储尾数 3 位；P3109 的 <code>p4</code> 指含隐藏位的总精度 4 位；</li>
+<li><strong>特殊值与溢出契约不同</strong>：<code>OFP8-E4M3</code> 有两个 <code>NaN</code>、无无穷大、保留 <code>-0</code>；P3109 则彻底干掉 <code>-0</code>、把原 <code>-0</code> 位模式变成唯一 <code>NaN</code>；</li>
+<li><strong>指数偏置不同导致整体量级差 2 倍</strong>：IEEE 754 / OCP 用奇偏置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">2^{w-1}-1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>，而 P3109 用偶偏置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>2</mn><mrow><mi>w</mi><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2^{w-1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span>，这直接导致 <strong>P3109 同配置格式的数值幅值只有对应 OCP 格式的一半</strong>！如果不经过严格格式转换而把两套权重字节流混用，推理结果必然瞬间崩坏。</li>
+</ul>
+<h3 id="避坑-2：“硬件支持格式”与“硬件跑得快-省内存”是两回事">避坑 2：“硬件支持格式”与“硬件跑得快/省内存”是两回事</h3>
+<ul>
+<li><strong>注意 <code>TF32</code> 的伪省存陷阱</strong>：用 <code>TF32</code> 做矩阵算力调度确实能触发 Tensor Core 提速，但它的内存布局依然是 32-bit，做显存容量与网络通信规划时<strong>不能</strong>按窄位宽去估算；</li>
+<li><strong>原生算子 vs 软件模拟解包</strong>：如果老型号 GPU（例如缺乏原生 FP8/FP4 Tensor Core 的卡）强行加载前沿低比特格式，运行时要么直接报错，要么退化为“先解包补零成 FP16/FP32 再算”，不仅丢掉全部性能红利，还引入额外的解包延迟与算子维护负债。</li>
+</ul>
+<h3 id="避坑-3：解耦“存储、传输、计算”三层位宽契约">避坑 3：解耦“存储、传输、计算”三层位宽契约</h3>
+<p>在设计自研推理网关、离线向量索引或跨节点微调平台时，最健康的架构实践是将三者<strong>显式解耦</strong>：</p>
+<ul>
+<li><strong>存储层（Storage）</strong>：按内存/显存与盘容预算选窄格式（如 <code>MXFP4</code> / <code>NVFP4</code> / <code>OFP8</code>）及对应的缩放粒度（Per-Tensor vs Per-Block-16/32）；</li>
+<li><strong>传输层（Transport / Bus）</strong>：紧盯跨节点集合通信与 HBM 访存带宽，把高密度压缩载荷直接送到计算单元门口；</li>
+<li><strong>计算层（Compute / Accumulate）</strong>：依据目标设备真实的 Tensor Core 原生指令集决定乘加位宽，并死守 <code>BF16</code> / <code>FP32</code> 高精度累加底线。</li>
+</ul>
+<hr>
+<h2 id="05-总结">05. 总结</h2>
+<p>《The Rise of Low Precision Floating Point》用极克制清晰的笔触，勾勒出了一场横跨半个世纪的数值计算大回环：从追求 64-bit 绝对通用精确的科学计算时代，走向以 <strong>“低精度窄位宽 + 分级缩放 + 高精度累加”</strong> 为核心契约的深度学习近似计算时代。</p>
+<p>对于软件开发与系统架构工程师而言，这篇论文最大的价值不在于让你去手推 IEEE 舍入误差边界，而是提醒我们：<strong>在 AI 基础设施里，比特布局就是新的性能协议</strong>。看清了访存能耗千倍于计算的物理账本、分清了 Prefill 与 Decode 的资源瓶颈、避开了 OCP 与 IEEE P3109 的同名语义陷阱，我们才能在从云端大模型到端侧小模型的量化部署实战中，真正做到心中有数、排障有据。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E4%BD%8E%E7%B2%BE%E5%BA%A6%E6%B5%AE%E7%82%B9/" rel="tag"># 低精度浮点</a>
+              <a href="/tags/%E6%95%B0%E5%80%BC%E8%AE%A1%E7%AE%97/" rel="tag"># 数值计算</a>
+              <a href="/tags/%E6%A8%A1%E5%9E%8B%E9%87%8F%E5%8C%96/" rel="tag"># 模型量化</a>
+              <a href="/tags/%E7%A1%AC%E4%BB%B6%E6%9E%B6%E6%9E%84/" rel="tag"># 硬件架构</a>
+              <a href="/tags/OCP-MX/" rel="tag"># OCP MX</a>
+              <a href="/tags/IEEE-P3109/" rel="tag"># IEEE P3109</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/01/VidEngram/" rel="prev" title="【论文分享】一次感知、持久记忆、按需推理：杜克大学 VidEngram 如何用三层结构化记忆与 ReAct 工具链重构长视频问答架构">
+                  <i class="fa fa-angle-left"></i> 【论文分享】一次感知、持久记忆、按需推理：杜克大学 VidEngram 如何用三层结构化记忆与 ReAct 工具链重构长视频问答架构
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/11/30/Xiaomi-Lens-0/" rel="next" title="【论文分享】不外挂 SAM 也能“边想边指”？解密小米 Xiaomi-Lens-0：共享视觉表征、Visual Latents 与工程部署全链路拆解">
+                  【论文分享】不外挂 SAM 也能“边想边指”？解密小米 Xiaomi-Lens-0：共享视觉表征、Visual Latents 与工程部署全链路拆解 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">707k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">42:50</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
