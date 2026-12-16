@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="用多模态大模型（VLM）做长视频理解时，大家默认的瓶颈是模型的视觉 Token 太多、Prefill 太慢——于是 2025~2026 年涌现了大量压缩视觉 Token、裁剪上下文、动态选帧的工作。但很少有人去 profiler 里看一眼：把 MP4 解码成 RGB 帧这一步，到底花了多少时间？ 答案可能会让你意外：在一小时的视频上，视频解码花的钱比 LLM Prefill 还多（图 1b，Tor">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/16/RAPID-CodecDecoding/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="用多模态大模型（VLM）做长视频理解时，大家默认的瓶颈是模型的视觉 Token 太多、Prefill 太慢——于是 2025~2026 年涌现了大量压缩视觉 Token、裁剪上下文、动态选帧的工作。但很少有人去 profiler 里看一眼：把 MP4 解码成 RGB 帧这一步，到底花了多少时间？ 答案可能会让你意外：在一小时的视频上，视频解码花的钱比 LLM Prefill 还多（图 1b，Tor">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-16T02:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T02:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="RAPID">
+<meta property="article:tag" content="关键帧选择">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="码流">
+<meta property="article:tag" content="视频解码">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta property="article:tag" content="长视频理解">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/16/RAPID-CodecDecoding/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/16/RAPID-CodecDecoding/","path":"papers/2026/12/16/RAPID-CodecDecoding/","title":"【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">476</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">149</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E8%AE%BA%E6%96%87%E7%AB%A0%E8%8A%82%E5%85%A8%E6%99%AF%E8%A7%A3%E6%9E%90%EF%BC%9ARAPID-%E5%88%B0%E5%BA%95%E8%AE%B2%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">01. 论文章节全景解析：RAPID 到底讲了什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E5%BC%95%E8%A8%80%E4%B8%8E%E5%8A%A8%E6%9C%BA%EF%BC%88%E7%AC%AC-1-%E7%AB%A0%EF%BC%89%EF%BC%9A%E8%A2%AB%E5%BF%BD%E8%A7%86%E7%9A%84%E7%93%B6%E9%A2%88"><span class="nav-text">1.1 引言与动机（第 1 章）：被忽视的瓶颈</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E7%9B%B8%E5%85%B3%E5%B7%A5%E4%BD%9C%EF%BC%88%E7%AC%AC-2-%E7%AB%A0%EF%BC%89"><span class="nav-text">1.2 相关工作（第 2 章）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E9%A2%84%E5%A4%87%E7%9F%A5%E8%AF%86%EF%BC%9A%E8%A7%86%E9%A2%91-codec-%E7%9A%84%E7%BB%93%E6%9E%84%EF%BC%88%E7%AC%AC-3-1-%E8%8A%82%EF%BC%89"><span class="nav-text">1.3 预备知识：视频 codec 的结构（第 3.1 节）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-4-%E6%A0%B8%E5%BF%83%E6%96%B9%E6%B3%95%EF%BC%88%E7%AC%AC-3-2-3-4-%E8%8A%82%EF%BC%89"><span class="nav-text">1.4 核心方法（第 3.2 ~ 3.4 节）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E6%95%B4%E4%BD%93%E7%BB%93%E6%9E%84"><span class="nav-text">整体结构</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#RAPID-Dec%EF%BC%88%E7%AC%AC-3-3-%E8%8A%82%EF%BC%89%EF%BC%9A%E4%BF%9D%E7%95%99%E5%93%AA%E4%BA%9B%E5%B8%A7%E3%80%81%E6%80%8E%E4%B9%88%E5%B9%B6%E8%A1%8C"><span class="nav-text">RAPID-Dec（第 3.3 节）：保留哪些帧、怎么并行</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#RAPID-Sel%EF%BC%88%E7%AC%AC-3-4-%E8%8A%82%EF%BC%89%EF%BC%9A%E7%94%A8-keyframe-%E5%81%9A%E5%80%99%E9%80%89"><span class="nav-text">RAPID-Sel（第 3.4 节）：用 keyframe 做候选</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-5-%E5%AE%9E%E9%AA%8C%EF%BC%88%E7%AC%AC-4-%E7%AB%A0%EF%BC%89"><span class="nav-text">1.5 实验（第 4 章）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%AE%9E%E9%AA%8C%E8%AE%BE%E7%BD%AE"><span class="nav-text">实验设置</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#RAPID-Dec-%E8%A7%A3%E7%A0%81%E6%95%88%E7%8E%87%EF%BC%88%E7%AC%AC-4-2-%E8%8A%82%EF%BC%89"><span class="nav-text">RAPID-Dec 解码效率（第 4.2 节）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#RAPID-Sel-%E7%B2%BE%E5%BA%A6%E4%B8%8E%E6%95%88%E7%8E%87%EF%BC%88%E7%AC%AC-4-3-%E8%8A%82%EF%BC%89"><span class="nav-text">RAPID-Sel 精度与效率（第 4.3 节）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E7%AB%AF%E5%88%B0%E7%AB%AF%E6%95%88%E7%8E%87%EF%BC%88%E7%AC%AC-4-4-%E8%8A%82%EF%BC%8C%E5%9B%BE-8%EF%BC%89"><span class="nav-text">端到端效率（第 4.4 节，图 8）</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-6-%E7%BB%93%E8%AE%BA%E4%B8%8E%E9%99%84%E5%BD%95%E8%A1%A5%E5%85%85%EF%BC%88%E7%AC%AC-5-%E7%AB%A0-Appendix%EF%BC%89"><span class="nav-text">1.6 结论与附录补充（第 5 章 + Appendix）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E8%A7%86%E8%A7%92%E7%9A%84%E6%B7%B1%E5%BA%A6%E6%8F%90%E7%82%BC"><span class="nav-text">02. 软件工程师视角的深度提炼</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E4%B8%83%E6%9D%A1%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%BF%81%E7%A7%BB%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%8C%83%E5%BC%8F"><span class="nav-text">2.1 七条可直接迁移的工程范式</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%BD%8D%E7%BD%AE%EF%BC%9A%E4%B8%80%E4%B8%AA-%E8%A7%A3%E7%A0%81%E5%89%8D%E7%BD%AE%E7%BD%91%E5%85%B3"><span class="nav-text">2.2 系统架构位置：一个&quot;解码前置网关&quot;</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%AE%9E%E7%8E%B0%E6%88%90%E6%9C%AC%E8%AF%84%E4%BC%B0%EF%BC%88%E4%BD%9C%E8%80%85%E6%9C%AA%E5%BC%80%E6%BA%90%EF%BC%8C%E9%9C%80%E8%87%AA%E7%A0%94%EF%BC%89"><span class="nav-text">2.3 实现成本评估（作者未开源，需自研）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E5%AF%B9%E8%A7%86%E9%A2%91%E6%A0%BC%E5%BC%8F%E7%9A%84%E8%A6%81%E6%B1%82%EF%BC%88%E4%B8%A4%E4%B8%AA%E5%B1%82%E6%AC%A1%E7%9C%8B%EF%BC%89"><span class="nav-text">2.4 对视频格式的要求（两个层次看）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-5-%E4%B8%8E%E5%90%8C%E6%9C%9F%E5%B7%A5%E4%BD%9C%E7%9A%84%E6%9E%B6%E6%9E%84%E5%AF%B9%E6%AF%94"><span class="nav-text">2.5 与同期工作的架构对比</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%EF%BC%9A%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E4%B8%93%E7%94%A8%E2%80%9C%E6%A6%82%E5%BF%B5%E5%AF%B9%E7%85%A7%E5%AD%97%E5%85%B8%E2%80%9D"><span class="nav-text">附：软件工程师专用“概念对照字典”</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">149</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">476</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/16/RAPID-CodecDecoding/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-16 10:30:00" itemprop="dateCreated datePublished" datetime="2026-12-16T10:30:00+08:00">2026-12-16</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>8.3k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>30 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>用多模态大模型（VLM）做长视频理解时，大家默认的瓶颈是<strong>模型的视觉 Token 太多、Prefill 太慢</strong>——于是 2025~2026 年涌现了大量压缩视觉 Token、裁剪上下文、动态选帧的工作。但很少有人去 profiler 里看一眼：<strong>把 MP4 解码成 RGB 帧这一步，到底花了多少时间？</strong></p>
+<p>答案可能会让你意外：在一小时的视频上，视频解码花的钱<strong>比 LLM Prefill 还多</strong>（图 1b，TorchCodec 解码 1fps 帧就要 40.5 秒）。更糟的是，主流&quot;根据问题选帧&quot;的方法（AKS、WFS-SB 等）会先以 1fps 解码<strong>整条视频的所有候选帧</strong>再打分选 64 帧出来——候选帧数量随视频时长线性增长，预处理开销被进一步放大。</p>
+<p>韩国成均馆大学团队提出的 <strong>RAPID（Reference- and Access-Point-Informed Decoding）</strong> 直接从这个被忽视的环节下手，而且不走&quot;重训模型/改解码器&quot;的重型路线：</p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>RAPID: Codec-Aware Video Decoding for Efficient Long-Video Understanding</em><br>
+<strong>论文编号</strong>：arXiv:2611.30557（v1: 2026-11-23）<br>
+<strong>作者团队</strong>：Yuna Lee, Yulhwa Kim（成均馆大学电子电气工程系、半导体系统工程系）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.30557" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.30557</a>（<a target="_blank" href="https://arxiv.org/html/2611.30557v1" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>无损跳帧并行解码（RAPID-Dec）</strong>：只解析码流头部几个字节拿到 keyframe 位置与参考标志，跳过&quot;没有任何目标帧的整组&quot;、每组截断到最后一个目标帧、丢掉非参考帧，再把保留的组并行解码，<strong>目标帧与全量解码逐像素一致</strong>；H.264/AVC 上相对最快 baseline 最高 <strong>3.7×</strong>（HEVC 6.3×、VP9 4.7×，NVDEC 上最高 4.9×）加速；</li>
+<li><strong>关键帧当候选做选帧（RAPID-Sel）</strong>：不再解码 1fps 的密集候选帧，只解码并打分每个关键帧组开头的 keyframe（编码器默认在场景切换处插 keyframe），再按 CLIP 相似度用 D’Hondt 议席分配法给各组分预算；预处理最高 <strong>3.0×</strong> 加速，精度与 SOTA 选帧方法持平；</li>
+<li><strong>端到端 TTFT 4.9×</strong>：小时级视频 64 帧场景，AKS+最快 baseline 解码器总 TTFT 45.4s → RAPID 仅 <strong>4.5s</strong>，精度 65.35% vs 65.33% 持平；</li>
+<li><strong>零训练、不改模型、不改编码器</strong>：是解码管线和选帧管线下游可插拔的&quot;外部一层&quot;。</li>
+</ul>
+</blockquote>
+<p>本文将先严格按照论文本身的章节结构逐节拆解其原理与实验结论，再从<strong>软件开发工程师</strong>最关心的工程范式（profiling 驱动、免费元数据做谓词下推、保守包含换正确性、粗到细两级结构、负载均衡分片）、实现成本（作者<strong>未开源</strong>，附可评估的参考代码骨架）以及&quot;对视频格式有什么要求&quot;三个角度深度提炼。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-论文章节全景解析：RAPID-到底讲了什么？">01. 论文章节全景解析：RAPID 到底讲了什么？</h2>
+<h3 id="1-1-引言与动机（第-1-章）：被忽视的瓶颈">1.1 引言与动机（第 1 章）：被忽视的瓶颈</h3>
+<p>论文开篇用三组 profiling 数据建立动机：</p>
+<ol>
+<li><strong>解码 &gt; Prefill</strong>：图 1(b) 拆解了 Qwen3-VL-8B 在小时视频上的 TTFT（64/128/256 帧均匀采样，以及 1fps 封顶 2048 帧），在所有采样设置下，<strong>视频解码耗时都长于 LLM Prefill</strong>，与另一项基准研究 [44] 的结论一致。</li>
+<li><strong>选帧方法把瓶颈放得更大</strong>：现有 Query 感知选帧方法通常以 1fps 解码全部候选帧再用轻量 VLM 打分。图 1© 显示不设帧数上限的 1fps 解码延迟随视频时长线性增长。</li>
+</ol>
+<p><strong>核心观察</strong>：压缩码流<strong>本身就携带了帧依赖关系与随机访问点信息</strong>，而且这些信息<strong>不需要解码帧就能拿到</strong>（解析 NAL 单元头部的固定字节即可）。同时，编码器为了压缩效率会<strong>默认在场景切换处插入 keyframe</strong>。这两个&quot;数据生产方顺手算好的免费信息&quot;就是 RAPID 的两个抓手。</p>
+<p>贡献三条：RAPID-Dec、RAPID-Sel，以及二者组合。</p>
+<hr>
+<h3 id="1-2-相关工作（第-2-章）">1.2 相关工作（第 2 章）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方向</th>
+<th style="text-align:left">代表工作</th>
+<th style="text-align:left">它们做了什么</th>
+<th style="text-align:left">遗留问题（RAPID 切入的位置）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">并行解码加速</td>
+<td style="text-align:left">QuickCodec、FlashCodec</td>
+<td style="text-align:left">把视频分段并行解码（CPU 核 / NVDEC 引擎）</td>
+<td style="text-align:left"><strong>仍然解码了 VLM 不用的帧</strong>；QuickCodec 解码每一帧；FlashCodec 受 NVDEC 引擎数限制且参考帧占用与模型共享的显存</td>
+</tr>
+<tr>
+<td style="text-align:left">视频分析预处理</td>
+<td style="text-align:left">Smol、CoVA</td>
+<td style="text-align:left">低分辨率解码后微调 DNN；用 codec 元数据训练小网络选帧</td>
+<td style="text-align:left">依赖<strong>近似或任务定制训练</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">长视频帧选择</td>
+<td style="text-align:left">AKS、WFS-SB、Focus、各类训练型选择器</td>
+<td style="text-align:left">在固定帧预算下选出比均匀采样更有信息量的帧</td>
+<td style="text-align:left">训练型方法需要监督数据；免训练方法需要<strong>解码并打分远大于预算的 1fps 候选池</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">Token 压缩 / 压缩域表示</td>
+<td style="text-align:left">ToMe、VisionZip、CoPE-VideoLM、ReMoRa 等</td>
+<td style="text-align:left">减少视觉 Token；用运动向量/残差替代 RGB</td>
+<td style="text-align:left">Token 压缩<strong>作用在解码之后</strong>，不省解码时间；压缩域方法需要训练</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>一句话总结</strong>：现有方法要么&quot;解码快但解了无用帧&quot;，要么&quot;挑帧准但预处理更贵&quot;。RAPID 的差异化是：<strong>在解码之前过滤（且保证精确重建）+ 用免费 keyframe 做粗筛，全程免训练</strong>。</p>
+</blockquote>
+<hr>
+<h3 id="1-3-预备知识：视频-codec-的结构（第-3-1-节）">1.3 预备知识：视频 codec 的结构（第 3.1 节）</h3>
+<p>这一节是整篇论文的工程地基，值得逐条看：</p>
+<p><strong>帧类型与依赖</strong></p>
+<ul>
+<li><strong>I 帧</strong>：只用帧内预测编码，可独立解码。</li>
+<li><strong>P 帧</strong>：参考前面的帧（帧间预测）。</li>
+<li><strong>B 帧</strong>：可从前向和后向的帧双向预测——<strong>一个 B 帧可以引用显示顺序在它之后的帧</strong>。</li>
+</ul>
+<p>论文图 2 的例子：显示序的 frame 3 依赖 frame 5，frame 5 又依赖 frame 6；但码流里它们<strong>存放在 frame 3 之前</strong>——因为<strong>码流按解码序（dependencies-first）组织，不是按显示序</strong>。这意味着&quot;要拿到任意一帧，必须把它的整条依赖链都解码出来&quot;，解码成为长视频流水线的瓶颈；也意味着后面 RAPID-Dec 的&quot;组内截断&quot;必须用<strong>解码序</strong>判断。</p>
+<p><strong>随机访问点（RAP）与 keyframe</strong></p>
+<ul>
+<li>RAP 是从此可以开始解码而不依赖前面任何帧的位置，所有主流 codec 都有（为了支持拖动进度条）；H.264 的 IDR 帧、HEVC 的 IRAP 帧（含 IDR/CRA/BLA）。</li>
+<li>论文把&quot;不被后续帧跨组引用&quot;的 RAP 定义为 <strong>keyframe</strong>。</li>
+<li>编码器（x264/x265 默认配置）会在<strong>检测到场景切换时插入 keyframe</strong>，因为跨场景切换做帧间预测效率极低。</li>
+<li><strong>keyframe group</strong>：从 keyframe 到下一个 keyframe 之前的帧序列，天然是一个可独立解码单元。</li>
+</ul>
+<p><strong>码流语法结构</strong></p>
+<ul>
+<li>H.264/HEVC/VP9 的码流由 <strong>NAL 单元</strong>（VP9 是帧头）组成：头部 + 载荷。</li>
+<li>头部是<strong>固定长度的、位于最前面的</strong>字段，包含：载荷类型、是否 keyframe、是否可被其他帧引用（H.264 的 <code>nal_ref_idc</code>）。<strong>只解析几字节、不解码帧</strong>就能拿到。</li>
+</ul>
+<hr>
+<h3 id="1-4-核心方法（第-3-2-3-4-节）">1.4 核心方法（第 3.2 ~ 3.4 节）</h3>
+<h4 id="整体结构">整体结构</h4>
+<pre><code class="highlight mermaid">flowchart LR
+    V[&quot;压缩视频码流&quot;] --&gt; SCAN[&quot;扫描阶段: 只解析头部&lt;br/&gt;keyframe 位置 + 参考标志 + 分组&quot;]
+    SCAN --&gt; SEL
+
+    subgraph SEL[&quot;RAPID-Sel: Query 相关选帧&quot;]
+        KF[&quot;仅解码 K 个 keyframe&quot;] --&gt; CLIP[&quot;CLIP 打分: s_g = τ·cos(img, text)&quot;]
+        CLIP --&gt; DH[&quot;预算拆分: B_u=round(ρB) + B_r=B−B_u&lt;br/&gt;D&#x27;Hondt 分配相关帧到各组&quot;]
+        DH --&gt; SPREAD[&quot;组内均匀铺帧 -&gt; 目标集合 T&quot;]
+    end
+
+    SCAN --&gt; DEC[&quot;RAPID-Dec&lt;br/&gt;(任何采样策略给出的 T 都能用)&quot;]
+    UNI[&quot;均匀采样 / 现有选帧方法 -&gt; T&quot;] --&gt; DEC
+
+    subgraph DECBOX[&quot;RAPID-Dec&quot;]
+        F1[&quot;Eq.1 过滤: (i)跳过无目标组&lt;br/&gt;(ii)按解码序截断到组内最后目标&lt;br/&gt;(iii)跳非参考且非目标帧&quot;]
+        F1 --&gt; SCHED[&quot;按保留帧数 w_g 做 workload 均衡切分&quot;]
+        SCHED --&gt; WORK[&quot;多 worker 并行: 各自 seek 到 keyframe&lt;br/&gt;只喂保留字段并解码, 只转换目标帧&quot;]
+    end
+
+    DEC --&gt; OUT[&quot;与全量解码逐像素一致的目标帧&quot;]</code></pre>
+<h4 id="RAPID-Dec（第-3-3-节）：保留哪些帧、怎么并行">RAPID-Dec（第 3.3 节）：保留哪些帧、怎么并行</h4>
+<p><strong>核心思想</strong>：播放器必须解码每一帧（每帧都要显示），而 VLM 只消费采样策略选出的少数帧。其余帧的解码，要么结果被直接丢弃，要么只是作为参考帧被迫解码。<strong>所以 VLM 流水线的解码延迟不由&quot;模型用多少帧&quot;决定，而由&quot;解码器必须重建多少帧&quot;决定。</strong></p>
+<p><strong>步骤 1：零解码扫描</strong>。扫描一遍码流，只解析每帧的几个短语法元素，得到 keyframe 位置（进而得到分组）和每帧的 reference flag。</p>
+<p><strong>步骤 2：保留帧集合 Eq.1</strong>。设 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">T</mi></mrow><annotation encoding="application/x-tex">\mathcal{T}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.2542em;">T</span></span></span></span> 为目标帧集合，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>G</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">G_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 为第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>g</mi></mrow><annotation encoding="application/x-tex">g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">g</span></span></span></span> 组（keyframe 为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>k</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">k_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0315em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>），<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="normal">ℓ</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">\ell_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 为该组中<strong>解码序上最后一个目标帧</strong>，则：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">E</mi><mi>g</mi></msub><mo>=</mo><mo stretchy="false">{</mo><mtext> </mtext><mi>f</mi><mo>∈</mo><msub><mi>G</mi><mi>g</mi></msub><mo>:</mo><mi>f</mi><mo>⪯</mo><msub><mi mathvariant="normal">ℓ</mi><mi>g</mi></msub><mo separator="true">,</mo><mtext>  </mtext><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">f</mi></mrow><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">)</mo><mo>∨</mo><mi>f</mi><mo>∈</mo><mi mathvariant="script">T</mi><mo>∪</mo><mo stretchy="false">{</mo><msub><mi>k</mi><mi>g</mi></msub><mo stretchy="false">}</mo><mtext> </mtext><mo stretchy="false">}</mo></mrow><annotation encoding="application/x-tex">\mathcal{E}_g=\{\,f\in G_g: f\preceq \ell_g,\ \ \mathrm{ref}(f)\lor f\in\mathcal{T}\cup\{k_g\}\,\}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0894em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0894em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">:</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">⪯</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">ref</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∨</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.2542em;">T</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∪</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mopen">{</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0315em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">}</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mclose">}</span></span></span></span></span></p>
+<p>对应三类被剔除的帧：</p>
+<ul>
+<li><strong>(i) 整组跳过</strong>：不含目标帧的组；</li>
+<li><strong>(ii) 组内截断</strong>：每组中解码序排在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="normal">ℓ</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">\ell_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9805em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord">ℓ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 之后的帧——因为码流按&quot;依赖先于被依赖&quot;的顺序存放，后面的帧不会被前面的帧引用。<strong>必须用解码序而不是显示序</strong>，因为 B 帧可能引用显示序在它之后的帧；</li>
+<li><strong>(iii) 非参考帧跳过</strong>：不会被其他帧引用、且本身不是目标的帧。论文统计三个基准里<strong>非参考帧占每视频 37.5%~52.7%</strong>（Table 1），这是稠密采样下也能省钱的部分。</li>
+</ul>
+<blockquote>
+<p><strong>工程直觉</strong>：RAPID-Dec 刻意<strong>不做显式的依赖追踪</strong>（那又贵又容易错），而是保守地保留所有带 ref 标志的帧——用&quot;可能多余地保留&quot;换取&quot;保证精确重建&quot;的简单实现。</p>
+<p>FFmpeg 的 <code>skip_frame</code> 选项也能跳非参考帧，但它是&quot;一刀切&quot;（会把恰好是目标的非参考帧也跳掉），RAPID-Dec 是&quot;只跳非参考<strong>且非目标</strong>的帧&quot;。</p>
+</blockquote>
+<p><strong>步骤 3：负载均衡并行解码</strong>。设线程预算为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span>，含目标的组集合为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">G</mi></mrow><annotation encoding="application/x-tex">\mathcal{G}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7805em;vertical-align:-0.0972em;"></span><span class="mord mathcal" style="margin-right:0.0593em;">G</span></span></span></span>，worker 数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>T</mi><mo separator="true">,</mo><mi mathvariant="normal">∣</mi><mi mathvariant="script">G</mi><mi mathvariant="normal">∣</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">N=\min(T,|\mathcal{G}|)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">min</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∣</span><span class="mord mathcal" style="margin-right:0.0593em;">G</span><span class="mord">∣</span><span class="mclose">)</span></span></span></span>：</p>
+<ul>
+<li>朴素做法：把 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">G</mi></mrow><annotation encoding="application/x-tex">\mathcal{G}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7805em;vertical-align:-0.0972em;"></span><span class="mord mathcal" style="margin-right:0.0593em;">G</span></span></span></span> 按<strong>组数</strong>均分成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 段。但各组长度不同、截断位置不同、成本不同，<strong>最慢的 worker 决定总延迟</strong>。</li>
+<li>RAPID-Dec 做法：用<strong>保留帧数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>g</mi></msub><mo>=</mo><mi mathvariant="normal">∣</mi><msub><mi mathvariant="script">E</mi><mi>g</mi></msub><mi mathvariant="normal">∣</mi></mrow><annotation encoding="application/x-tex">w_g=|\mathcal{E}_g|</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord">∣</span><span class="mord"><span class="mord mathcal" style="margin-right:0.0894em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0894em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord">∣</span></span></span></span></strong> 作为工作量估计，在累计工作量达到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mi>N</mi></mfrac><mo>∑</mo><msub><mi>w</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">\frac{1}{N}\sum w_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 的整数倍处切开（前缀和 + 贪心），切成至多 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 个<strong>连续段</strong>。组数不够时，剩余线程给每个解码器内部的多线程，<strong>总线程数守恒</strong>。</li>
+<li>每个 worker 自带 demuxer + decoder，按段内顺序 <strong>seek 到每个 keyframe</strong>、只喂保留帧；<strong>只有目标帧被转成 RGB 并直接写到输出的对应位置</strong>（后处理也并行）。</li>
+</ul>
+<p>完整伪代码见论文 Algorithm 1：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">输入: 码流 ℬ, 目标帧 𝒯, 线程预算 T</span><br><span class="line">1: 无解码扫描 ℬ → &#123;G_g&#125;, &#123;k_g&#125;, ref 标志</span><br><span class="line">2: 𝒢 ← &#123;g : G_g ∩ 𝒯 ≠ ∅&#125;（有序）</span><br><span class="line">3: for g ∈ 𝒢: ℓ_g ← 解码序最后一个目标; ℰ_g ← Eq.1; w_g ← |ℰ_g|</span><br><span class="line">4: N ← min(T, |𝒢|)</span><br><span class="line">5: 将 𝒢 切成 M ≤ N 个连续段 S_i, 使 ∑_&#123;g∈S_i&#125; w_g ≈ (1/N)∑_&#123;g∈𝒢&#125; w_g</span><br><span class="line">6: 并行: 每个 S_i 开一个 ⌊T/M⌋ 线程的解码器</span><br><span class="line">7:        for g ∈ S_i: seek 到 k_g; 解码 ℰ_g; 把目标帧 RGB 写到输出</span><br></pre></td></tr></table></figure>
+<h4 id="RAPID-Sel（第-3-4-节）：用-keyframe-做候选">RAPID-Sel（第 3.4 节）：用 keyframe 做候选</h4>
+<ul>
+<li>
+<p><strong>观察</strong>：keyframe 通常插在场景切换处 → 可以作为所在组 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>G</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">G_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 的<strong>粗粒度内容代表</strong>；且 keyframe 不依赖任何帧 → <strong>所有 keyframe 可全部并行解码</strong>。</p>
+</li>
+<li>
+<p><strong>打分</strong>：只解码 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi></mrow><annotation encoding="application/x-tex">K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span></span></span></span> 个 keyframe，用图文打分器（CLIP）计算每个组与查询 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 的匹配 logit：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>s</mi><mi>g</mi></msub><mo>=</mo><mi>τ</mi><mi>cos</mi><mo>⁡</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msub><mi>ϕ</mi><mi>I</mi></msub><mo stretchy="false">(</mo><msub><mi>k</mi><mi>g</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><msub><mi>ϕ</mi><mi>T</mi></msub><mo stretchy="false">(</mo><mi>q</mi><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">s_g=\tau\cos\big(\phi_I(k_g),\phi_T(q)\big)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0785em;">I</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0315em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+</li>
+<li>
+<p><strong>预算拆分</strong>：总帧预算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> 拆成均匀预算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>u</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">d</mi></mrow><mo stretchy="false">(</mo><mi>ρ</mi><mi>B</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">B_u=\mathrm{round}(\rho B)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">round</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0502em;">ρB</span><span class="mclose">)</span></span></span></span> 与相关预算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>r</mi></msub><mo>=</mo><mi>B</mi><mo>−</mo><msub><mi>B</mi><mi>u</mi></msub></mrow><annotation encoding="application/x-tex">B_r=B-B_u</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">\rho=0.5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.5</span></span></span></span>）。<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>u</mi></msub></mrow><annotation encoding="application/x-tex">B_u</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 帧均匀撒在整条视频上<strong>保住全局时间覆盖</strong>；<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>B</mi><mi>r</mi></msub></mrow><annotation encoding="application/x-tex">B_r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 帧按相关性分配。</p>
+</li>
+<li>
+<p><strong>相关帧分配（D’Hondt 议席法）</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>p</mi><mi>g</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>s</mi><mi>g</mi></msub></msup><mrow><munderover><mo>∑</mo><mrow><mi>h</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><msup><mi>e</mi><msub><mi>s</mi><mi>h</mi></msub></msup></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msup><mi>g</mi><mo lspace="0em" rspace="0em">∗</mo></msup><mo>=</mo><mi>arg</mi><mo>⁡</mo><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mi>g</mi></munder><mfrac><msub><mi>p</mi><mi>g</mi></msub><mrow><msub><mi>c</mi><mi>g</mi></msub><mo>+</mo><mn>1</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">p_g=\frac{e^{s_g}}{\sum_{h=1}^{K}e^{s_h}},\qquad g^{\ast}=\arg\max_g \frac{p_g}{c_g+1}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.5123em;vertical-align:-1.1709em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3414em;"><span style="top:-2.1288em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9812em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">h</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">K</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5904em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2819em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.1709em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∗</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0797em;vertical-align:-0.9721em;"></span><span class="mop">ar<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.4em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8361em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.1076em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">1</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9721em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">c_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 是组 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>G</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">G_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 已分到的相关帧数。每轮把一帧分给 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>g</mi></msub><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>g</mi></msub><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p_g/(c_g+1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 最大的组：先按优先级排序，已分到帧的组会被除数&quot;打折&quot;，从而<strong>大致按 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">p_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 比例分配、又不会把帧全堆在一个组</strong>。</p>
+</li>
+<li>
+<p><strong>组容量上限</strong>：当一个组拿到&quot;每秒 1 帧&quot;数量时就满（间距不足 1 秒大概率冗余），满组从 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>arg</mi><mo>⁡</mo><mi>max</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\arg\max</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mop">ar<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">max</span></span></span></span> 候选中剔除。</p>
+</li>
+<li>
+<p><strong>组内均匀铺开</strong>：每个组分到的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>g</mi></msub></mrow><annotation encoding="application/x-tex">c_g</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> 帧在组内均匀放置（最小化相邻选中帧间距的平方和）。</p>
+</li>
+<li>
+<p>选出的帧构成目标集 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">T</mi></mrow><annotation encoding="application/x-tex">\mathcal{T}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal" style="margin-right:0.2542em;">T</span></span></span></span> 交给 RAPID-Dec；其中是 keyframe 的帧<strong>直接复用打分阶段已解码的那张</strong>。短视频的 1fps 帧数不足预算时，回退到均匀采样。</p>
+</li>
+</ul>
+<hr>
+<h3 id="1-5-实验（第-4-章）">1.5 实验（第 4 章）</h3>
+<h4 id="实验设置">实验设置</h4>
+<ul>
+<li>CPU：Intel Xeon Gold 6530（锁频 2.1GHz）；GPU：RTX 5880 Ada（VLM 与 CLIP）；默认 16 线程，所有解码器给相同线程数。</li>
+<li>延迟口径：从打开文件到得到 RGB 目标帧的<strong>全流程</strong>，<strong>包含</strong> RAPID-Dec 的扫描阶段。</li>
+<li>解码 baseline：Decord、TorchCodec（常用库）、QuickCodec（为稠密采样设计）。选帧 baseline：Uniform、Top-K、AKS、Focus、WFS-SB。</li>
+<li>模型：Qwen3-VL-8B、GLM-4.6V-Flash；基准：Video-MME（无字幕）、MLVU（dev）、LongVideoBench（val）；统一用 CLIP ViT-B/32 打分。</li>
+<li>测试视频：从 Video-MME 最长的 10% 里选 4 条 1 小时视频（2 条长组平均 149/158 帧，2 条短组 47/63 帧），并用 FFmpeg 转码成 HEVC、VP9 检验泛化。</li>
+</ul>
+<h4 id="RAPID-Dec-解码效率（第-4-2-节）">RAPID-Dec 解码效率（第 4.2 节）</h4>
+<p><strong>并行度维度</strong>（图 4，1fps 采样、小时视频，16 线程）：RAPID-Dec 在所有 codec 和线程数下延迟最低。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">相对对象（16 线程，1fps）</th>
+<th style="text-align:center">H.264/AVC</th>
+<th style="text-align:center">H.265/HEVC</th>
+<th style="text-align:center">VP9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">相对 TorchCodec 增速</td>
+<td style="text-align:center">4.3×</td>
+<td style="text-align:center">7.2×</td>
+<td style="text-align:center">5.2×</td>
+</tr>
+<tr>
+<td style="text-align:left">相对 QuickCodec 增速</td>
+<td style="text-align:center">2.0×</td>
+<td style="text-align:center">1.7×</td>
+<td style="text-align:center">1.4×</td>
+</tr>
+</tbody>
+</table>
+<p>Decord/TorchCodec 随线程数扩展很差，原因是它们的线程只并行<strong>单个解码器内部</strong>，受帧间依赖限制。</p>
+<p><strong>采样策略维度</strong>（图 5，16 线程，64/128/256 帧等）：RAPID-Dec 在所有设置、三种 codec 下都最快。QuickCodec 因为解码每一帧，延迟几乎不随采样帧数变化——稠密采样时有效，<strong>采样越稀疏、它与 RAPID-Dec 的差距越大</strong>。相对 TorchCodec 的加速从 1.7×→4.3×（H.264）、3.8×→7.2×（HEVC）、2.6×→5.2×（VP9）；相对各设置下最快 baseline 最高达 <strong>3.7× / 6.3× / 4.7×</strong>。</p>
+<p><strong>组件消融（Table 2，H.264，小时视频）</strong>——这张表最能说明&quot;优化效果取决于 workload 特征&quot;：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置累计加入</th>
+<th style="text-align:center">64 帧 Lat. (s)</th>
+<th style="text-align:center">增量加速</th>
+<th style="text-align:center">1fps Lat. (s)</th>
+<th style="text-align:center">增量加速</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">仅并行解码（按组数均分）</td>
+<td style="text-align:center">15.91</td>
+<td style="text-align:center">–</td>
+<td style="text-align:center">16.38</td>
+<td style="text-align:center">–</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 跳过整组</td>
+<td style="text-align:center">2.20</td>
+<td style="text-align:center"><strong>7.23×</strong></td>
+<td style="text-align:center">15.94</td>
+<td style="text-align:center">1.03×</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 组内截断</td>
+<td style="text-align:center">1.84</td>
+<td style="text-align:center">1.20×</td>
+<td style="text-align:center">13.03</td>
+<td style="text-align:center">1.22×</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 负载均衡</td>
+<td style="text-align:center">1.77</td>
+<td style="text-align:center">1.04×</td>
+<td style="text-align:center">12.90</td>
+<td style="text-align:center">1.01×</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 非参考帧跳过（完整版）</td>
+<td style="text-align:center"><strong>1.45</strong></td>
+<td style="text-align:center">1.22×</td>
+<td style="text-align:center"><strong>8.72</strong></td>
+<td style="text-align:center"><strong>1.48×</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>64 帧稀疏采样：最多 64 个组含目标 → <strong>整组跳过</strong>是最大头（7.23×）。</li>
+<li>1fps 稠密采样：几乎每组都有目标 → <strong>非参考帧跳过</strong>是唯一能删掉&quot;组内截断之前&quot;帧的组件，收益最大（1.48×）。</li>
+<li>两种设置下每个组件都在降延迟，完整版相对仅并行分别是 <strong>11.0×</strong> 和 <strong>1.88×</strong>。</li>
+</ul>
+<p><strong>候选帧随视频时长的缩放</strong>（图 6，H.264 5~60 分钟）：RAPID-Dec 始终最低，相对 TorchCodec <strong>3.6–4.3×</strong>、相对 QuickCodec <strong>1.8–2.2×</strong>。一小时视频：RAPID-Dec <strong>9.8s</strong>，TorchCodec 40.5s，Decord 45.1s。</p>
+<h4 id="RAPID-Sel-精度与效率（第-4-3-节）">RAPID-Sel 精度与效率（第 4.3 节）</h4>
+<p>主结果（Table 3，<strong>所有方法都用 RAPID-Dec 解码</strong>以隔离选帧本身的影响；Preproc. 为解码 + CLIP 打分的单视频平均预处理延迟）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方法</th>
+<th style="text-align:center">帧数</th>
+<th style="text-align:center">Preproc.(s)</th>
+<th style="text-align:center">Qwen3-VL-8B 平均</th>
+<th style="text-align:center">GLM-4.6V-Flash 平均</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Uniform</td>
+<td style="text-align:center" rowspan="6">32</td>
+<td style="text-align:center">0.60</td>
+<td style="text-align:center">58.97</td>
+<td style="text-align:center">57.03</td>
+</tr>
+<tr>
+<td style="text-align:left">Top-K</td>
+<td style="text-align:center" rowspan="2">3.41</td>
+<td style="text-align:center">62.75</td>
+<td style="text-align:center">62.30</td>
+</tr>
+<tr>
+<td style="text-align:left">AKS</td>
+<td style="text-align:center">61.42</td>
+<td style="text-align:center">59.54</td>
+</tr>
+<tr>
+<td style="text-align:left">Focus</td>
+<td style="text-align:center">2.36</td>
+<td style="text-align:center">62.24</td>
+<td style="text-align:center">61.09</td>
+</tr>
+<tr>
+<td style="text-align:left">WFS-SB</td>
+<td style="text-align:center">3.41</td>
+<td style="text-align:center">62.62</td>
+<td style="text-align:center">61.25</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>RAPID-Sel</strong></td>
+<td style="text-align:center"><strong>1.12</strong></td>
+<td style="text-align:center"><strong>62.29</strong></td>
+<td style="text-align:center">61.83</td>
+</tr>
+<tr>
+<td style="text-align:left">Uniform</td>
+<td style="text-align:center" rowspan="6">64</td>
+<td style="text-align:center">0.83</td>
+<td style="text-align:center">62.07</td>
+<td style="text-align:center">60.15</td>
+</tr>
+<tr>
+<td style="text-align:left">Top-K</td>
+<td style="text-align:center" rowspan="2">3.41</td>
+<td style="text-align:center">64.74</td>
+<td style="text-align:center">64.15</td>
+</tr>
+<tr>
+<td style="text-align:left">AKS</td>
+<td style="text-align:center">65.33</td>
+<td style="text-align:center">63.14</td>
+</tr>
+<tr>
+<td style="text-align:left">Focus</td>
+<td style="text-align:center">2.39</td>
+<td style="text-align:center" rowspan="2">65.02</td>
+<td style="text-align:center">63.23</td>
+</tr>
+<tr>
+<td style="text-align:left">WFS-SB</td>
+<td style="text-align:center">3.41</td>
+<td style="text-align:center">63.17</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>RAPID-Sel</strong></td>
+<td style="text-align:center"><strong>1.30</strong></td>
+<td style="text-align:center"><strong>65.35</strong></td>
+<td style="text-align:center">63.62</td>
+</tr>
+</tbody>
+</table>
+<p>看点：</p>
+<ul>
+<li>所有选帧方法都比均匀采样高，确认了 Query 感知选帧的价值；</li>
+<li>RAPID-Sel 相对均匀采样：Qwen3-VL-8B +3.32/+3.28 分，GLM-4.6V-Flash +4.80/+3.47 分（32/64 帧）；在 4 组设置中<strong>一次拿到最高平均</strong>（Qwen3-VL-8B 64 帧）、其余 3 组距最优 ≤0.53 分；</li>
+<li>预处理 1.12s/1.30s：比 Top-K/AKS/WFS-SB 快 <strong>3.0×/2.6×</strong>，比 Focus 快 <strong>2.1×/1.8×</strong>，只比均匀采样多 ~0.5s。</li>
+</ul>
+<p><strong>为什么是 keyframe 而不是均匀候选？</strong>（Table 4 + 图 7 + 附录 C）</p>
+<ul>
+<li>Table 4：把 RAPID-Sel 每个视频的 keyframe 候选换成<strong>等数量的均匀候选</strong>（其余不变），Keyframes 平均 65.41 vs Uniform 65.04，差距从短视频 −0.55 分扩大到<strong>长视频 +1.56 分</strong>——长视频里稀疏均匀候选容易漏掉视觉变化，keyframe 候选更香。</li>
+<li>图 7：按 CLIP 相似度 &lt;0.73 定义&quot;低相似度 1 秒区间&quot;（占全部区间 7.8%），<strong>中位 81% 的低相似区间含 keyframe</strong>；跨 keyframe 的相邻 1fps 帧低相似率 24.7% vs 组内 2.2%（11×）；组内 82.4% 帧对相似度 &gt;0.9。附录 C：keyframe 密度与视觉变化正相关（Spearman 0.61），动态镜头 keyframe 密、静态对话段稀。</li>
+</ul>
+<p><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span></span></span></span> 消融</strong>（Table 5，Video-MME、Qwen3-VL-8B、64 帧）：ρ=0.45~0.60 全部优于均匀采样（ρ=1）；平均在默认 <strong>ρ=0.50 峰值 65.41</strong>（比均匀 +1.78）；ρ 从 0.60 降到 0.50 时长视频从 55.22 升到 56.78，降到 0.45 又回落（均匀帧不够覆盖全片）。</p>
+<h4 id="端到端效率（第-4-4-节，图-8）">端到端效率（第 4.4 节，图 8）</h4>
+<p>Qwen3-VL-8B、64 帧、小时视频的 TTFT 拆解：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置</th>
+<th style="text-align:center">总 TTFT（推算）</th>
+<th style="text-align:left">论文给出的增速</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">AKS + TorchCodec</td>
+<td style="text-align:center">45.4 s（其中解码 40.5 s，绝对瓶颈）</td>
+<td style="text-align:left">基准 1×</td>
+</tr>
+<tr>
+<td style="text-align:left">AKS + QuickCodec</td>
+<td style="text-align:center">~43 s</td>
+<td style="text-align:left">相对 AKS+RAPID-Dec 1.5×</td>
+</tr>
+<tr>
+<td style="text-align:left">AKS + RAPID-Dec</td>
+<td style="text-align:center">~14.6 s</td>
+<td style="text-align:left">相对 AKS+TorchCodec <strong>3.1×</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>RAPID（RAPID-Sel + RAPID-Dec）</strong></td>
+<td style="text-align:center"><strong>4.5 s</strong></td>
+<td style="text-align:left">相对 AKS+RAPID-Dec <strong>3.3×</strong>、相对 AKS+QuickCodec <strong>4.9×</strong>、相对 AKS+TorchCodec <strong>10.0×</strong>；精度 65.35% vs 65.33%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>细节：AKS+RAPID-Dec 的解码降到 <strong>9.8s</strong>，但 AKS 还要对 1fps 全部候选做&quot;解码 + 打分&quot;共 14.3s；RAPID 只解码并打分 keyframe，把这块降到 <strong>4.1s</strong>。注意本表中间两行总 TTFT 是按论文给出的相对增速推算（论文只直接报告了 45.4s 与 4.5s 及相对倍数）。</li>
+</ul>
+<hr>
+<h3 id="1-6-结论与附录补充（第-5-章-Appendix）">1.6 结论与附录补充（第 5 章 + Appendix）</h3>
+<ul>
+<li><strong>结论</strong>：解码是长视频 VLM 的被忽视瓶颈；RAPID 用码流元信息实现无损跳帧并行解码 + keyframe 粗筛，TTFT 最高 4.9×。</li>
+<li><strong>Appendix A（实现细节，工程价值最高）</strong>：各 codec 如何判定 keyframe / 非参考帧——
+<ul>
+<li><strong>H.264/AVC</strong>：NAL 头 1 字节含 <code>nal_unit_type</code> 与 <code>nal_ref_idc</code>；<code>nal_unit_type=5</code> 为 IDR 切片；<code>nal_ref_idc=0</code> 的 slice 是非参考帧。除 IDR 外，带 <strong>recovery point SEI</strong>（<code>nal_unit_type=6</code>）的 I 帧仅当 <code>recovery_frame_cnt=0 &amp;&amp; exact_match_flag=1 &amp;&amp; broken_link_flag=0</code> 时才当 keyframe（保证从头解与全量解结果一致）。<strong>open GOP 中 IDR 之后解码序、之前显示序的 B 帧可能引用前一组，论文实现不支持此类码流</strong>（但 x264 默认关闭 open GOP，基准中无此帧）。</li>
+<li><strong>H.265/HEVC</strong>：NAL 头 2 字节含 <code>nal_unit_type</code> 与 <code>TemporalId</code>；IRAP 分 IDR/CRA/BLA；CRA/BLA 后可能跟 <strong>RASL 帧</strong>引用前一组，所以<strong>只有其后（到下一个 IRAP 前）不出现 RASL 的 IRAP 才能当 keyframe</strong>。非 IRAP 帧的类型有 <code>_N</code>/<code>_R</code> 两变体，<code>_N</code> 帧可能被更高 TemporalId 子层引用，<strong>只有 <code>TemporalId</code> 为视频内最高时才当作非参考帧跳过</strong>。</li>
+<li><strong>VP9</strong>：无 NAL，帧头单 bit 标识 <code>KEY_FRAME</code>（直接用容器存的 keyframe 标志）；<code>refresh_frame_flags=0</code> 的帧虽不入参考帧缓冲，但<strong>后续帧仍可能用它的运动向量或分割图</strong>，所以数据上无法安全跳过——RAPID-Dec 在 VP9 上<strong>把每一帧都当参考帧</strong>，只用 (i) 跳过整组 + (ii) 组内截断。</li>
+</ul>
+</li>
+<li><strong>Appendix B</strong>：
+<ul>
+<li>NVDEC 硬件解码：TorchCodec 只开 1 个 decoding session = 只用 1 个 NVDEC 引擎；RAPID-Dec 把组分布到 3 个 decoder 用满 3 个引擎，最高 <strong>4.9×</strong>（H.264 的 64 帧场景等个别设置下 ×1 版本略慢于 TorchCodec，原因是 CPU 侧索引/分包开销 vs 很少解码量；VP9 因不能跳非参考帧，64 帧时 ×1 慢、×3 从 128 帧起反超）。</li>
+<li>AMD EPYC 上趋势一致（相对 QuickCodec 1.9×/1.7×/1.3×）。</li>
+<li>全量 900 个 Video-MME 视频：1.9~3.7×（相对各设置最快 baseline）；无非参考帧的 4.4% 视频仍最快；组最长的 5% 视频（中位组 &gt;5.75s）加速比接近全量（编码器会在组达最大长度时强制插 keyframe）。</li>
+<li>keyframe 候选 vs 均匀候选（Table 6）：预处理 1.39s vs 2.87s（2.1×），精度略高（长视频 +1.56）；相对无候选均匀采样只多 0.64s（均匀候选多 2.12s）——<strong>因为 keyframe 无依赖、可独立并行解码，均匀候选要连它依赖的帧一起解</strong>。</li>
+<li>精度-TTFT 曲线（图 14）：同等 TTFT 下 RAPID 精度最高，同等精度下 RAPID 最靠左。</li>
+</ul>
+</li>
+<li><strong>Appendix D 局限</strong>：keyframe 只能粗代表整个组，组内<strong>渐变内容</strong>（细粒度动作问题）可能漏选，未来可结合码流里的<strong>运动向量</strong>做组内细筛；目前实现 H.264/HEVC/VP9，AV1、VVC 头部也有同样信息，可扩展（解析头部的体力活）。</li>
+</ul>
+<hr>
+<h2 id="02-软件工程师视角的深度提炼">02. 软件工程师视角的深度提炼</h2>
+<h3 id="2-1-七条可直接迁移的工程范式">2.1 七条可直接迁移的工程范式</h3>
+<ol>
+<li><strong>先 profiling 再优化</strong>：论文开篇用 TTFT 拆解证明&quot;解码 &gt; Prefill&quot;，而不是上来就卷模型。工程直觉：<strong>别凭感觉优化，先做耗时分解定位真正的热点</strong>。长视频全行业都在卷 Token 压缩，真正的慢路径却在数据预处理——这就是被忽视的&quot;慢路径&quot;。</li>
+<li><strong>用数据自带的免费元数据做&quot;谓词下推&quot;</strong>：码流头部几个字节就告诉了你&quot;哪些帧值得解码&quot;，扫描成本可忽略，却省掉大量解码。和数据库的列剪裁/谓词下推、布隆过滤器&quot;先用便宜结构排除大部分&quot;是同一个范式：<strong>花 O(小) 做索引过滤，省 O(大) 的无用计算</strong>。而且过滤发生在解码器<strong>外部</strong>、解码器当黑盒用——“外部组合，不改内部”，兼容性极好。</li>
+<li><strong>无损优化优先于有损近似</strong>：相对 Smol/CoVA 的近似路线，RAPID-Dec 保证与全量解码<strong>逐像素一致</strong>。当优化可以做到&quot;无副作用、可证明正确&quot;时，采纳门槛最低——不用重调参、不担心 benchmark 失真、可作为 drop-in replacement 接入现有 pipeline。</li>
+<li><strong>保守包含换正确性</strong>：不去精确追踪每帧依赖图，而是保守保留所有带 ref 标志的帧。工程里常见的 trade-off：<strong>不追求理论最小集合，追求&quot;实现简单 + 可证明正确&quot;</strong>。Eq.1 的三条规则就是这句直觉的代码化。</li>
+<li><strong>粗到细两级结构</strong>：先用 keyframe 这个&quot;免费的场景摘要&quot;粗筛把候选空间从 O(视频帧数) 压到 O(keyframe 数)，再在选中组内精铺帧。同构于&quot;两级索引&quot;“布隆过滤器 + 精确查询”“先定位 region 再 top-k”。</li>
+<li><strong>复用经典成熟算法</strong>：按权重把 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> 个预算公平分给 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi></mrow><annotation encoding="application/x-tex">K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span></span></span></span> 个桶，直接用了 1978 年的 <strong>D’Hondt 议席分配法</strong>（选 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>g</mi></msub><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>g</mi></msub><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p_g/(c_g+1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 最大），天然满足&quot;按比例 + 防过度集中&quot;。遇到此类分配问题先查现成算法，别拍脑袋写贪心。</li>
+<li><strong>数据生产方往往顺手算好了你要的东西</strong>：场景切换检测是视频领域老问题，但编码器为压缩效率<strong>默认就在场景切换处插 keyframe</strong>（论文用数据验证了 81% 一致性）。去翻翻上游（这里是编码器）的输出格式，常有意外收获。</li>
+</ol>
+<h3 id="2-2-系统架构位置：一个-解码前置网关">2.2 系统架构位置：一个&quot;解码前置网关&quot;</h3>
+<p>把 RAPID 放进一个 VLM 长视频问答流水线里，它的位置是<strong>解码器之上、模型之下</strong>的一层过滤器 + 选帧器：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    MP4[&quot;对象存储 / CDN 上的压缩视频&quot;] --&gt; SCAN[&quot;[RAPID-Dec] 扫描阶段&lt;br/&gt;仅解析头部, 零解码&quot;]
+    MP4 --&gt; DEC0[&quot;[RAPID-Sel] 只解 keyframe&quot;]
+    DEC0 --&gt; CLIP[&quot;CLIP/BLIP 打分 + D&#x27;Hondt 分配&quot;]
+    CLIP --&gt; T[&quot;目标集合 T&quot;]
+    SCAN --&gt; FILTER[&quot;[RAPID-Dec] Eq.1 过滤 + workload 均衡切分&quot;]
+    T --&gt; FILTER
+    FILTER --&gt; DEC[&quot;多 worker 并行 seek + 仅解保留帧&quot;]
+    DEC --&gt; VLM[&quot;下游 VLM (Qwen3-VL / GLM-4.6V) 做推理&quot;]</code></pre>
+<ul>
+<li><strong>选帧层与 VLM 完全解耦</strong>：RAPID-Sel 只用 CLIP 级的小编码器，不需要 LVLM；VLM 直到目标帧 RGB 就绪才登场。同 APS 的&quot;前置选帧网关&quot;直觉。</li>
+<li><strong>RAPID-Dec 是任何选帧策略的通用加速层</strong>：目标帧集合可以是均匀采样、AKS、Focus 或 RAPID-Sel——<strong>它是解耦的、可单独启用的</strong>。论文 4.3 明确所有方法都挂着 RAPID-Dec 跑，这本身就是&quot;能力正交、可独立 A/B&quot;的工程范例。</li>
+<li><strong>keyframe 打分结果可缓存复用</strong>：keyframe 与 Query 无关的部分（keyframe 位置、解码出的 RGB/CLIP embedding）可<strong>离线预计算入库</strong>，在线只需 1 次文本编码 + 点积 + D’Hondt 分配——和 APS 那篇的&quot;离线预索引&quot;同理，能把在线预处理从秒级压到毫秒级（这是本文没展开、但生产落地必走的一步）。</li>
+</ul>
+<h3 id="2-3-实现成本评估（作者未开源，需自研）">2.3 实现成本评估（作者<strong>未开源</strong>，需自研）</h3>
+<p>截至本博文写作时，论文全文、arXiv 页面与公开搜索<strong>均未找到作者的官方代码仓库</strong>，第三方复现也没找到。论文写明评测用的是 lmms-eval 框架、LLM 仅用于润色与辅助实现部分代码（已由作者审阅）。所以落地需要自研，<strong>算法本身是确定性的、无隐藏魔法，主要是解析边界的体力活 + 正确性对拍</strong>。</p>
+<p>按单 codec（H.264 + MP4）+ 均匀采样先落地的估算：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模块</th>
+<th style="text-align:center">估算工作量</th>
+<th style="text-align:left">主要坑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">NAL 解析 / 零解码扫描</td>
+<td style="text-align:center">300–500 行</td>
+<td style="text-align:left">Annex-B（TS/裸流）vs AVCC（MP4 length-prefix）两种切 NAL 方式；SEI 里解析 recovery point；识别 open-GOP 跨组 B 帧并报错</td>
+</tr>
+<tr>
+<td style="text-align:left">分组 + Eq.1 + workload 均衡切分</td>
+<td style="text-align:center" rowspan="2">150–250 行</td>
+<td style="text-align:left"><strong>截断必须按解码序（dts）</strong>，不能用 pts；B 帧显示序晚于被引用帧</td>
+</tr>
+<tr>
+<td style="text-align:left">解码 worker（seek + 只喂保留帧 + RGB 写出）</td>
+<td style="text-align:left">seek 后从 keyframe 起喂包、丢弃到目标帧；多进程 vs 多线程模型；线程预算守恒</td>
+</tr>
+<tr>
+<td style="text-align:left">RAPID-Sel（keyframe CLIP 打分 + D’Hondt + 组内铺帧）</td>
+<td style="text-align:center">150–200 行</td>
+<td style="text-align:left">CLIP 批处理与显存；组内均匀铺帧（最小化平方间距）的实现</td>
+</tr>
+<tr>
+<td style="text-align:left">正确性验证（与全量解码逐帧 diff）</td>
+<td style="text-align:center">必做，占大头</td>
+<td style="text-align:left">漏保留一个 ref 帧就会花屏/错位，要在全部基准视频上对拍才能信</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>熟练工程师：<strong>单 codec + 均匀采样原型 1–2 天</strong>；<strong>加 RAPID-Sel + HEVC/VP9 + 全量对拍 1–3 周</strong>。主要不确定性集中在 NAL 解析的边界情况与 ref 标志的 codec 语义，不是算法。</li>
+</ul>
+<p>下面是<strong>示意骨架</strong>（仅用于评估成本，非作者官方实现，按论文 Algorithm 1 与 Appendix A 翻译）：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass</span><br><span class="line"></span><br><span class="line"><span class="meta">@dataclass</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">FrameInfo</span>:</span><br><span class="line">    pts: <span class="built_in">int</span>            <span class="comment"># 显示时间戳</span></span><br><span class="line">    dts: <span class="built_in">int</span>            <span class="comment"># 解码时间戳 —— 截断按它，不是 pts!</span></span><br><span class="line">    is_keyframe: <span class="built_in">bool</span></span><br><span class="line">    is_ref: <span class="built_in">bool</span>        <span class="comment"># H.264: nal_ref_idc != 0；HEVC: _R 或最高 TemporalId 下的 _N；VP9: 恒 True</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># ---------- 1. 零解码扫描（只管头部几字节） ----------</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">scan</span>(<span class="params">path: <span class="built_in">str</span></span>) -&gt; <span class="built_in">list</span>[FrameInfo]:</span><br><span class="line">    frames = []</span><br><span class="line">    <span class="keyword">for</span> pkt <span class="keyword">in</span> demux(path):                  <span class="comment"># PyAV: av.open(path).demux(video=0)</span></span><br><span class="line">        <span class="keyword">for</span> nal <span class="keyword">in</span> split_nals(<span class="built_in">bytes</span>(pkt)):   <span class="comment"># MP4=AVCC length-prefix；TS=Annex-B startcode</span></span><br><span class="line">            htype, ref = parse_nal_header(nal)   <span class="comment"># 只读前 1~2 字节 + 必要时解析 SEI</span></span><br><span class="line">            ...</span><br><span class="line">            frames.append(FrameInfo(pkt.pts, pkt.dts, is_keyframe(htype, sei), ref))</span><br><span class="line">    <span class="keyword">return</span> frames                            <span class="comment"># 复杂度 O(包数)，不碰像素</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># ---------- 2. 分组 + Eq.1 保留集合 + workload 均衡切分 ----------</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">build_groups</span>(<span class="params">frames</span>):                    <span class="comment"># frames 按解码序(dts) 已排序</span></span><br><span class="line">    groups, cur = [], <span class="literal">None</span></span><br><span class="line">    <span class="keyword">for</span> f <span class="keyword">in</span> frames:</span><br><span class="line">        <span class="keyword">if</span> f.is_keyframe:</span><br><span class="line">            cur = []; groups.append(cur)</span><br><span class="line">        cur.append(f)</span><br><span class="line">    <span class="keyword">return</span> groups</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">retained_set</span>(<span class="params">group, target_idx</span>):         <span class="comment"># Eq.1</span></span><br><span class="line">    last_t = <span class="built_in">max</span>(i <span class="keyword">for</span> i <span class="keyword">in</span> <span class="built_in">range</span>(<span class="built_in">len</span>(group)) <span class="keyword">if</span> i <span class="keyword">in</span> target_idx)   <span class="comment"># 解码序上最后一个目标</span></span><br><span class="line">    <span class="keyword">return</span> &#123;i <span class="keyword">for</span> i, f <span class="keyword">in</span> <span class="built_in">enumerate</span>(group)</span><br><span class="line">            <span class="keyword">if</span> i &lt;= last_t <span class="keyword">and</span> (f.is_ref <span class="keyword">or</span> i <span class="keyword">in</span> target_idx <span class="keyword">or</span> i == <span class="number">0</span>)&#125;  <span class="comment"># 0=keyframe 必留</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">split_by_workload</span>(<span class="params">work, n</span>):</span><br><span class="line">    total = <span class="built_in">sum</span>(work); step = total / n</span><br><span class="line">    segs, acc, cur = [], <span class="number">0</span>, []</span><br><span class="line">    <span class="keyword">for</span> i, w <span class="keyword">in</span> <span class="built_in">enumerate</span>(work):</span><br><span class="line">        cur.append(i); acc += w</span><br><span class="line">        <span class="keyword">if</span> acc &gt;= step <span class="keyword">and</span> <span class="built_in">len</span>(segs) &lt; n - <span class="number">1</span>:</span><br><span class="line">            segs.append(cur); cur, acc = [], <span class="number">0</span></span><br><span class="line">    <span class="keyword">if</span> cur: segs.append(cur)</span><br><span class="line">    <span class="keyword">return</span> segs</span><br><span class="line"></span><br><span class="line"><span class="comment"># ---------- 3. 并行 worker: seek 到 keyframe, 只喂保留帧, 只转目标帧 ----------</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">worker</span>(<span class="params">path, group_ids, retained, targets, out</span>):</span><br><span class="line">    dec = open_decoder(path)</span><br><span class="line">    <span class="keyword">for</span> g <span class="keyword">in</span> group_ids:</span><br><span class="line">        dec.seek_to_keyframe(g)              <span class="comment"># group[0] 是 keyframe，无依赖</span></span><br><span class="line">        <span class="keyword">for</span> pkt <span class="keyword">in</span> dec.packets():            <span class="comment"># 丢弃 retained 以外的包</span></span><br><span class="line">            <span class="keyword">if</span> pkt.index <span class="keyword">in</span> retained[g]: dec.decode(pkt)</span><br><span class="line">        <span class="keyword">for</span> f <span class="keyword">in</span> targets_of(g): out[f.idx] = to_rgb(f)   <span class="comment"># 后处理并行</span></span><br></pre></td></tr></table></figure>
+<p><strong>RAPID-Sel 的分配逻辑（D’Hondt，~40 行）</strong>：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">d_hondt</span>(<span class="params">p, budget, capacity</span>):</span><br><span class="line">    c = [<span class="number">0</span>] * <span class="built_in">len</span>(p); alloc = [<span class="number">0</span>] * <span class="built_in">len</span>(p)</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(budget):</span><br><span class="line">        i = <span class="built_in">max</span>((i <span class="keyword">for</span> i <span class="keyword">in</span> <span class="built_in">range</span>(<span class="built_in">len</span>(p)) <span class="keyword">if</span> c[i] &lt; capacity[i]),</span><br><span class="line">                key=<span class="keyword">lambda</span> i: p[i] / (c[i] + <span class="number">1</span>))      <span class="comment"># p_g/(c_g+1) 最大者</span></span><br><span class="line">        alloc[i] += <span class="number">1</span>; c[i] += <span class="number">1</span></span><br><span class="line">    <span class="keyword">return</span> alloc</span><br><span class="line"></span><br><span class="line"><span class="comment"># s_g = tau * cos(image_enc(keyframe_g), text_enc(query)), tau=100 (CLIP logit scale)</span></span><br><span class="line"><span class="comment"># p = softmax(s); Bu = round(rho*B), rho=0.5; Br = B - Bu</span></span><br><span class="line"><span class="comment"># capacity[g] = round(group_duration_seconds(g))   # 组满 = 1帧/秒封顶</span></span><br><span class="line"><span class="comment"># 每个组内把 alloc[g] 帧均匀铺开 -&gt; 目标集合 T</span></span><br></pre></td></tr></table></figure>
+<h3 id="2-4-对视频格式的要求（两个层次看）">2.4 对视频格式的要求（两个层次看）</h3>
+<p><strong>正确性/能不能跑：要求低</strong></p>
+<ul>
+<li>codec：需支持头部解析。论文实现 <strong>H.264/AVC、H.265/HEVC、VP9</strong>；AV1、VVC 头部同样携带 keyframe/ref 信息，可扩展（只差解析代码）。基准里 98% 视频是 H.264。</li>
+<li>容器：能 demux + seek 即可（MP4/MKV/WebM）；<strong>流式推流、stdin 管道等无随机访问场景不适用</strong>——RAPID-Dec 的核心就是 seek 到 keyframe。</li>
+<li>码流要合规：H.264 <strong>open-GOP</strong>（IDR 之后解码序、之前显示序的 B 帧引用上一组）论文明确不支持；HEVC 的 <strong>RASL 帧</strong>要特殊处理；VP9 的 <code>refresh_frame_flags=0</code> 帧<strong>不能跳</strong>，因此 VP9 只能享受 (i)+(ii) 两招（这是 VP9 增速最低的原因）。</li>
+</ul>
+<p><strong>收益大小：取决于编码器行为</strong></p>
+<ul>
+<li><strong>RAPID-Dec</strong>：收益取决于 GOP 结构与非参考帧比例（论文实测 37.5–52.7%），与内容无关，全片基本稳定。</li>
+<li><strong>RAPID-Sel</strong>：强依赖&quot;keyframe ≈ 场景切换&quot;假设——x264/x265 默认开 scenecut 会自动在镜头切换处插 keyframe，效果好；如果视频<strong>关闭场景检测、固定 GOP 或全 intra</strong>，RAPID-Sel 会退化到接近均匀采样（<strong>正确性不受影响，但选择收益消失</strong>）。</li>
+<li>最坏情况：全片只有 1 个 keyframe（超大 GOP）→ 只能跳非参考帧和截断，并行度也没了；但论文验证了最长组 5% 视频仍最快。</li>
+<li>如果你控制编码侧：保持 scenecut 默认 + 限制 max GOP 长度，既不损压缩，又让 RAPID 更有效。</li>
+</ul>
+<h3 id="2-5-与同期工作的架构对比">2.5 与同期工作的架构对比</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比维度</th>
+<th style="text-align:left">APS（自适应分区 DP 选帧）</th>
+<th style="text-align:left"><strong>RAPID（本文）</strong></th>
+<th style="text-align:left">FastV / 像素级 Token 压缩路线</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>优化对象</strong></td>
+<td style="text-align:left">选帧算法（决定喂哪几帧）</td>
+<td style="text-align:left"><strong>解码 + 选帧（决定解哪几帧、喂哪几帧）</strong></td>
+<td style="text-align:left">模型内部视觉 Token</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>是否碰解码</strong></td>
+<td style="text-align:left">否（1fps 解码是固定开销）</td>
+<td style="text-align:left"><strong>是（核心战场）</strong></td>
+<td style="text-align:left">否（在解码之后）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>是否需要训练</strong></td>
+<td style="text-align:left">否</td>
+<td style="text-align:left">否（全程免训练）</td>
+<td style="text-align:left">需微调/适配</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>在线耗时瓶颈</strong></td>
+<td style="text-align:left">BLIP 特征提取（99.7%）</td>
+<td style="text-align:left">keyframe 打分 + 并行解码（&lt;5s 全链路）</td>
+<td style="text-align:left">Prefill</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>和 VLM 的耦合</strong></td>
+<td style="text-align:left">完全解耦（前置网关）</td>
+<td style="text-align:left">完全解耦（解码器之上的外挂层）</td>
+<td style="text-align:left">强耦合（改模型）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>可组合性</strong></td>
+<td style="text-align:left">RAPID-Dec 可直接加速 APS 的 1fps 解码</td>
+<td style="text-align:left">目标集可来自任何选帧策略</td>
+<td style="text-align:left">—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>组合建议</strong>：RAPID-Dec 是&quot;正交加速器&quot;，任何选帧方法（APS/AKS/Focus/RAPID-Sel）都能直接挂上去以降低解码成本；RAPID-Sel 则是&quot;零额外解码成本的粗筛&quot;——当你的链路里<strong>没有离线预索引</strong>、需要在线即时选帧时，它只解码 K 个可并行 keyframe 的优势非常明显。</p>
+<hr>
+<h2 id="附：软件工程师专用“概念对照字典”">附：软件工程师专用“概念对照字典”</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">论文算法术语</th>
+<th style="text-align:left">软件工程 / 系统架构等价原型</th>
+<th style="text-align:left">一句话工程直觉</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>RAP / Keyframe</strong></td>
+<td style="text-align:left"><strong>索引的分片边界 / 快照点</strong></td>
+<td style="text-align:left">从 keyframe 起可独立解码，是天然的并行分片点，等价于&quot;从检查点恢复&quot;。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Keyframe Group（GOP）</strong></td>
+<td style="text-align:left"><strong>不可拆分的任务分片单元</strong></td>
+<td style="text-align:left">组内帧有依赖，组间无依赖——分片并行化的最小粒度。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NAL 头部解析（零解码扫描）</strong></td>
+<td style="text-align:left"><strong>读元数据索引 / 谓词下推</strong></td>
+<td style="text-align:left">花几字节读头部，就能在解码前决定哪些帧不用碰；成本 O(包数)。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Eq.1 保留帧集合</strong></td>
+<td style="text-align:left"><strong>保守但正确的过滤谓词</strong></td>
+<td style="text-align:left">不做昂贵的精确依赖追踪，用&quot;带 ref 标志全保留&quot;换简单可证明正确。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>解码序 vs 显示序</strong></td>
+<td style="text-align:left"><strong>拓扑序 vs 展示序</strong></td>
+<td style="text-align:left">截断必须按依赖顺序（dts）而不是展示顺序（pts），否则 B 帧会出错。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>非参考帧跳过</strong></td>
+<td style="text-align:left"><strong>丢弃不可达节点 / 死代码消除</strong></td>
+<td style="text-align:left">不会被任何帧引用的帧、又不是目标 → 解码出来也没人用。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Workload 均衡切分</strong></td>
+<td style="text-align:left"><strong>按工作量而非任务数做负载均衡</strong></td>
+<td style="text-align:left">最慢 worker 决定延迟；按保留帧数前缀和切段，而不是按组数均分。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Thread budget 守恒</strong></td>
+<td style="text-align:left"><strong>线程池预算控制</strong></td>
+<td style="text-align:left">组不够时分给解码器内部多线程，总线程数不超 T。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Keyframe 当候选</strong></td>
+<td style="text-align:left"><strong>免费的分层索引（粗排代表）</strong></td>
+<td style="text-align:left">编码器为压缩效率已在场景切换处插 keyframe，直接复用它做粗筛，不用另跑场景检测。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>D’Hondt 议席分配</strong></td>
+<td style="text-align:left"><strong>按权重的比例配额分配器</strong></td>
+<td style="text-align:left">反复选 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>g</mi></msub><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>g</mi></msub><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p_g/(c_g+1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 最大者，按比例分配又不会全挤进一个桶。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>1 帧/秒组容量上限</strong></td>
+<td style="text-align:left"><strong>速率限制 / 去重配额</strong></td>
+<td style="text-align:left">间距 &lt;1 秒的帧大概率冗余，给单组配额封顶。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span></span></span></span> 均匀/相关预算拆分</strong></td>
+<td style="text-align:left"><strong>保底配额 + 弹性配额</strong></td>
+<td style="text-align:left">一半预算均匀撒满全片保时序覆盖，另一半给 Query 相关的组。</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>与全量解码逐像素一致</strong></td>
+<td style="text-align:left"><strong>幂等的 drop-in replacement</strong></td>
+<td style="text-align:left">无损优化才有最低采纳门槛，可直接替换现有管线的解码模块。</td>
+</tr>
+</tbody>
+</table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E9%95%BF%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 长视频理解</a>
+              <a href="/tags/%E5%85%B3%E9%94%AE%E5%B8%A7%E9%80%89%E6%8B%A9/" rel="tag"># 关键帧选择</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E8%A7%A3%E7%A0%81/" rel="tag"># 视频解码</a>
+              <a href="/tags/RAPID/" rel="tag"># RAPID</a>
+              <a href="/tags/%E7%A0%81%E6%B5%81/" rel="tag"># 码流</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/13/2026CreativeVideoMiningSurvey/" rel="next" title="【深度研究】2026年末创作类视频特征提取与视听语法理解技术全景评估报告">
+                  【深度研究】2026年末创作类视频特征提取与视听语法理解技术全景评估报告 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">720k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">43:39</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
