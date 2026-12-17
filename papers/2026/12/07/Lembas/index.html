@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在做视频 RAG &#x2F; 长视频问答系统时，后端与推理工程会反复撞上一个**&quot;检索到了，却喂不下&quot;的工程尴尬**：  上下文窗口是硬约束：Qwen3-VL 这类 VLM 一次只能&quot;装下&quot;有限 token。一个 1 小时视频按 1 FPS 抽帧，全量喂进去直接超窗口； Top-K 检索的&quot;一视同仁&quot;浪费：传统做法是&quot;检索出最相关的 K">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】给长视频 RAG 的 Token 预算装上“注水算法”：从软件工程视角深度拆解 Lembas 分配式证据调度">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/07/Lembas/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在做视频 RAG &#x2F; 长视频问答系统时，后端与推理工程会反复撞上一个**&quot;检索到了，却喂不下&quot;的工程尴尬**：  上下文窗口是硬约束：Qwen3-VL 这类 VLM 一次只能&quot;装下&quot;有限 token。一个 1 小时视频按 1 FPS 抽帧，全量喂进去直接超窗口； Top-K 检索的&quot;一视同仁&quot;浪费：传统做法是&quot;检索出最相关的 K">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-07T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-07T02:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="RAG">
+<meta property="article:tag" content="token分配">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="系统工程">
+<meta property="article:tag" content="视频检索">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="资源调度">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/07/Lembas/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/07/Lembas/","path":"papers/2026/12/07/Lembas/","title":"【论文分享】给长视频 RAG 的 Token 预算装上“注水算法”：从软件工程视角深度拆解 Lembas 分配式证据调度"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】给长视频 RAG 的 Token 预算装上“注水算法”：从软件工程视角深度拆解 Lembas 分配式证据调度 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">482</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">152</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E6%A0%B8%E5%BF%83%E8%AE%A4%E7%9F%A5%EF%BC%9A%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87%E6%B2%A1%E6%9C%89-%E8%AE%AD%E7%BB%83-%EF%BC%8C%E5%8F%AA%E6%9C%89-%E5%88%86%E9%85%8D"><span class="nav-text">01. 核心认知：这篇论文没有&quot;训练&quot;，只有&quot;分配&quot;</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E9%97%AE%E9%A2%98%E9%87%8D%E8%BF%B0%EF%BC%9A%E4%BB%8E-%E9%80%89%E5%93%AA%E4%BA%9B%E5%B8%A7-%E5%88%B0-%E6%AF%8F%E5%B8%A7%E7%BB%99%E5%A4%9A%E5%B0%91-token"><span class="nav-text">02. 问题重述：从&quot;选哪些帧&quot;到&quot;每帧给多少 token&quot;</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E7%A6%BB%E7%BA%BF%E9%98%B6%E6%AE%B5%E6%8B%86%E8%A7%A3%EF%BC%88%E6%AF%8F%E8%A7%86%E9%A2%91%E4%B8%80%E6%AC%A1-%E6%AF%8F%E6%A8%A1%E5%9E%8B%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%97%A0%E8%AE%AD%E7%BB%83%EF%BC%89"><span class="nav-text">03. 离线阶段拆解（每视频一次 &#x2F; 每模型一次，无训练）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%B8%89%E4%B8%AA%E7%A6%BB%E7%BA%BF%E4%BA%A7%E7%89%A9"><span class="nav-text">3.1 三个离线产物</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-token-%E9%A2%84%E6%8E%92%E5%90%8D%EF%BC%88%E4%BC%AA%E4%BB%A3%E7%A0%81%EF%BC%89"><span class="nav-text">3.2 token 预排名（伪代码）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E6%A0%87%E5%AE%9A%E4%BB%B7%E5%80%BC%E5%87%BD%E6%95%B0-%CF%84%EF%BC%88%E4%BC%AA%E4%BB%A3%E7%A0%81%EF%BC%89"><span class="nav-text">3.3 标定价值函数 τ（伪代码）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-%E6%88%90%E6%9C%AC%E6%A0%B8%E7%AE%97%EF%BC%88%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E6%9C%80%E5%85%B3%E5%BF%83%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%89"><span class="nav-text">3.4 成本核算（软件工程师最关心的问题）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E5%9C%A8%E7%BA%BF%E5%8D%95%E8%BD%AE%EF%BC%9A%E8%BF%AD%E4%BB%A3%E6%B3%A8%E6%B0%B4%E5%88%B0%E5%BA%95%E5%9C%A8%E7%AE%97%E4%BB%80%E4%B9%88"><span class="nav-text">04. 在线单轮：迭代注水到底在算什么</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E6%95%B4%E4%BD%93%E6%B5%81%E7%A8%8B"><span class="nav-text">4.1 整体流程</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E4%BC%98%E5%8C%96%E7%9B%AE%E6%A0%87%EF%BC%88%E8%AE%BA%E6%96%87-Eq-2%EF%BC%89"><span class="nav-text">4.2 优化目标（论文 Eq.2）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%B3%A8%E6%B0%B4%E7%AE%97%E6%B3%95%EF%BC%9A%E6%8A%8A%E5%88%86%E9%85%8D%E5%8F%98%E6%88%90-%E4%BA%8C%E5%88%86%E4%B8%80%E4%B8%AA%E5%8D%95%E4%BB%B7"><span class="nav-text">4.3 注水算法：把分配变成&quot;二分一个单价&quot;</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E8%BF%AD%E4%BB%A3%E6%B3%A8%E6%B0%B4%EF%BC%9A%E8%A7%A3%E5%86%B3-%E9%B8%A1%E7%94%9F%E8%9B%8B-%E7%9A%84%E5%BE%AA%E7%8E%AF%E4%BE%9D%E8%B5%96"><span class="nav-text">4.4 迭代注水：解决&quot;鸡生蛋&quot;的循环依赖</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E4%B8%8E-%E6%8B%8D%E8%84%91%E8%A2%8B%E5%88%86%E9%85%8D-%E8%A7%84%E5%88%99%E7%9A%84%E5%AF%B9%E6%AF%94%EF%BC%88%E8%AE%BA%E6%96%87-Appendix-A-4-%E8%AF%81%E6%98%8E%EF%BC%89"><span class="nav-text">4.5 与&quot;拍脑袋分配&quot;规则的对比（论文 Appendix A.4 证明）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-6-%E6%B1%82%E8%A7%A3%E5%99%A8%E6%80%A7%E8%83%BD%EF%BC%88%E8%AE%BA%E6%96%87%E9%99%84%E5%BD%95-C-2%EF%BC%89"><span class="nav-text">4.6 求解器性能（论文附录 C.2）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E5%A4%9A%E8%BD%AE%E5%AF%B9%E8%AF%9D%EF%BC%9AKV-cache-%E5%A4%8D%E7%94%A8%E7%9A%84%E4%B8%89%E4%B8%AA%E5%B7%A5%E7%A8%8B%E5%86%B3%E7%AD%96"><span class="nav-text">05. 多轮对话：KV cache 复用的三个工程决策</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%B3%E7%AD%96-1%EF%BC%9Atoken-%E6%8E%92%E5%90%8D%E4%B8%8E%E6%9F%A5%E8%AF%A2%E6%97%A0%E5%85%B3%EF%BC%88%E5%89%8D%E9%9D%A2%E5%B0%B1%E5%9F%8B%E5%A5%BD%E7%9A%84%E4%BC%8F%E7%AC%94%EF%BC%89"><span class="nav-text">决策 1：token 排名与查询无关（前面就埋好的伏笔）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%B3%E7%AD%96-2%EF%BC%9A%E7%BC%93%E5%AD%98-%E5%8D%95%E8%B0%83%E8%BF%BD%E5%8A%A0-%EF%BC%8C%E5%8F%AA-prefill-%E5%B7%AE%E9%A2%9D%EF%BC%88%E8%AE%BA%E6%96%87-Eq-9%EF%BC%89"><span class="nav-text">决策 2：缓存&quot;单调追加&quot;，只 prefill 差额（论文 Eq.9）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%B3%E7%AD%96-3%EF%BC%9A%E5%85%8D%E8%B4%B9%E5%80%9F%E7%94%A8%E6%B3%A8%E6%84%8F%E5%8A%9B%EF%BC%88%E8%AE%BA%E6%96%87-Eq-11%EF%BC%89"><span class="nav-text">决策 3：免费借用注意力（论文 Eq.11）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E9%AA%8C%E8%AF%81%E5%A4%8D%E7%94%A8%E6%94%B6%E7%9B%8A"><span class="nav-text">5.1 一个数字验证复用收益</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E8%AF%84%E6%B5%8B%E7%BB%93%E6%9E%9C%E9%80%9F%E8%A7%88"><span class="nav-text">06. 评测结果速览</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%8D%95%E8%BD%AE%EF%BC%88Qwen3-VL-8B%EF%BC%8C%E7%AD%89%E8%AE%A1%E7%AE%97%E9%87%8F%E6%AF%94%E5%87%86%E7%A1%AE%E7%8E%87%EF%BC%89"><span class="nav-text">6.1 单轮（Qwen3-VL-8B，等计算量比准确率）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E5%A4%9A%E8%BD%AE%EF%BC%88MT-Video-Bench%EF%BC%89"><span class="nav-text">6.2 多轮（MT-Video-Bench）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%B6%88%E8%9E%8D%EF%BC%88%E5%93%AA%E4%BA%9B%E8%AE%BE%E8%AE%A1%E7%9C%9F%E6%AD%A3%E6%9C%89%E7%94%A8%EF%BC%89"><span class="nav-text">6.3 消融（哪些设计真正有用）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-4-%E8%AF%9A%E5%AE%9E%E6%8A%AB%E9%9C%B2%E7%9A%84%E5%A4%B1%E8%B4%A5"><span class="nav-text">6.4 诚实披露的失败</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E8%90%BD%E5%9C%B0%E8%BE%B9%E7%95%8C%E4%B8%8E%E9%A3%8E%E9%99%A9%E7%82%B9%EF%BC%88%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E8%A7%86%E8%A7%92%EF%BC%89"><span class="nav-text">07. 落地边界与风险点（软件工程师视角）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E5%80%BC%E5%BE%97%E5%B8%A6%E8%B5%B0%E7%9A%84-5-%E6%9D%A1%E5%B7%A5%E7%A8%8B%E7%9B%B4%E8%A7%89"><span class="nav-text">08. 软件工程师值得带走的 5 条工程直觉</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%80%BB%E7%BB%93"><span class="nav-text">09. 一句话总结</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">152</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">482</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/07/Lembas/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】给长视频 RAG 的 Token 预算装上“注水算法”：从软件工程视角深度拆解 Lembas 分配式证据调度 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】给长视频 RAG 的 Token 预算装上“注水算法”：从软件工程视角深度拆解 Lembas 分配式证据调度
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-07 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-07T10:00:00+08:00">2026-12-07</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>4.9k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>18 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在做视频 RAG / 长视频问答系统时，后端与推理工程会反复撞上一个**&quot;检索到了，却喂不下&quot;的工程尴尬**：</p>
+<ol>
+<li><strong>上下文窗口是硬约束</strong>：Qwen3-VL 这类 VLM 一次只能&quot;装下&quot;有限 token。一个 1 小时视频按 1 FPS 抽帧，全量喂进去直接超窗口；</li>
+<li><strong>Top-K 检索的&quot;一视同仁&quot;浪费</strong>：传统做法是&quot;检索出最相关的 K 帧，每帧按满额 token 喂&quot;。可问题是——<strong>最相关的一帧，可能根本不需要那么多 token 就能看清</strong>；而排名第 20 的一帧，可能恰恰藏着&quot;小物体颜色&quot;这种关键细节，却因为预算被前面的大哥占满而排不进去；</li>
+<li><strong>&quot;选哪些帧&quot;与&quot;每帧给多少 token&quot;被割裂</strong>：现有方法要么只选帧（Top-K、FOCUS）、要么只压缩 token（DyCoke、FrameFusion），很少有人把&quot;预算怎么分&quot;当成一个<strong>真正的资源分配问题</strong>来解。</li>
+</ol>
+<p>针对上面这个&quot;检索到了却喂不下、喂得下却不公平&quot;的工程痛点，<strong>UIUC（伊利诺伊大学厄巴纳-香槟分校）</strong> 提出了一个免训练、即插即用的框架——<strong>Lembas</strong>：</p>
+<blockquote>
+<p><strong>论文题目</strong>：《Efficient Video Retrieval Augmented Generation via Token Allocation》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.32938" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.32938</a> (HTML 版本：<a target="_blank" href="https://arxiv.org/html/2611.32938v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2611.32938v1</a>)<br>
+<strong>作者团队</strong>：Ayush Barik, Fan Lai, Francis Y. Yan（UIUC，系统方向背景）<br>
+<strong>核心战果</strong>：</p>
+</blockquote>
+<blockquote>
+<ul>
+<li><strong>分配式证据调度</strong>：把&quot;每帧/每字幕给几个 token&quot;建模成带预算的凸优化，用**迭代注水算法（iterative water-filling）**求解，有可证明的收敛保证；</li>
+<li><strong>单轮更准</strong>：MLVU / LongVideoBench / Video-MME 三大基准 + Qwen3-VL-8B / InternVL3.5-4B 两个主干全部第一，长视频尤其强（Video-MME 长视频 63.6% → 71.7%，计算量几乎不变）；</li>
+<li><strong>多轮更省</strong>：MT-Video-Bench 上准确率还高 0.3–1.5 个点，计算量却少 1.7–17.3×——靠的是&quot;只 prefill 差额 + 免费借用注意力&quot;的 KV cache 复用；</li>
+<li><strong>求解器本身只要几十毫秒</strong>：3600 帧（1 小时视频）的分配问题 0.26 秒，对比 Gurobi 5 秒、SCIP 600 秒跑不完。</li>
+</ul>
+</blockquote>
+<p>本文立足于 <strong>软件开发工程师与系统架构师</strong> 的视角，跳过梯度推导，把 Lembas 当作&quot;<strong>离线标定 + 在线分配 + 多轮复用</strong>&quot;三件套来拆解：token 预算为什么值得像带宽一样分配、注水算法到底在算什么、多轮对话是怎么靠&quot;单调追加差额&quot;做到复用的，并给出接入视频 RAG 系统的落地建议。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-核心认知：这篇论文没有-训练-，只有-分配">01. 核心认知：这篇论文没有&quot;训练&quot;，只有&quot;分配&quot;</h2>
+<p>在动手拆代码之前，先做一个关键的概念纠偏——<strong>Lembas 全程没有任何训练 / 微调环节</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">是什么</th>
+<th style="text-align:center">有没有训练</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Qwen3-VL / InternVL / SigLIP2 / BGE</td>
+<td style="text-align:left">别人预训练好的<strong>冻结模型</strong></td>
+<td style="text-align:center">❌ 直接下载使用</td>
+</tr>
+<tr>
+<td style="text-align:left">拟合 τ_frame / τ_text</td>
+<td style="text-align:left"><strong>最小二乘拟合 2 个标量</strong>（v(b)=b/(b+τ)）</td>
+<td style="text-align:center">❌ 标定，非训练</td>
+</tr>
+<tr>
+<td style="text-align:left">迭代注水分配</td>
+<td style="text-align:left"><strong>纯数学算法</strong>（二分 + 平均）</td>
+<td style="text-align:center">❌ 连学习都算不上</td>
+</tr>
+<tr>
+<td style="text-align:left">增量 prefill / 注意力精化</td>
+<td style="text-align:left">工程逻辑</td>
+<td style="text-align:center">❌</td>
+</tr>
+</tbody>
+</table>
+<p>论文通篇没有任何梯度下降、没有更新任何模型权重。它像&quot;<strong>在已训练好的模型外面套一个轻量调度器</strong>&quot;——贵重的预训练别人做过了，Lembas 只负责回答一个问题：</p>
+<blockquote>
+<p><strong>在有限的 token 预算下，每个检索出的&quot;证据&quot;（帧 / 字幕）到底该分配多少个 token？</strong></p>
+</blockquote>
+<p>这个定位决定了它<strong>即插即用</strong>：换检索器（嵌入型 RAG / 图型 VideoRAG）、换 VLM 主干都能直接套。下面用&quot;买菜&quot;类比把这个问题讲透，然后进入工程拆解。</p>
+<hr>
+<h2 id="02-问题重述：从-选哪些帧-到-每帧给多少-token">02. 问题重述：从&quot;选哪些帧&quot;到&quot;每帧给多少 token&quot;</h2>
+<blockquote>
+<p>你有 100 块钱（token 预算），菜市场有 30 种菜（检索出的帧），每样买最好的要 300 块，钱不够。</p>
+</blockquote>
+<ul>
+<li><strong>选择 A（Top-K）</strong>：只买 10 样，每样买最好的（10×10=100）——另外 20 样的关键信息全看不到；</li>
+<li><strong>选择 B（均匀采样）</strong>：30 样全买，每样只买 3 块钱的——每样都有，但全是模糊版；</li>
+<li><strong>选择 C（Lembas）</strong>：最要紧的那盘买最好的（10 块），比较要紧的买中档（5 块），次要的买便宜的（1 块）——总账刚好 100 块，<strong>又看得多、又看得清</strong>。</li>
+</ul>
+<p>“每盘菜买几块钱的” = “每帧给几个 token”。<strong>这就是论文的全部问题。</strong></p>
+<p>它为什么比&quot;选哪些帧&quot;更本质？因为<strong>真正稀缺的是 token 预算，不是帧数</strong>。传统 Top-K 把预算等价成&quot;帧数×固定 token&quot;，等于在错误维度上做约束。Lembas 把决策边界移回&quot;预算&quot;本身，所以同一段预算可以在&quot;几帧全细节&quot;和&quot;很多帧各一些细节&quot;之间连续滑动。</p>
+<p>支撑&quot;怎么分最划算&quot;的是两个朴素观察，论文称为<strong>关键洞察</strong>：</p>
+<ol>
+<li><strong>边际收益递减</strong>：一帧已经看清&quot;这是辆红色轿车&quot;后，再多给它 token，新增信息越来越少——所以最相关的帧<strong>不该无限堆</strong>；</li>
+<li><strong>冗余打折</strong>：第 5 帧和第 6 帧画面几乎一样，第 6 帧已经看清了，第 5 帧就给最少的钱——相似证据不该重复买单。</li>
+</ol>
+<p>Lembas 把这两件事<strong>一起</strong>写进一个目标函数，然后用注水算法解出最优账单。</p>
+<hr>
+<h2 id="03-离线阶段拆解（每视频一次-每模型一次，无训练）">03. 离线阶段拆解（每视频一次 / 每模型一次，无训练）</h2>
+<blockquote>
+<p><strong>离线 = 菜市场打烊前，摊主把货准备好（跟谁来买、买什么无关）。</strong></p>
+</blockquote>
+<h3 id="3-1-三个离线产物">3.1 三个离线产物</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">产物</th>
+<th style="text-align:left">做什么</th>
+<th style="text-align:center">频率</th>
+<th style="text-align:left">类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>嵌入索引</strong></td>
+<td style="text-align:left">1 FPS 抽帧 + SigLIP2 / BGE 嵌入 + FAISS 建库</td>
+<td style="text-align:center" rowspan="2">每视频 1 次</td>
+<td style="text-align:left">把菜切好、贴上标签码放上货架</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>token 预排名</strong></td>
+<td style="text-align:left">用 VLM 视觉编码器最后一层注意力（全头求和）给每帧 token 排&quot;值不值得看&quot;的座次</td>
+<td style="text-align:left">标出每道菜哪块最好吃</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>标定价值函数 τ</strong></td>
+<td style="text-align:left">验证集上测&quot;给 N 个 token 能看清几成&quot;曲线，最小二乘拟合 v(b)=b/(b+τ)</td>
+<td style="text-align:center">每模型 1 次</td>
+<td style="text-align:left">标出买 3 块 / 5 块 / 10 块各能吃几成</td>
+</tr>
+</tbody>
+</table>
+<p>三个产物全部<strong>与查询无关</strong>，这是整个框架在线侧能快到毫秒级的总开关。</p>
+<h3 id="3-2-token-预排名（伪代码）">3.2 token 预排名（伪代码）</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">rank_frame_tokens</span>(<span class="params">frame, vlm</span>):</span><br><span class="line">    tokens = patchify(frame)          <span class="comment"># 帧 -&gt; M 个小格子</span></span><br><span class="line">    hidden = vlm.vision_encoder(frame)</span><br><span class="line">    attn = hidden[<span class="string">&quot;last_layer_attention&quot;</span>]     <span class="comment"># (heads, M, M)</span></span><br><span class="line">    <span class="comment"># 每个格子的&quot;被关注度&quot; = 所有头、所有其他格子对它的注意力之和</span></span><br><span class="line">    importance = attn.<span class="built_in">sum</span>(axis=<span class="number">0</span>).<span class="built_in">sum</span>(axis=<span class="number">1</span>) <span class="comment"># -&gt; 长度 M</span></span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">sorted</span>(<span class="built_in">range</span>(M), key=<span class="keyword">lambda</span> j: -importance[j])</span><br></pre></td></tr></table></figure>
+<p>在线时&quot;这帧给 50 个 token&quot;就取 <code>rank[:50]</code> 并按原位置放回；再多给 10 个就取 <code>rank[:60]</code>。<strong>排名固定 → 多轮之间新增 token 只是追加，不会推翻之前的</strong>（§05 展开）。</p>
+<h3 id="3-3-标定价值函数-τ（伪代码）">3.3 标定价值函数 τ（伪代码）</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">calibrate_tau</span>(<span class="params">valid_videos, questions, gt, vlm, token_list=[<span class="number">16</span>,<span class="number">32</span>,<span class="number">64</span>,<span class="number">128</span>,<span class="number">256</span>,<span class="number">512</span>,<span class="number">1024</span>]</span>):</span><br><span class="line">    acc_by_N = &#123;N: [] <span class="keyword">for</span> N <span class="keyword">in</span> token_list&#125;</span><br><span class="line">    <span class="keyword">for</span> video, q, g <span class="keyword">in</span> <span class="built_in">zip</span>(valid_videos, questions, gt):</span><br><span class="line">        frames = sample_frames(video, k=<span class="number">8</span>)</span><br><span class="line">        rank = &#123;f: rank_frame_tokens(f, vlm) <span class="keyword">for</span> f <span class="keyword">in</span> frames&#125;</span><br><span class="line">        <span class="keyword">for</span> N <span class="keyword">in</span> token_list:</span><br><span class="line">            pruned = [keep_top_tokens(f, rank[f], N) <span class="keyword">for</span> f <span class="keyword">in</span> frames]</span><br><span class="line">            acc_by_N[N].append(<span class="built_in">int</span>(vlm(pruned, q) == g))</span><br><span class="line">    curves = [(N, mean(acc_by_N[N])) <span class="keyword">for</span> N <span class="keyword">in</span> token_list]   <span class="comment"># 实测曲线</span></span><br><span class="line">    tau = grid_search(<span class="keyword">lambda</span> t: <span class="built_in">sum</span>((N/(N+t) - acc)**<span class="number">2</span> <span class="keyword">for</span> N, acc <span class="keyword">in</span> curves))</span><br><span class="line">    <span class="keyword">return</span> tau</span><br></pre></td></tr></table></figure>
+<p>拟合出的价值函数是<strong>单参数有理函数</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>v</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mi>b</mi><mrow><mi>b</mi><mo>+</mo><mi>τ</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">v(b) = \frac{b}{b+\tau}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1408em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">b</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<ul>
+<li>b=0 时价值 0，b→∞ 趋近 1，<strong>天生&quot;陡→平&quot;</strong>，正是边际收益递减的形状；</li>
+<li>τ 越大 = 越难饱和（要多给 token 才看清）；论文实测 τ_frame=38、τ_text=13.6，R²&gt;0.85；</li>
+<li><strong>为什么非它不可</strong>：只有这种简单函数才有<strong>闭式边际收益</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>v</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mi>τ</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>b</mi><mo>+</mo><mi>τ</mi><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">v&#x27;(b)=\tau/(b+\tau)^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0019em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7519em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span>，才能推出注水闭式解——模型简单性直接决定了下游求解器能不能做（§04）。</li>
+</ul>
+<h3 id="3-4-成本核算（软件工程师最关心的问题）">3.4 成本核算（软件工程师最关心的问题）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">环节</th>
+<th style="text-align:left">量级</th>
+<th style="text-align:left">谁付</th>
+<th style="text-align:center">频率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">VLM 预训练</td>
+<td style="text-align:left">数百万美元</td>
+<td style="text-align:left">开源社区</td>
+<td style="text-align:center">别人做</td>
+</tr>
+<tr>
+<td style="text-align:left">离线索引 + token 排名</td>
+<td style="text-align:left">每视频秒~分钟级</td>
+<td style="text-align:left" rowspan="3">你</td>
+<td style="text-align:center">每视频 1 次</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>τ 标定</strong></td>
+<td style="text-align:left"><strong>约几美元（7 档 × 数百视频前向）</strong></td>
+<td style="text-align:center"><strong>每模型 1 次</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">在线推理</td>
+<td style="text-align:left">VLM 秒级 + 分配几十毫秒</td>
+<td style="text-align:center">每查询 1 次</td>
+</tr>
+</tbody>
+</table>
+<p><strong>τ 标定是整个系统里几乎可忽略的一笔</strong>：不是训练、没有梯度，只是一次性小规模前向 + 拟合 2 个标量。真正的成本大头在在线推理——所以论文优化的是&quot;同样算力下答得更准&quot;。</p>
+<hr>
+<h2 id="04-在线单轮：迭代注水到底在算什么">04. 在线单轮：迭代注水到底在算什么</h2>
+<h3 id="4-1-整体流程">4.1 整体流程</h3>
+<pre><code class="highlight mermaid">flowchart TD
+    subgraph OFFLINE[&quot;离线（每视频/每模型一次，无训练）&quot;]
+        A[&quot;视频 + 字幕&quot;] --&gt; A1[&quot;1FPS 抽帧 + SigLIP2/BGE 嵌入&quot;]
+        A1 --&gt; A2[&quot;token 预排名&lt;br/&gt;(注意力, 与查询无关)&quot;]
+        A2 --&gt; A3[&quot;标定 τ_frame / τ_text&lt;br/&gt;v(b)=b/(b+τ)&quot;]
+    end
+
+    subgraph ONLINE[&quot;在线单轮（每查询一次，几十毫秒）&quot;]
+        B[&quot;查询 q&quot;] --&gt; B1[&quot;FAISS 检索候选&lt;br/&gt;帧 + 字幕&quot;]
+        B1 --&gt; B2[&quot;相关性打分 r̄ᵢ&lt;br/&gt;(标准化 + softmax, T=0.63)&quot;]
+        B2 --&gt; B3[&quot;迭代注水&lt;br/&gt;Algorithm 1&quot;]
+        A3 --&gt; B3
+        A2 --&gt; B3
+        B3 --&gt; B4[&quot;每项 token 数 b̂ᵢ&quot;]
+        B4 --&gt; B5[&quot;按预排名取 top b̂ᵢ token&lt;br/&gt;按时间序组装上下文&quot;]
+        B5 --&gt; B6[&quot;VLM 推理 -&gt; 答案&quot;]
+    end
+
+    OFFLINE --&gt; ONLINE</code></pre>
+<h3 id="4-2-优化目标（论文-Eq-2）">4.2 优化目标（论文 Eq.2）</h3>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mi mathvariant="bold">b</mi></munder><mtext> </mtext><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi mathvariant="script">F</mi></mrow></munder><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>q</mi><mo separator="true">,</mo><mi mathvariant="bold">b</mi><mo stretchy="false">)</mo><mtext> </mtext><mi>v</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mi>β</mi><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi mathvariant="script">S</mi></mrow></munder><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>q</mi><mo separator="true">,</mo><mi mathvariant="bold">b</mi><mo stretchy="false">)</mo><mtext> </mtext><mi>v</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mspace width="1em"/><mtext>s.t.</mtext><mspace width="1em"/><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>b</mi><mi>i</mi></msub><mo>≤</mo><mi>B</mi></mrow><annotation encoding="application/x-tex">\max_{\mathbf b}\ \sum_{i\in\mathcal F} r_i(q,\mathbf b)\,v(b_i)+\beta\sum_{i\in\mathcal S} r_i(q,\mathbf b)\,v(b_i)\quad\text{s.t.}\quad \sum_i b_i\le B
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.3717em;vertical-align:-1.3217em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.3479em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathbf mtight">b</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7521em;"><span></span></span></span></span></span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord mathcal mtight" style="margin-right:0.0993em;">F</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3717em;vertical-align:-1.3217em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord mathcal mtight" style="margin-right:0.075em;">S</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:1em;"></span><span class="mord text"><span class="mord">s.t.</span></span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span></span></p>
+<p>三个设计各自对应一个工程直觉：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">目标里的项</th>
+<th style="text-align:left">是什么</th>
+<th style="text-align:left">工程直觉</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo>=</mo><msub><mi>b</mi><mi>i</mi></msub><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>i</mi></msub><mo>+</mo><msub><mi>τ</mi><mi>i</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">v(b_i)=b_i/(b_i+\tau_i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></td>
+<td style="text-align:left">给 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">b_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 个 token 保留几成价值</td>
+<td style="text-align:left">边际收益递减</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>q</mi><mo separator="true">,</mo><mi mathvariant="bold">b</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>q</mi><mo stretchy="false">)</mo><mo>−</mo><mi>η</mi><msub><mo>∑</mo><mi>j</mi></msub><msub><mi>s</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mtext> </mtext><mi>v</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>j</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">r_i(q,\mathbf b)=r_i(q)-\eta\sum_j s_{ij}\,v(b_j)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1858em;vertical-align:-0.4358em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></td>
+<td style="text-align:left">相似项已拿到 token，就给我打折</td>
+<td style="text-align:left">冗余惩罚（去重）</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub><mo>≤</mo><mi>B</mi></mrow><annotation encoding="application/x-tex">\sum_i b_i\le B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0497em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span></td>
+<td style="text-align:left">帧 + 字幕共享预算，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi></mrow><annotation encoding="application/x-tex">\beta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span> 平衡模态</td>
+<td style="text-align:left">单一全局约束</td>
+</tr>
+</tbody>
+</table>
+<p>注意最后一行：<strong>帧和字幕共用同一个预算</strong>，这是一个&quot;多模态联合调度&quot;的工程决定——不把预算切成&quot;帧用一半、字幕用一半&quot;，而是让它们竞争，让算法自己决定怎么分最赚。</p>
+<h3 id="4-3-注水算法：把分配变成-二分一个单价">4.3 注水算法：把分配变成&quot;二分一个单价&quot;</h3>
+<p>关键观察：<strong>在最优解里，所有&quot;部分分配&quot;的项，每个 token 的边际收益必须相等</strong>（都等于 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span>）。否则把 token 从边际收益低的地方挪到高的地方，总价值还能涨——这是经济学里&quot;边际收益 = 边际成本&quot;的标准结论，在这里 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 就是<strong>每个 token 的单价</strong>。</p>
+<p>对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mi>b</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>b</mi><mo>+</mo><mi>τ</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">v(b)=b/(b+\tau)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span></span>，边际收益 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>v</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mi>τ</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>b</mi><mo>+</mo><mi>τ</mi><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">v&#x27;(b)=\tau/(b+\tau)^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0019em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7519em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span>。令 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mi>i</mi></msub><mi>τ</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>i</mi></msub><mo>+</mo><mi>τ</mi><msup><mo stretchy="false">)</mo><mn>2</mn></msup><mo>=</mo><mi>λ</mi></mrow><annotation encoding="application/x-tex">r_i\tau/(b_i+\tau)^2=\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mord">/</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 解出：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>b</mi><mi>i</mi></msub><mo>=</mo><msubsup><mrow><mo fence="true">[</mo><msqrt><mfrac><mrow><msub><mi>r</mi><mi>i</mi></msub><msub><mi>τ</mi><mi>i</mi></msub></mrow><mi>λ</mi></mfrac></msqrt><mo>−</mo><msub><mi>τ</mi><mi>i</mi></msub><mo fence="true">]</mo></mrow><mn>0</mn><msubsup><mi>b</mi><mi>i</mi><mi>max</mi><mo>⁡</mo></msubsup></msubsup></mrow><annotation encoding="application/x-tex">b_i=\left[\sqrt{\frac{r_i\tau_i}{\lambda}}-\tau_i\right]_{0}^{b_i^{\max}}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.8143em;vertical-align:-0.9997em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">[</span></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.5447em;"><span class="svg-align" style="top:-4.4em;"><span class="pstrut" style="height:4.4em;"></span><span class="mord" style="padding-left:1em;"><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.1076em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">λ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span><span style="top:-3.5047em;"><span class="pstrut" style="height:4.4em;"></span><span class="hide-tail" style="min-width:1.02em;height:2.48em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="2.48em" viewBox="0 0 400000 2592" preserveAspectRatio="xMinYMin slice"><path d="M424,2478
+c-1.3,-0.7,-38.5,-172,-111.5,-514c-73,-342,-109.8,-513.3,-110.5,-514
+c0,-2,-10.7,14.3,-32,49c-4.7,7.3,-9.8,15.7,-15.5,25c-5.7,9.3,-9.8,16,-12.5,20
+s-5,7,-5,7c-4,-3.3,-8.3,-7.7,-13,-13s-13,-13,-13,-13s76,-122,76,-122s77,-121,77,-121
+s209,968,209,968c0,-2,84.7,-361.7,254,-1079c169.3,-717.3,254.7,-1077.7,256,-1081
+l0 -0c4,-6.7,10,-10,18,-10 H400000
+v40H1014.6
+s-87.3,378.7,-272.6,1166c-185.3,787.3,-279.3,1182.3,-282,1185
+c-2,6,-10,9,-24,9
+c-8,0,-12,-0.7,-12,-2z M1001 80
+h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8953em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">]</span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8145em;"><span style="top:-1.7003em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">0</span></span></span></span><span style="top:-3.9976em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7385em;"><span style="top:-2.214em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-2.931em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.286em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9997em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p><strong>单个标量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 同时决定两件事</strong>：</p>
+<ul>
+<li><strong>选谁</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mi>i</mi></msub><mo>≤</mo><mi>λ</mi><msub><mi>τ</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">r_i\le\lambda\tau_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.786em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord mathnormal">λ</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 的项买不起，直接不给 token；</li>
+<li><strong>买多少</strong>：token 数随相关性<strong>平方根</strong>增长（而不是成正比）。</li>
+</ul>
+<p>总分配量随 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 单调递减 → <strong>对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 做二分</strong>，找到恰好花完预算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> 的单价。复杂度 O(候选数 × 二分步数)，秒级内搞定。</p>
+<h3 id="4-4-迭代注水：解决-鸡生蛋-的循环依赖">4.4 迭代注水：解决&quot;鸡生蛋&quot;的循环依赖</h3>
+<p>去冗余后的相关性依赖分配，分配又依赖相关性——循环依赖。解法是 <strong>Frank–Wolfe 迭代</strong>（论文 Algorithm 1，L=20 轮）：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">iterative_water_filling</span>(<span class="params">items, B, eta, L</span>):</span><br><span class="line">    z_bar = [<span class="number">0.0</span>] * <span class="built_in">len</span>(items)                 <span class="comment"># token 价值, 初始为 0</span></span><br><span class="line">    <span class="keyword">for</span> ell <span class="keyword">in</span> <span class="built_in">range</span>(<span class="number">1</span>, L + <span class="number">1</span>):</span><br><span class="line">        <span class="comment"># 1) 折价相关性 = 目标函数梯度: r̃ = r̄ − 2η·S·z̄</span></span><br><span class="line">        r_tilde = [r_bar[i] - <span class="number">2.0</span>*eta*<span class="built_in">sum</span>(S[i][j]*z_bar[j] <span class="keyword">for</span> j <span class="keyword">in</span> <span class="built_in">range</span>(<span class="built_in">len</span>(items)))</span><br><span class="line">                   <span class="keyword">for</span> i <span class="keyword">in</span> <span class="built_in">range</span>(<span class="built_in">len</span>(items))]</span><br><span class="line">        <span class="comment"># 2) 固定相关性, 跑一次注水 -&gt; 本轮最优分配</span></span><br><span class="line">        b_star = water_filling(r_tilde, taus, b_maxs, B)</span><br><span class="line">        <span class="comment"># 3) 递减步长做平均: γ = 2/(ℓ+1), 避免每轮直接跳过头</span></span><br><span class="line">        gamma = <span class="number">2.0</span> / (ell + <span class="number">1</span>)</span><br><span class="line">        z_bar = [(<span class="number">1</span>-gamma)*z + gamma*v(bi, tau) <span class="keyword">for</span> z, bi, tau <span class="keyword">in</span> <span class="built_in">zip</span>(z_bar, b_star, taus)]</span><br><span class="line">    <span class="keyword">return</span> [floor(v_inv(z, tau)) <span class="keyword">for</span> z, tau <span class="keyword">in</span> <span class="built_in">zip</span>(z_bar, taus)]   <span class="comment"># 反解 + 向下取整</span></span><br></pre></td></tr></table></figure>
+<p>三个工程细节值得带走：</p>
+<ol>
+<li><strong>第一轮就是标准注水</strong>（γ=1 全量采纳），后续轮次才逐步修正冗余；</li>
+<li><strong>直接用每轮最优会&quot;过冲&quot;</strong>（overcorrect），所以用 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi mathvariant="normal">ℓ</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">2/(\ell+1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2/</span><span class="mopen">(</span><span class="mord">ℓ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 的递减步长做平均——这是 Frank–Wolfe 的经典收手动作；</li>
+<li><strong>收敛有证明</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ℓ</mi></mrow><annotation encoding="application/x-tex">\ell</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">ℓ</span></span></span></span> 轮后与全局最优的差距 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mfrac><mrow><mn>4</mn><mi>η</mi><msub><mi>σ</mi><mi>max</mi><mo>⁡</mo></msub><msup><mi>D</mi><mn>2</mn></msup></mrow><mrow><mi mathvariant="normal">ℓ</mi><mo>+</mo><mn>2</mn></mrow></mfrac><mo>=</mo><mi>O</mi><mo stretchy="false">(</mo><mn>1</mn><mi mathvariant="normal">/</mi><mi mathvariant="normal">ℓ</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\le \frac{4\eta\sigma_{\max}D^2}{\ell+2}=O(1/\ell)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.4734em;vertical-align:-0.4033em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.07em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">ℓ</span><span class="mbin mtight">+</span><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4461em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">4</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">η</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:-0.0359em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.931em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4033em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1/</span><span class="mord">ℓ</span><span class="mclose">)</span></span></span></span>。</li>
+</ol>
+<h3 id="4-5-与-拍脑袋分配-规则的对比（论文-Appendix-A-4-证明）">4.5 与&quot;拍脑袋分配&quot;规则的对比（论文 Appendix A.4 证明）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">规则</th>
+<th style="text-align:left">做法</th>
+<th style="text-align:left">问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">比例分配（QuoTA 风格）</td>
+<td style="text-align:left">token 数 ∝ 相关性</td>
+<td style="text-align:left">最相关帧价值已饱和还继续堆，浪费</td>
+</tr>
+<tr>
+<td style="text-align:left">档位分配（Q-Frame 风格）</td>
+<td style="text-align:left">同档内 token 数相同</td>
+<td style="text-align:left">忽略档内相关性差异</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>注水分配（Lembas）</strong></td>
+<td style="text-align:left">所有项边际收益相等</td>
+<td style="text-align:left"><strong>唯一最优解</strong></td>
+</tr>
+</tbody>
+</table>
+<p>论文用买菜比喻直白点破：比例分配会在&quot;你已经看清这是盘红烧肉&quot;之后还继续加钱；注水分配在最优处<strong>所有被选中的盘子边际收益相等</strong>——没有一分钱是冤枉的。</p>
+<h3 id="4-6-求解器性能（论文附录-C-2）">4.6 求解器性能（论文附录 C.2）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">候选帧数</th>
+<th style="text-align:center">30</th>
+<th style="text-align:center">120</th>
+<th style="text-align:center">420</th>
+<th style="text-align:center">1,800</th>
+<th style="text-align:center">3,600</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Lembas 迭代注水</strong></td>
+<td style="text-align:center">6ms</td>
+<td style="text-align:center">9ms</td>
+<td style="text-align:center">25ms</td>
+<td style="text-align:center">132ms</td>
+<td style="text-align:center"><strong>256ms</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">Gurobi（整数求解器）</td>
+<td style="text-align:center">38ms</td>
+<td style="text-align:center">89ms</td>
+<td style="text-align:center">557ms</td>
+<td style="text-align:center">3.0s</td>
+<td style="text-align:center"><strong>5.0s</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">SCIP</td>
+<td style="text-align:center">1.9s</td>
+<td style="text-align:center">9.7s</td>
+<td style="text-align:center">51.7s</td>
+</tr>
+</tbody>
+</table>
+<p>3600 帧 = 1 小时视频 @1FPS。<strong>0.26 秒 vs VLM 推理的数秒级，不到 1/10，可忽略。</strong> 而目标值还和 Gurobi 的整数最优解精确到三位小数一致——连续松弛 + 向下取整的误差可以忽略。</p>
+<hr>
+<h2 id="05-多轮对话：KV-cache-复用的三个工程决策">05. 多轮对话：KV cache 复用的三个工程决策</h2>
+<p>多轮场景的难点：<strong>同一帧在不同轮次可能被分到不同数量的 token，那已算好的 KV cache 怎么复用？</strong></p>
+<p>论文的答案拆开是三个环环相扣的工程决策：</p>
+<h3 id="决策-1：token-排名与查询无关（前面就埋好的伏笔）">决策 1：token 排名与查询无关（前面就埋好的伏笔）</h3>
+<p>因为排名是离线固定的，“前 50 永远前 50”——第 t 轮想给 60 个，只需要知道&quot;我已有 50 个，再补 10 个&quot;。<strong>如果排名依赖查询，复用无从谈起。</strong> 这是一个&quot;为复用而生的数据结构设计&quot;。</p>
+<h3 id="决策-2：缓存-单调追加-，只-prefill-差额（论文-Eq-9）">决策 2：缓存&quot;单调追加&quot;，只 prefill 差额（论文 Eq.9）</h3>
+<p>设 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>b</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">b_i^{(t)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span></span></span></span> 为第 t 轮给项 i 的 token 数，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>c</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">c_i^{(t-1)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span></span></span></span> 为已在 KV cache 中的 token 数：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>p</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mtext> </mtext><msubsup><mi>b</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>−</mo><msubsup><mi>c</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msubsup><mi>c</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><msubsup><mi>c</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo separator="true">,</mo><mtext> </mtext><msubsup><mi>b</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p_i^{(t)}=\max(0,\,b_i^{(t)}-c_i^{(t-1)}),\qquad c_i^{(t)}=\max(c_i^{(t-1)},\,b_i^{(t)})
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></p>
+<ul>
+<li>只 prefill <strong>差额</strong>；</li>
+<li>cache <strong>只增不减</strong>（单调）；</li>
+<li>新 token <strong>追加到上下文末尾，而不是插入中间</strong>——插入会作废后面所有 KV cache 条目（顺序依赖）。</li>
+</ul>
+<p>这套&quot;单调 + 差额 + 追加&quot;换来一个干净的不变量：<strong>每个 token 至多被 prefill 一次</strong>（论文 Eq.10：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>t</mi></msub><msub><mo>∑</mo><mi>i</mi></msub><msubsup><mi>p</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>=</mo><msub><mo>∑</mo><mi>i</mi></msub><msubsup><mi>c</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>≤</mo><msub><mo>∑</mo><mi>i</mi></msub><msubsup><mi>b</mi><mi>i</mi><mi>max</mi><mo>⁡</mo></msubsup></mrow><annotation encoding="application/x-tex">\sum_t\sum_i p_i^{(t)}=\sum_i c_i^{(T)}\le\sum_i b_i^{\max}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3445em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1308em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3445em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0497em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4413em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2587em;"><span></span></span></span></span></span></span></span></span></span>）。</p>
+<h3 id="决策-3：免费借用注意力（论文-Eq-11）">决策 3：免费借用注意力（论文 Eq.11）</h3>
+<p>反正每轮查询 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>q</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">q_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 必须 prefill，那就&quot;白拿&quot;它产生的注意力——查询 token 对每个已缓存项的关注度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>a</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">a_i^{(t)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span></span></span></span>（零额外推理成本）：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mover accent="true"><mi>r</mi><mo>^</mo></mover><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>=</mo><msub><mi>α</mi><mi>t</mi></msub><mtext> </mtext><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><msub><mi>q</mi><mi>t</mi></msub><msup><mo stretchy="false">)</mo><mrow><mn>1</mn><mo>−</mo><mi>ω</mi></mrow></msup><mtext> </mtext><mo stretchy="false">(</mo><msubsup><mi>a</mi><mi>i</mi><mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></mrow></msubsup><msup><mo stretchy="false">)</mo><mi>ω</mi></msup><mspace width="1em"/><mo stretchy="false">(</mo><mi>ω</mi><mo>=</mo><mn>0.5</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat r_i^{(t)}=\alpha_t\,r_i(q_t)^{1-\omega}\,(a_i^{(t)})^{\omega}\quad(\omega=0.5)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.3217em;vertical-align:-0.2769em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0037em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">ω</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4231em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">t</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2769em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">ω</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:1em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">ω</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">0.5</span><span class="mclose">)</span></span></span></span></span></p>
+<p>只重排<strong>已见过</strong>的证据，没见过的不动；只改相关性，不改已标定的价值函数。这是&quot;顺带捞中间产物&quot;的经典工程手法——类似多向量检索里&quot;从 argmax 顺带捞坐标&quot;。</p>
+<h3 id="5-1-一个数字验证复用收益">5.1 一个数字验证复用收益</h3>
+<p>跑我的参考实现（严格按 Algorithm 1），预算 300：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">第 1 轮 prefill: 298 个 token   ← 全量</span><br><span class="line">第 2 轮 prefill: 只有 14 个    ← 只补差额, 复用 95%</span><br></pre></td></tr></table></figure>
+<p>多轮消融（论文 Table 3）：去掉增量分配 → 计算 275→687 TFLOPs（2.5×）；去掉注意力精化 → 准确率 −1.1。<strong>增量分配是省计算的主力，注意力精化是提准确率的主力。</strong></p>
+<hr>
+<h2 id="06-评测结果速览">06. 评测结果速览</h2>
+<h3 id="6-1-单轮（Qwen3-VL-8B，等计算量比准确率）">6.1 单轮（Qwen3-VL-8B，等计算量比准确率）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方法</th>
+<th style="text-align:center">MLVU</th>
+<th style="text-align:center">LVB</th>
+<th style="text-align:center">Video-MME 总</th>
+<th style="text-align:center">Video-MME 长</th>
+<th style="text-align:center">TFLOPs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Top-K</td>
+<td style="text-align:center">75.9</td>
+<td style="text-align:center">64.0</td>
+<td style="text-align:center">73.1</td>
+<td style="text-align:center">63.6</td>
+<td style="text-align:center">~230</td>
+</tr>
+<tr>
+<td style="text-align:left">QuoTA</td>
+<td style="text-align:center">77.2</td>
+<td style="text-align:center">66.6</td>
+<td style="text-align:center">74.4</td>
+<td style="text-align:center">65.4</td>
+<td style="text-align:center"><strong>647~781</strong>（贵 2.8–3.4×）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Lembas</strong></td>
+<td style="text-align:center"><strong>78.1</strong></td>
+<td style="text-align:center"><strong>66.6</strong></td>
+<td style="text-align:center"><strong>77.3</strong></td>
+<td style="text-align:center"><strong>71.7</strong></td>
+<td style="text-align:center">~232</td>
+</tr>
+</tbody>
+</table>
+<p>长视频收益最大（63.6→71.7，计算量几乎不变）；QuoTA 靠 3 倍计算换准度，在&quot;等算力&quot;规则下被 Lembas 击败——这正是论文强调<strong>成本必须和效果一起看</strong>的原因。</p>
+<h3 id="6-2-多轮（MT-Video-Bench）">6.2 多轮（MT-Video-Bench）</h3>
+<p>准确率高 0.3–1.5 个点，TFLOPs 少 1.7–17.3×。</p>
+<h3 id="6-3-消融（哪些设计真正有用）">6.3 消融（哪些设计真正有用）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">去掉的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">字幕分配（β）</td>
+<td style="text-align:left">准确率 −3.6（长视频 −7.3）</td>
+</tr>
+<tr>
+<td style="text-align:left">去冗余项（η·S）</td>
+<td style="text-align:left">准确率 −0.7</td>
+</tr>
+<tr>
+<td style="text-align:left">注水 → 比例分配</td>
+<td style="text-align:left">准确率 −1.2</td>
+</tr>
+<tr>
+<td style="text-align:left">增量分配</td>
+<td style="text-align:left">TFLOPs ×2.5</td>
+</tr>
+<tr>
+<td style="text-align:left">注意力精化</td>
+<td style="text-align:left">准确率 −1.1</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-4-诚实披露的失败">6.4 诚实披露的失败</h3>
+<p>集成 VideoRAG 时 LVB 上准确率 <strong>−0.7</strong> 个点——论文直接写了。写技术文档/做选型报告时把负面结果一起写，比只报喜有说服力得多。</p>
+<hr>
+<h2 id="07-落地边界与风险点（软件工程师视角）">07. 落地边界与风险点（软件工程师视角）</h2>
+<ol>
+<li><strong>τ 是按模型标定的</strong>：换 VLM 主干要重跑一次标定（几美元成本）；τ 偏了影响的是准确率小幅下滑（附录 C.3 敏感性：±1 点内），不是灾难；</li>
+<li><strong>τ 依赖离线验证集分布</strong>：垂直领域（监控 / 工业）建议用自域验证集重标定，或照论文&quot;低谷期用线上反馈重拟合&quot;做运维闭环；</li>
+<li><strong>多轮复用依赖 serving 系统默认保留 KV cache</strong>：部署如果不保留 cache，增量分配的意义归零（论文明说了这一前提）；</li>
+<li><strong>收敛保证 O(1/ℓ) 是对连续松弛的</strong>：向下取整每项最多丢 1 个 token，论文实测误差三位小数内，无严格证明但经验上可忽略；</li>
+<li><strong>注意力精化只覆盖已缓存项</strong>：新证据拿不到注意力信号，靠 α_t 归一化&quot;保总量&quot;，是一个启发式折中。</li>
+</ol>
+<hr>
+<h2 id="08-软件工程师值得带走的-5-条工程直觉">08. 软件工程师值得带走的 5 条工程直觉</h2>
+<ol>
+<li><strong>把决策移到真正的约束上</strong>：约束是 token 预算不是帧数，就把问题从&quot;选哪些帧&quot;重写成&quot;分配多少 token&quot;。<strong>在错误的维度上优化，再调参也没用。</strong></li>
+<li><strong>模型简单性决定系统可行性</strong>：单参数有理函数 v=b/(b+τ) 带来闭式边际收益，才能推出注水闭式解、让求解器只有几十行代码、毫秒级。<strong>选模型时就要想清楚它下游要做什么操作。</strong></li>
+<li><strong>能离线做的一次都不在线做</strong>：嵌入、token 排名、τ 标定全挪到&quot;每视频/每模型一次&quot;，在线只剩几十毫秒的数学算法——<strong>架构决策（token 排位与查询无关）解锁了整个在线侧和复用性。</strong></li>
+<li><strong>循环依赖靠&quot;迭代 + 递减步长&quot;打破</strong>：相关性依赖分配、分配依赖相关性，用&quot;固定一个、优化另一个、每轮平均（γ=2/(ℓ+1)）&quot;解决，直接跳每轮最优会过冲。<strong>这是任何自洽优化的通用解法。</strong></li>
+<li><strong>&quot;价格&quot;是最优分配的浓缩表达</strong>：一个标量 λ 同时决定&quot;选谁&quot;和&quot;买多少&quot;，再二分 λ 找恰好花完预算的值——<strong>把复杂多变量分配化简为二分一个标量</strong>，网络系统几十年的成熟范式。</li>
+</ol>
+<hr>
+<h2 id="09-一句话总结">09. 一句话总结</h2>
+<p>Lembas 证明了一件工程命题：<strong>视频 RAG 的 token 预算可以像带宽一样被公平而最优地分配。</strong> 只要把&quot;检索到的每个证据值多少钱&quot;建模成凹价值函数（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>=</mo><mi>b</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>b</mi><mo>+</mo><mi>τ</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">v=b/(b+\tau)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span></span>）、把冗余做成相似度惩罚、再用迭代注水（所有项边际收益相等）解出账单，就能在<strong>计算量几乎不变</strong>的前提下把长视频准确率抬上去（长视频 63.6%→71.7%）；多轮对话靠&quot;排名与查询无关 + 单调追加差额 + 免费借注意力&quot;三个工程决策，实现 <strong>1.7–17.3× 的算力节省</strong>。它没有任何训练、不修改任何权重——是一份&quot;<strong>给冻结模型套一个最优调度器</strong>&quot;的教科书级参考实现。</p>
+<blockquote>
+<p><strong>配套可运行参考实现</strong>：<code>docs/lembas-paper/lembas_reference.py</code>（严格按论文 Algorithm 1 + §3.2/§3.4 + §B.1 超参数逐行翻译，含 <code>fit_tau</code> 标定、<code>iterative_water_filling</code> 分配、<code>multi_turn</code> 增量复用的完整演示），配合 <code>docs/lembas-paper/lembas-workflow.md</code> 流程图阅读效果更佳。</p>
+</blockquote>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/RAG/" rel="tag"># RAG</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E6%A3%80%E7%B4%A2/" rel="tag"># 视频检索</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E7%A8%8B/" rel="tag"># 系统工程</a>
+              <a href="/tags/%E8%B5%84%E6%BA%90%E8%B0%83%E5%BA%A6/" rel="tag"># 资源调度</a>
+              <a href="/tags/token%E5%88%86%E9%85%8D/" rel="tag"># token分配</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/07/OmniEVIE/" rel="prev" title="【论文分享】一段 9472 字节的“三视图”记录承载百万级检索：从软件工程视角深度拆解腾讯 OmniEVIE 多向量压缩索引与三段式检索漏斗">
+                  <i class="fa fa-angle-left"></i> 【论文分享】一段 9472 字节的“三视图”记录承载百万级检索：从软件工程视角深度拆解腾讯 OmniEVIE 多向量压缩索引与三段式检索漏斗
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/06/IntentFlow/" rel="next" title="【论文分享】百亿底库冻结、1秒实时响应与意图状态机：从软件工程视角深度拆解小红书多模态搜索系统 IntentFlow">
+                  【论文分享】百亿底库冻结、1秒实时响应与意图状态机：从软件工程视角深度拆解小红书多模态搜索系统 IntentFlow <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">738k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">44:43</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
