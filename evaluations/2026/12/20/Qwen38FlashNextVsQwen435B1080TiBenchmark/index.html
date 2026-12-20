@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在老牌 Pascal 架构的 GTX 1080Ti（11GB，sm_61）上用 Strata 跑 256K 上下文 的新一代稀疏 MoE 大模型，到底能不能打？这一轮我围绕两款主力本地模型——Qwen3.8-Flash-Next（IQ3_S &#x2F; IQ3_XXS，4×1080Ti） 与 Qwen4-35B-A3B-Unbound-v1.4（IQ4_XS + Q8_0 PLE，2×1080Ti）——做">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【性能评测】Qwen3.8-Flash-Next 与 Qwen4-35B-A3B 在 GTX 1080Ti 上的 Strata 0.2.34 调优与智力横评">
+<meta property="og:url" content="https://lewlh.github.io/evaluations/2026/12/20/Qwen38FlashNextVsQwen435B1080TiBenchmark/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在老牌 Pascal 架构的 GTX 1080Ti（11GB，sm_61）上用 Strata 跑 256K 上下文 的新一代稀疏 MoE 大模型，到底能不能打？这一轮我围绕两款主力本地模型——Qwen3.8-Flash-Next（IQ3_S &#x2F; IQ3_XXS，4×1080Ti） 与 Qwen4-35B-A3B-Unbound-v1.4（IQ4_XS + Q8_0 PLE，2×1080Ti）——做">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-20T09:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-20T09:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="1080Ti">
+<meta property="article:tag" content="Pascal">
+<meta property="article:tag" content="Qwen3.8-Flash-Next">
+<meta property="article:tag" content="Qwen4-35B-A3B">
+<meta property="article:tag" content="Strata">
+<meta property="article:tag" content="大模型部署">
+<meta property="article:tag" content="性能测试">
+<meta property="article:tag" content="性能评测">
+<meta property="article:tag" content="硬件实测">
+<meta property="article:tag" content="量化">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/evaluations/2026/12/20/Qwen38FlashNextVsQwen435B1080TiBenchmark/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/evaluations/2026/12/20/Qwen38FlashNextVsQwen435B1080TiBenchmark/","path":"evaluations/2026/12/20/Qwen38FlashNextVsQwen435B1080TiBenchmark/","title":"【性能评测】Qwen3.8-Flash-Next 与 Qwen4-35B-A3B 在 GTX 1080Ti 上的 Strata 0.2.34 调优与智力横评"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【性能评测】Qwen3.8-Flash-Next 与 Qwen4-35B-A3B 在 GTX 1080Ti 上的 Strata 0.2.34 调优与智力横评 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">500</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">158</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%A2%AB%E6%B5%8B%E6%A8%A1%E5%9E%8B%E4%B8%8E%E6%B5%8B%E8%AF%95%E7%9B%AE%E6%A0%87"><span class="nav-text">1. 被测模型与测试目标</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E6%B5%8B%E8%AF%95%E7%8E%AF%E5%A2%83%E4%B8%8E%E6%96%B9%E6%A1%88"><span class="nav-text">2. 测试环境与方案</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E6%80%A7%E8%83%BD%E8%B0%83%E4%BC%98%E4%B8%8E%E4%B8%89%E5%A4%A7%E5%9D%91%E4%BD%8D%E5%A4%8D%E7%9B%98"><span class="nav-text">3. 性能调优与三大坑位复盘</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%B8%BA%E4%BB%80%E4%B9%88-IQ3-XXS-%E7%94%A8-0-2-33-cuda12-gtx1080ti-%E5%8F%8D%E8%80%8C%E4%BB%8E-40-tok-s-%E8%B7%8C%E5%88%B0-19-24-tok-s%EF%BC%9F"><span class="nav-text">3.1 为什么 IQ3_XXS 用 0.2.33-cuda12-gtx1080ti 反而从 40+ tok&#x2F;s 跌到 19~24 tok&#x2F;s？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E6%B6%88%E8%9E%8D%E7%89%88-IQ3-S-%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E4%BC%9A%E6%8B%92%E7%AD%94%EF%BC%9F"><span class="nav-text">3.2 消融版 IQ3_S 为什么还会拒答？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E5%85%B6%E5%AE%83%E5%B7%A5%E7%A8%8B%E5%9D%91%E4%BD%8D%E4%B8%8E%E5%8F%96%E8%88%8D"><span class="nav-text">3.3 其它工程坑位与取舍</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%80%9F%E5%BA%A6%E4%B8%8E%E9%95%BF%E4%B8%8A%E4%B8%8B%E6%96%87%E5%AE%9E%E6%B5%8B%E7%BB%93%E6%9E%9C"><span class="nav-text">4. 速度与长上下文实测结果</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-Qwen3-8-Flash-Next-IQ3-S-256K-%E4%B8%8A%E4%B8%8B%E6%96%87%E7%AA%97%E5%8F%A3%E5%8E%8B%E6%B5%8B%EF%BC%884%C3%971080Ti%EF%BC%89"><span class="nav-text">4.1 Qwen3.8-Flash-Next (IQ3_S) 256K 上下文窗口压测（4×1080Ti）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-Qwen3-8-Flash-Next-IQ3-XXS-%E4%B8%89%E7%89%88%E9%95%9C%E5%83%8F%E5%90%8C%E5%8F%A3%E5%BE%84%E6%A8%AA%E8%AF%84%EF%BC%884%C3%971080Ti%EF%BC%89"><span class="nav-text">4.2 Qwen3.8-Flash-Next (IQ3_XXS) 三版镜像同口径横评（4×1080Ti）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-Qwen4-35B-A3B-Unbound-v1-4-%E5%8D%87%E7%BA%A7%E6%A8%AA%E8%AF%84%EF%BC%882%C3%971080Ti%EF%BC%89"><span class="nav-text">4.3 Qwen4-35B-A3B-Unbound-v1.4 升级横评（2×1080Ti）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-22-%E9%A2%98%E5%AE%A2%E8%A7%82%E6%99%BA%E5%8A%9B%E8%AF%84%E6%B5%8B%E4%B8%8E%E4%BA%91%E7%AB%AF%E6%A8%A1%E5%9E%8B%E5%B7%AE%E8%B7%9D%E8%AF%84%E4%BC%B0"><span class="nav-text">5. 22 题客观智力评测与云端模型差距评估</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E4%B8%A4%E6%AC%BE%E6%9C%AC%E5%9C%B0%E6%A8%A1%E5%9E%8B%E5%AE%9E%E6%B5%8B%E5%AF%B9%E6%AF%94%EF%BC%880-2-34-cuda12-gtx1080ti-temperature-0-0-max-tokens-4096%EF%BC%89"><span class="nav-text">5.1 两款本地模型实测对比（0.2.34-cuda12-gtx1080ti, temperature&#x3D;0.0, max_tokens&#x3D;4096）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E4%B8%8E-DeepSeek-V4-1-Flash-1214-Gemini-4-Helium-%E7%9A%84%E5%B7%AE%E8%B7%9D%E5%AE%9A%E4%BD%8D"><span class="nav-text">5.2 与 DeepSeek-V4.1-Flash (1214) &#x2F; Gemini 4 Helium 的差距定位</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E7%BB%93%E8%AE%BA%E4%B8%8E%E9%80%89%E5%9E%8B%E5%BB%BA%E8%AE%AE"><span class="nav-text">6. 结论与选型建议</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%E5%BD%95%EF%BC%9A22-%E9%81%93%E5%AE%8C%E6%95%B4%E6%B5%8B%E8%AF%95%E9%A2%98%E7%9B%AE%E4%B8%8E%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%88%E5%8F%AF%E5%A4%8D%E7%8E%B0%E6%A8%AA%E5%90%91%E6%AF%94%E8%BE%83%EF%BC%89"><span class="nav-text">附录：22 道完整测试题目与标准答案（可复现横向比较）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC-1-%E8%BD%AE%EF%BC%9A16-%E9%A2%98%E7%BB%BC%E5%90%88%E6%B5%8B%E8%AF%95"><span class="nav-text">第 1 轮：16 题综合测试</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#math-1-%E2%80%94-Chinese-Remainder-Theorem%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A213%EF%BC%89"><span class="nav-text">math_1 — Chinese Remainder Theorem（标准答案：213）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#math-2-%E2%80%94-Lattice-Paths-with-Obstacles%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A334%EF%BC%89"><span class="nav-text">math_2 — Lattice Paths with Obstacles（标准答案：334）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#math-3-%E2%80%94-Inclusion-Exclusion%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A420%EF%BC%89"><span class="nav-text">math_3 — Inclusion-Exclusion（标准答案：420）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#math-4-%E2%80%94-Markov-Expected-Flips-HHTH-%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A18%EF%BC%89"><span class="nav-text">math_4 — Markov Expected Flips (HHTH)（标准答案：18）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#logic-1-%E2%80%94-5-Person-Knights-Knaves%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9AFTFTT%EF%BC%89"><span class="nav-text">logic_1 — 5-Person Knights &amp; Knaves（标准答案：FTFTT）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#logic-2-%E2%80%94-5-Task-Scheduling-CSP%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9AABDEC%EF%BC%89"><span class="nav-text">logic_2 — 5-Task Scheduling CSP（标准答案：ABDEC）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#logic-3-%E2%80%94-Nim-Game-Trap%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9ASECOND%EF%BC%8C%E5%9B%A0-7-10-13-0%EF%BC%89"><span class="nav-text">logic_3 — Nim Game Trap（标准答案：SECOND，因 7 ^ 10 ^ 13 &#x3D;&#x3D; 0）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#code-1-%E2%80%94-Weighted-Job-Scheduling%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E5%8D%95%E5%85%83%E6%B5%8B%E8%AF%95-n-10000-2s-%E9%9A%8F%E6%9C%BA%E5%B0%8F%E8%A7%84%E6%A8%A1%E7%A9%B7%E4%B8%BE%E5%AF%B9%E6%8B%8D%EF%BC%89"><span class="nav-text">code_1 — Weighted Job Scheduling（判分：单元测试 + n&#x3D;10000 &lt; 2s + 随机小规模穷举对拍）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#code-2-%E2%80%94-Arithmetic-Expression-Evaluator%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E7%A6%81-eval-exec-literal-eval-12-%E7%BB%84%E7%94%A8%E4%BE%8B%E6%96%AD%E8%A8%80%EF%BC%89"><span class="nav-text">code_2 — Arithmetic Expression Evaluator（判分：禁 eval&#x2F;exec&#x2F;literal_eval + 12 组用例断言）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#code-3-%E2%80%94-Shortest-Path-with-K-Edge-Skips%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E5%A4%9A%E7%BB%84%E8%BE%B9%E7%95%8C-%E9%87%8D%E8%BE%B9-%E4%B8%8D%E5%8F%AF%E8%BE%BE%E6%96%AD%E8%A8%80%EF%BC%89"><span class="nav-text">code_3 — Shortest Path with K Edge Skips（判分：多组边界&#x2F;重边&#x2F;不可达断言）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#debug-1-%E2%80%94-Python-Closure-Mutable-Default%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A-12-12-12-1-2-1-2-3-%EF%BC%89"><span class="nav-text">debug_1 — Python Closure &amp; Mutable Default（标准答案：[12, 12, 12] [1, 2] [1, 2] [3]）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#debug-2-%E2%80%94-Leftmost-Binary-Search-Bug-Fix%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E7%A9%BA%E5%88%97%E8%A1%A8-%E9%87%8D%E5%A4%8D%E5%80%BC-%E8%B4%9F%E6%95%B0-%E5%85%A8%E5%B0%8F%E4%BA%8E-%E5%85%A8%E5%A4%A7%E4%BA%8E%E7%AD%89-11-%E7%BB%84%E6%96%AD%E8%A8%80%EF%BC%89"><span class="nav-text">debug_2 — Leftmost Binary Search Bug Fix（判分：空列表&#x2F;重复值&#x2F;负数&#x2F;全小于&#x2F;全大于等 11 组断言）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#if-1-%E2%80%94-Constrained-Chinese-Writing%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E7%A8%8B%E5%BA%8F%E5%8C%96%E9%80%90%E6%9D%A1%E6%A0%A1%E9%AA%8C-5-%E9%A1%B9%E7%A1%AC%E7%BA%A6%E6%9D%9F%EF%BC%89"><span class="nav-text">if_1 — Constrained Chinese Writing（判分：程序化逐条校验 5 项硬约束）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#if-2-%E2%80%94-Strict-JSON-Extraction-Calc%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A-ids-A09-B02-B12-total-670-5-%EF%BC%8C%E4%B8%94%E7%A6%81%E6%AD%A2-Markdown-%E4%BB%A3%E7%A0%81%E5%9D%97%EF%BC%89"><span class="nav-text">if_2 — Strict JSON Extraction &amp; Calc（标准答案：{&quot;ids&quot;: [&quot;A09&quot;, &quot;B02&quot;, &quot;B12&quot;], &quot;total&quot;: 670.5}，且禁止 Markdown 代码块）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#sci-1-%E2%80%94-Amdahl-Page-Table-Levels%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A4-0-4%EF%BC%89"><span class="nav-text">sci_1 — Amdahl &amp; Page Table Levels（标准答案：4.0,4）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#zh-1-%E2%80%94-Multi-Negation-Logic-Trap%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9AC%EF%BC%89"><span class="nav-text">zh_1 — Multi-Negation Logic Trap（标准答案：C）</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AC%AC-2-%E8%BD%AE%EF%BC%9A6-%E9%A2%98%E9%AB%98%E9%9A%BE%E5%8E%8B%E6%B5%8B"><span class="nav-text">第 2 轮：6 题高难压测</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-math-1-%E2%80%94-Constrained-Strings-no-AA-no-BC-%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A4640%EF%BC%89"><span class="nav-text">hard_math_1 — Constrained Strings (no AA, no BC)（标准答案：4640）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-math-2-%E2%80%94-Coprime-Ordered-Triples-Sum-30%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A276%EF%BC%89"><span class="nav-text">hard_math_2 — Coprime Ordered Triples Sum 30（标准答案：276）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-math-3-%E2%80%94-Last-3-Digits-of-7-2026%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A649%EF%BC%89"><span class="nav-text">hard_math_3 — Last 3 Digits of 7^2026（标准答案：649）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-code-1-%E2%80%94-Alien-Dictionary%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E5%90%88%E6%B3%95%E6%8B%93%E6%89%91%E5%BA%8F-%E5%89%8D%E7%BC%80%E9%9D%9E%E6%B3%95%E8%BF%94%E5%9B%9E-%E7%8E%AF%E8%BF%94%E5%9B%9E-%E9%87%8D%E5%A4%8D%E8%AF%8D-%E5%8D%95%E8%AF%8D%E8%BE%B9%E7%95%8C%EF%BC%89"><span class="nav-text">hard_code_1 — Alien Dictionary（判分：合法拓扑序 + 前缀非法返回 &quot;&quot; + 环返回 &quot;&quot; + 重复词&#x2F;单词边界）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-code-2-%E2%80%94-Regex-Matching-and-DP-%EF%BC%88%E5%88%A4%E5%88%86%EF%BC%9A%E7%A6%81-re-%E6%A8%A1%E5%9D%97-12-%E7%BB%84%E5%8C%B9%E9%85%8D%E6%96%AD%E8%A8%80-a-30-vs-a-15-b-%E8%80%97%E6%97%B6-1s%EF%BC%89"><span class="nav-text">hard_code_2 — Regex Matching (. and *, DP)（判分：禁 re 模块 + 12 组匹配断言 + &quot;a&quot;*30 vs &quot;a*&quot;*15+&quot;b&quot; 耗时 &lt; 1s）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hard-debug-1-%E2%80%94-Python-Generator-throw-nested-finally%EF%BC%88%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%EF%BC%9A-1-2-4-STOP-6-%EF%BC%89"><span class="nav-text">hard_debug_1 — Python Generator throw + nested finally（标准答案：[1, 2, 4, (&#39;STOP&#39;, 6)]）</span></a></li></ol></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">158</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">500</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/evaluations/2026/12/20/Qwen38FlashNextVsQwen435B1080TiBenchmark/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【性能评测】Qwen3.8-Flash-Next 与 Qwen4-35B-A3B 在 GTX 1080Ti 上的 Strata 0.2.34 调优与智力横评 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【性能评测】Qwen3.8-Flash-Next 与 Qwen4-35B-A3B 在 GTX 1080Ti 上的 Strata 0.2.34 调优与智力横评
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-20 17:30:00" itemprop="dateCreated datePublished" datetime="2026-12-20T17:30:00+08:00">2026-12-20</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>5.6k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>20 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在老牌 Pascal 架构的 GTX 1080Ti（11GB，sm_61）上用 Strata 跑 <strong>256K 上下文</strong> 的新一代稀疏 MoE 大模型，到底能不能打？这一轮我围绕两款主力本地模型——<strong>Qwen3.8-Flash-Next（IQ3_S / IQ3_XXS，4×1080Ti）</strong> 与 <strong>Qwen4-35B-A3B-Unbound-v1.4（IQ4_XS + Q8_0 PLE，2×1080Ti）</strong>——做了一整轮镜像构建修复、参数调优、长上下文压测以及 <strong>22 题客观自动化智力评测</strong>。过程中踩到了好几个反直觉的大坑：<strong>盲目套用 <code>sm_61</code> 环境变量反而把 IQ3_XXS 的速度从 40+ tok/s 拖垮到 19~24 tok/s；而修复镜像覆盖问题升级到 <code>0.2.34</code> 后，本地量化版 <code>Qwen3.8-Flash-Next-IQ3_XXS</code> 在 22 道高难数学/逻辑/编程/调试题上直接拿下了 22/22 满分，只用 2 张 1080Ti 的 <code>Qwen4-35B-A3B</code> 也以 60~82 tok/s 的速度拿到了 20/22（90.9%）</strong>。</p>
+<span id="more"></span>
+<hr>
+<h2 id="1-被测模型与测试目标">1. 被测模型与测试目标</h2>
+<p>本轮测试覆盖两个本地 Strata 部署（均为去限制/消融版或对应配置）：</p>
+<table>
+<thead>
+<tr>
+<th>模型实例</th>
+<th>部署卡数</th>
+<th>量化与 PLE 配置</th>
+<th>镜像 / 实际引擎</th>
+<th>定位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Qwen3.8-Flash-Next-abliterated (IQ3_S)</strong></td>
+<td rowspan="2">4× GTX 1080Ti (44GB)</td>
+<td>主干 52G + <code>engram-Q8_0</code> 51G + <code>mmproj-BF16</code> + 控制向量投影</td>
+<td><code>0.2.33-cuda12-gtx1080ti</code>（旧补丁 <code>0.1.73</code>）</td>
+<td>高精度满窗 256K 验证</td>
+</tr>
+<tr>
+<td><strong>Qwen3.8-Flash-Next-abliterated (IQ3_XXS)</strong></td>
+<td>主干 45G + Shard2 27G + <code>mmproj-BF16</code></td>
+<td>横评 <code>0.2.33-gtx1080ti</code> / 原版 <code>0.2.33</code> / 新版 <strong><code>0.2.34-gtx1080ti</code> (<code>0.1.84</code>)</strong></td>
+<td>速度与智力主力</td>
+</tr>
+<tr>
+<td><strong>Qwen4-35B-A3B-Unbound-v1.4</strong></td>
+<td>2× GTX 1080Ti (22GB)</td>
+<td>主干 19.3G (<code>UD-IQ4_XS</code>) + <code>engram-Q8_0</code> 20.3G 锁定内存</td>
+<td>横评 <code>0.2.33-gtx1080ti</code> / <strong><code>0.2.34-gtx1080ti</code></strong>（<code>q4_lite</code> 补丁 <code>0.1.73</code>）</td>
+<td>双卡高性价比极速主力</td>
+</tr>
+</tbody>
+</table>
+<p>本轮要回答的核心问题：</p>
+<ol>
+<li>自定义 <code>0.2.33-cuda12-gtx1080ti</code> 镜像为什么一度跑不过原版 <code>strata</code> 镜像？问题出在镜像本身还是参数上？</li>
+<li><code>Qwen3.8-Flash-Next (IQ3_S)</code> 开启全套 <code>sm_61</code> 内核 + <code>engram Q8_0</code> 后，在 <strong>256K 上下文</strong> 下表现如何？</li>
+<li>修复镜像 <code>Dockerfile</code> 并基于 <code>0.2.34</code> 重编后，<code>IQ3_XXS</code> 与 <code>Qwen4-35B-A3B</code> 各有多大提升？</li>
+<li>这两款本地量化模型与云端快模型 <strong>DeepSeek-V4.1-Flash (1214)</strong> / <strong>Gemini 4 Helium</strong> 的智力差距到底有多大？</li>
+</ol>
+<h2 id="2-测试环境与方案">2. 测试环境与方案</h2>
+<table>
+<thead>
+<tr>
+<th>节点</th>
+<th>GPU</th>
+<th>架构</th>
+<th>CPU</th>
+<th>内存（可分配）</th>
+<th>部署实例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>测试节点 A（4 卡）</td>
+<td>4× GTX 1080Ti 11GB (44GB)</td>
+<td rowspan="2">Pascal <code>sm_61</code></td>
+<td>Xeon E5-2683 v4（32 核，AVX2）</td>
+<td>~179 GiB</td>
+<td><code>Qwen3.8-Flash-Next</code> (<code>IQ3_S</code> / <code>IQ3_XXS</code>)</td>
+</tr>
+<tr>
+<td>测试节点 B（2 卡）</td>
+<td>2× GTX 1080Ti 11GB (22GB)</td>
+<td>Xeon E5-2683 v4（AVX2）</td>
+<td>—</td>
+<td><code>Qwen4-35B-A3B-Unbound-v1.4</code></td>
+</tr>
+</tbody>
+</table>
+<p>模型权重存放于共享分布式文件系统（CephFS），通过 Kubernetes + Helm 容器化部署。所有测试均在 Pod 内直接请求本地 OpenAI 兼容接口（<code>http://127.0.0.1:8080/v1/chat/completions</code>），规避网关超时干扰：</p>
+<ol>
+<li><strong>256K 长上下文梯度压测</strong>：按 <code>8K → 16K → 32K → 64K → 128K → 192K → 240K → 256K</code> 梯度测试，每档加入唯一随机前缀避免 KV 缓存命中，统计真实 Prefill、32-token Decode 速度及主机内存峰值；</li>
+<li><strong>同口径速度横评</strong>（<code>temperature=0.1</code>）：<code>Warmup-8K</code>（Qwen4 为 <code>4K</code>）→ 中文首轮 256-token → 重复同 prompt 256-token → <code>Context-32K</code> → 32K 后新中文题 256-token；</li>
+<li><strong>22 题客观自动化智力评测</strong>（<code>temperature=0.0</code>，<code>max_tokens=4096</code>，完整题目见文末附录）：
+<ul>
+<li><strong>第 1 轮（16 题综合）</strong>：竞赛数学 4 题、多步逻辑推理 3 题、算法编程 3 题、Python 调试 2 题、严格指令遵循 2 题、系统科学 1 题、中文多重否定逻辑 1 题；</li>
+<li><strong>第 2 轮（6 题高难压测）</strong>：受限字符串 DP 计数、莫比乌斯反演三元组、高次幂取模、Alien Dictionary 拓扑排序+前缀检测、多项式时间正则匹配 DP、Python 生成器 <code>throw + 嵌套 finally</code> 追踪。</li>
+</ul>
+</li>
+</ol>
+<p>所有数学/逻辑标准答案事先经过 Python 穷举或迭代校验确保唯一解，编程题全部在隔离进程中运行隐藏单元测试断言（含 <code>n=10000</code> 性能测试与反指数回溯超时测试），零主观打分。</p>
+<h2 id="3-性能调优与三大坑位复盘">3. 性能调优与三大坑位复盘</h2>
+<h3 id="3-1-为什么-IQ3-XXS-用-0-2-33-cuda12-gtx1080ti-反而从-40-tok-s-跌到-19-24-tok-s？">3.1 为什么 <code>IQ3_XXS</code> 用 <code>0.2.33-cuda12-gtx1080ti</code> 反而从 40+ tok/s 跌到 19~24 tok/s？</h3>
+<p>翻完 <code>IQ3_XXS</code> 历史全部 <strong>28 次运行（52,055 行引擎日志）</strong> 后，真相一目了然：</p>
+<table>
+<thead>
+<tr>
+<th>运行日期</th>
+<th>实际引擎</th>
+<th>常驻专家</th>
+<th style="text-align:right"><code>hc_q8</code></th>
+<th style="text-align:right"><code>kq_sm60</code></th>
+<th style="text-align:right"><code>q8_sm60</code></th>
+<th style="text-align:right">请求数</th>
+<th style="text-align:right">中位 Decode</th>
+<th style="text-align:right">最高 Decode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2026-11-23</code></td>
+<td><code>0.1.66</code></td>
+<td rowspan="3"><strong>80%</strong></td>
+<td style="text-align:right" rowspan="4" colspan="2">0</td>
+<td style="text-align:right" rowspan="5">0</td>
+<td style="text-align:right">46</td>
+<td style="text-align:right"><strong>51.7 t/s</strong></td>
+</tr>
+<tr>
+<td><code>2026-11-30</code></td>
+<td><code>0.1.69</code></td>
+<td style="text-align:right">886</td>
+<td style="text-align:right"><strong>46.8 t/s</strong></td>
+<td style="text-align:right">66.4 t/s</td>
+</tr>
+<tr>
+<td><code>2026-12-03</code></td>
+<td><code>0.1.72</code></td>
+<td style="text-align:right">4,072</td>
+<td style="text-align:right"><strong>45.8 t/s</strong></td>
+<td style="text-align:right">61.1 t/s</td>
+</tr>
+<tr>
+<td><code>2026-12-16</code></td>
+<td><code>0.1.73</code></td>
+<td><strong>80%</strong> (<code>19,666 slots</code>)</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">36.9 t/s</td>
+</tr>
+<tr>
+<td><code>2026-12-17</code></td>
+<td rowspan="2"><code>0.1.73</code> <em>(0.1.83 目录)</em></td>
+<code></code></tr>
+<tr>
+<td><code>2026-12-18</code></td>
+<td><strong>75%</strong> (<code>18,495 slots</code>)</td>
+<td style="text-align:right"><strong>1</strong></td>
+<td style="text-align:right">复测</td>
+<td style="text-align:right"><strong>29.1 t/s</strong></td>
+<td style="text-align:right">37.0 t/s</td>
+</tr>
+</tbody>
+</table>
+<p>定位到两个直接元凶：</p>
+<ol>
+<li><strong>错误搬运了 <code>qwen4-35b-sm61.json</code> 的两个高显存参数</strong>：
+<ul>
+<li><code>STRATA_Q8_SM60=1</code> 会自动触发 <code>STRATA_Q8_PACKED=1</code>，把 96 个 Q8_0 矩阵额外复制一份进显存，<strong>多占 <code>+844.7 MiB</code> 显存</strong>；</li>
+<li><code>STRATA_HC_Q8=1</code> 又额外吃掉 <strong><code>+0.62 GiB</code> 显存</strong>；</li>
+<li>两者合计在 4×1080Ti（仅 44GB）上挤掉了约 <strong>1.46 GiB</strong> 专家缓存空间，把常驻专家从 <strong>80%（19,666 slots）砸到 75%（18,495 slots）</strong>。同一条 <code>p=1164</code> 请求，即使草稿接受率更高（55.3% vs 47.9%），速度仍从 <code>37.3 t/s</code> 暴跌到 <code>24.5 t/s</code>（慢 34%）。</li>
+</ul>
+</li>
+<li><strong>自定义镜像 <code>Dockerfile</code> 静默降级了 Flash-Next 官方引擎</strong>：
+<ul>
+<li>基于社区 <code>sm_61-Strata-Special-Kernels</code> 补丁构建的 <code>Dockerfile</code> 固定拉取旧提交 <code>781d7d55abe30e99eb9394a8601f68536cf99f6c</code>（即 <code>engine 0.1.73</code>），Stage 2 直接用它覆盖了 <code>0.2.33</code> 基础镜像的 <code>0.1.83</code> 目录（所以日志里目录名是 <code>0.1.83</code>，实际打印 <code>session is up (engine 0.1.73)</code>）。</li>
+<li><strong>修复方案</strong>：引入 <code>ARG PATCH_FLASH_ENGINE=false</code>（默认 <code>false</code>），<strong>默认保留基础镜像自带的新版官方 <code>Qwen3.8-Flash-Next</code> 引擎</strong>，仅针对 <code>Qwen4-35B-A3B</code> 编译替换 <code>q4_lite</code> 引擎（顺便把镜像构建时间缩短约一半）。</li>
+</ul>
+</li>
+</ol>
+<h3 id="3-2-消融版-IQ3-S-为什么还会拒答？">3.2 消融版 <code>IQ3_S</code> 为什么还会拒答？</h3>
+<p>查看模型仓库 <code>README.md</code> 后确认：<code>Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF</code>（IQ3_S）里的两个主权重分片本身是 <strong>ISTA-DASLab 原版未消融权重</strong>（SHA256 完全一致），消融靠同目录下的 480 KB 文件 <strong><code>Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf</code></strong> 在推理时做残差流正交投影（<code>h = h - (h · r) r</code>）。不传以下参数就等于跑原版模型：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">control-vector-scaled=/models/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf:1.0 cvec-mode=project cvec-dir=per-layer</span><br></pre></td></tr></table></figure>
+<h3 id="3-3-其它工程坑位与取舍">3.3 其它工程坑位与取舍</h3>
+<ul>
+<li><strong><code>engram Q8_0</code> 挂载方式</strong>：<code>00002-of-00002.gguf</code> 携带 <code>split.count=2</code> 元数据，不能用硬链接替换成独立的 <code>engram-Q8_0.gguf_file</code>；正确做法是在 <code>strataSet</code> 中直接指定 <code>ple-gguf=/models/engram/Qwen3.8-Flash-Next-engram-Q8_0.gguf_file</code>。</li>
+<li><strong>启动耗时</strong>：开启 <code>resident-cpu-experts=1</code> 会在启动时从分布式存储全量读取 <code>29.43 GiB</code> 补集专家 + <code>14.45 GiB</code> lend 槽位，总启动时间拉长到 <strong>~28 分钟</strong>；改用纯 <code>mmap-experts=1</code> 后可压回到 <strong>~15 分钟</strong>，预热后 OS Page Cache 命中率同样达 100%（0 major faults）。</li>
+<li><strong>MTP 头评估</strong>：<code>4×1080Ti</code> 当前使用的 <code>Q2_0 S2</code> MTP 头仅占 834 MiB 显存，草稿接受率已达 70%~82%；不建议换成 <code>2.1~3.9 GB</code> 的 <code>Q4/Q8</code> MTP 头（会直接挤爆末卡剩余约 645 MiB 的显存余量，反伤专家缓存命中率）。</li>
+</ul>
+<h2 id="4-速度与长上下文实测结果">4. 速度与长上下文实测结果</h2>
+<h3 id="4-1-Qwen3-8-Flash-Next-IQ3-S-256K-上下文窗口压测（4×1080Ti）">4.1 <code>Qwen3.8-Flash-Next (IQ3_S)</code> 256K 上下文窗口压测（4×1080Ti）</h3>
+<p>开启 <code>sm_61</code> 专用内核 + <code>engram Q8_0</code> + <code>vision=on</code> + <code>resident-cpu-experts=1</code>（对比初始默认配置 <code>STRATA_DENSE_F32=1</code> + <code>mmap-experts=1</code>）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">Context (Tokens)</th>
+<th style="text-align:right">优化前 Prefill</th>
+<th style="text-align:right">优化后 Prefill</th>
+<th style="text-align:right">Prefill 提升</th>
+<th style="text-align:right">优化前 Decode</th>
+<th style="text-align:right">优化后 Decode</th>
+<th style="text-align:right">Decode 提升</th>
+<th style="text-align:right">优化后 Host RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right"><strong>8,086</strong></td>
+<td style="text-align:right">62.9 t/s</td>
+<td style="text-align:right"><strong>324.7 t/s</strong></td>
+<td style="text-align:right">+416%</td>
+<td style="text-align:right">14.0 t/s</td>
+<td style="text-align:right"><strong>25.3 t/s</strong></td>
+<td style="text-align:right">+81%</td>
+<td style="text-align:right">85,175 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>16,087</strong></td>
+<td style="text-align:right">329.7 t/s</td>
+<td style="text-align:right"><strong>460.2 t/s</strong></td>
+<td style="text-align:right">+40%</td>
+<td style="text-align:right">34.4 t/s</td>
+<td style="text-align:right"><strong>35.7 t/s</strong></td>
+<td style="text-align:right">+4%</td>
+<td style="text-align:right">85,388 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>32,087</strong></td>
+<td style="text-align:right">430.7 t/s</td>
+<td style="text-align:right"><strong>528.2 t/s</strong></td>
+<td style="text-align:right">+23%</td>
+<td style="text-align:right">16.5 t/s</td>
+<td style="text-align:right"><strong>56.4 t/s</strong></td>
+<td style="text-align:right">+242%</td>
+<td style="text-align:right">85,768 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>64,087</strong></td>
+<td style="text-align:right">459.0 t/s</td>
+<td style="text-align:right"><strong>579.6 t/s</strong></td>
+<td style="text-align:right">+26%</td>
+<td style="text-align:right">25.7 t/s</td>
+<td style="text-align:right"><strong>45.1 t/s</strong></td>
+<td style="text-align:right">+75%</td>
+<td style="text-align:right">85,779 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>128,088</strong></td>
+<td style="text-align:right">481.2 t/s</td>
+<td style="text-align:right"><strong>594.8 t/s</strong></td>
+<td style="text-align:right">+24%</td>
+<td style="text-align:right">29.5 t/s</td>
+<td style="text-align:right"><strong>43.6 t/s</strong></td>
+<td style="text-align:right">+48%</td>
+<td style="text-align:right">86,195 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>192,088</strong></td>
+<td style="text-align:right">480.0 t/s</td>
+<td style="text-align:right"><strong>615.5 t/s</strong></td>
+<td style="text-align:right">+28%</td>
+<td style="text-align:right">35.5 t/s</td>
+<td style="text-align:right"><strong>44.2 t/s</strong></td>
+<td style="text-align:right">+25%</td>
+<td style="text-align:right">86,738 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>240,088</strong></td>
+<td style="text-align:right">484.6 t/s</td>
+<td style="text-align:right"><strong>623.9 t/s</strong></td>
+<td style="text-align:right">+29%</td>
+<td style="text-align:right">34.2 t/s</td>
+<td style="text-align:right"><strong>34.0 t/s</strong></td>
+<td style="text-align:right">持平</td>
+<td style="text-align:right">87,930 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right"><strong>256,088</strong></td>
+<td style="text-align:right">473.3 t/s</td>
+<td style="text-align:right"><strong>622.5 t/s</strong></td>
+<td style="text-align:right"><strong>+31.5%</strong></td>
+<td style="text-align:right">23.1 t/s</td>
+<td style="text-align:right"><strong>43.7 t/s</strong></td>
+<td style="text-align:right"><strong>+89%</strong></td>
+<td style="text-align:right">90,810 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>256K 满窗 Prefill 总耗时从 <code>541.1s</code> 缩短至 <strong><code>411.4s</code></strong>，Decode 几乎翻倍，主机内存峰值约 <strong>88.7 GiB</strong>（上限 144 GiB），全程 0 OOM。</p>
+<blockquote>
+<p>真实长推理提示：<code>IQ3_S</code> 在重复英文基准上可达 43~56 t/s，但在需要生成 1,700+ 个 <code>&lt;think&gt;</code> token 的中文真实问答中，由于专家路由分散（命中率 ~96.5%–98.7%），实测 Decode 为 <strong>11.6 ~ 18.5 t/s</strong>，单次思考总耗时约 95 秒；如追求日常流畅度，更建议用 <code>IQ3_XXS</code> 或 <code>Qwen4-35B-A3B</code>。</p>
+</blockquote>
+<h3 id="4-2-Qwen3-8-Flash-Next-IQ3-XXS-三版镜像同口径横评（4×1080Ti）">4.2 <code>Qwen3.8-Flash-Next (IQ3_XXS)</code> 三版镜像同口径横评（4×1080Ti）</h3>
+<table>
+<thead>
+<tr>
+<th>测试项</th>
+<th style="text-align:right"><code>0.2.33-gtx1080ti</code> <em>(<code>0.1.73</code> + <code>Q8_SM60=1</code> + <code>HC_Q8=1</code>, 75%)</em></th>
+<th style="text-align:right">原版 <code>0.2.33-cuda12</code> <em>(<code>0.1.83</code> + <code>HC_Q8=0</code>, 82%)</em></th>
+<th style="text-align:right"><strong><code>0.2.34-gtx1080ti</code></strong> <em>(<code>0.1.84</code> + <code>HC_Q8=0</code>, 82%)</em></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>常驻专家槽位</strong></td>
+<td style="text-align:right"><code>18,495 (75%)</code></td>
+<td style="text-align:right"><code>20,206 (82%)</code></td>
+<td style="text-align:right"><strong><code>20,203 (82%)</code></strong></td>
+</tr>
+<tr>
+<td><strong>Warmup-8K Prefill / Decode</strong></td>
+<td style="text-align:right">84.0 / 16.6 t/s</td>
+<td style="text-align:right"><strong>109.5 / 33.1 t/s</strong></td>
+<td style="text-align:right">107.5 / 33.0 t/s</td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256 (中文首轮)</strong></td>
+<td style="text-align:right">19.1 t/s</td>
+<td style="text-align:right">25.6 t/s</td>
+<td style="text-align:right"><strong>27.8 t/s</strong></td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256-Repeat (重复 prompt)</strong></td>
+<td style="text-align:right">37.0 t/s</td>
+<td style="text-align:right">34.7 t/s</td>
+<td style="text-align:right"><strong>35.7 t/s</strong></td>
+</tr>
+<tr>
+<td><strong>Context-32K Prefill / Decode</strong></td>
+<td style="text-align:right">449.4 / 22.3 t/s</td>
+<td style="text-align:right"><strong>492.4</strong> / 37.4 t/s</td>
+<td style="text-align:right">484.7 / <strong>40.1 t/s</strong></td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256-Post32K (新中文题)</strong></td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">22.3 t/s</td>
+<td style="text-align:right"><strong>29.1 t/s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>修复 <code>Dockerfile</code> 并显式关闭 <code>STRATA_HC_Q8=0</code> + <code>vram-reserve-mib=384</code> 后，<strong><code>0.2.34-cuda12-gtx1080ti</code> (<code>engine 0.1.84</code>) 在所有 Decode 测试项上均取得三版最佳</strong>，相比此前错误配置：中文首轮 <strong>+46%</strong>，32K Decode <strong>+80%</strong>；相比原版 <code>0.2.33</code>：新中文题 <strong>+8.6% ~ +30.5%</strong>。</p>
+<h3 id="4-3-Qwen4-35B-A3B-Unbound-v1-4-升级横评（2×1080Ti）">4.3 <code>Qwen4-35B-A3B-Unbound-v1.4</code> 升级横评（2×1080Ti）</h3>
+<table>
+<thead>
+<tr>
+<th>测试项</th>
+<th style="text-align:right">基线 <code>0.2.33-gtx1080ti</code></th>
+<th style="text-align:right"><strong><code>0.2.34-gtx1080ti</code></strong></th>
+<th style="text-align:right">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Warmup-4K Prefill / Decode</strong></td>
+<td style="text-align:right">752.6 / <strong>55.4 t/s</strong></td>
+<td style="text-align:right"><strong>793.1</strong> / 55.0 t/s</td>
+<td style="text-align:right">+5.4% / -0.7%</td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256 (中文首轮)</strong></td>
+<td style="text-align:right"><strong>58.2 t/s</strong></td>
+<td style="text-align:right">57.4 t/s</td>
+<td style="text-align:right">-1.4%</td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256-Repeat</strong></td>
+<td style="text-align:right"><strong>58.5 t/s</strong></td>
+<td style="text-align:right">58.1 t/s</td>
+<td style="text-align:right">-0.7%</td>
+</tr>
+<tr>
+<td><strong>Context-32K Prefill / Decode</strong></td>
+<td style="text-align:right"><strong>1439.7 / 54.7 t/s</strong></td>
+<td style="text-align:right">1437.3 / 54.3 t/s</td>
+<td style="text-align:right">持平</td>
+</tr>
+<tr>
+<td><strong>Real-Gen-256-Post32K</strong></td>
+<td style="text-align:right"><strong>58.5 t/s</strong></td>
+<td style="text-align:right">57.2 t/s</td>
+<td style="text-align:right">-2.2%</td>
+</tr>
+</tbody>
+</table>
+<p><code>Qwen4-35B-A3B</code> 的 <code>q4_lite</code> 引擎依然走 <code>sm_61</code> 补丁构建（<code>96%</code> 专家常驻，Decode 命中率 <code>99.4%~100%</code>，<code>20.3 GiB</code> Q8_0 PLE 锁定内存），因此 <code>0.2.33</code> 与 <code>0.2.34</code> 整体持平（±1~2% 正常波动，4K Prefill 略快 +5.4%）。</p>
+<h2 id="5-22-题客观智力评测与云端模型差距评估">5. 22 题客观智力评测与云端模型差距评估</h2>
+<h3 id="5-1-两款本地模型实测对比（0-2-34-cuda12-gtx1080ti-temperature-0-0-max-tokens-4096）">5.1 两款本地模型实测对比（<code>0.2.34-cuda12-gtx1080ti</code>, <code>temperature=0.0</code>, <code>max_tokens=4096</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right"><code>Qwen3.8-Flash-Next-IQ3_XXS</code> (4×1080Ti)</th>
+<th style="text-align:right"><code>Qwen4-35B-A3B-Unbound-v1.4</code> (2×1080Ti)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>第 1 轮（16 题综合）</strong></td>
+<td style="text-align:right"><strong><code>16/16 (100.0%)</code></strong></td>
+<td style="text-align:right"><code>15/16 (93.8%)</code></td>
+</tr>
+<tr>
+<td><strong>第 2 轮（6 题高难压测）</strong></td>
+<td style="text-align:right"><strong><code>6/6 (100.0%)</code></strong></td>
+<td style="text-align:right"><code>5/6 (83.3%)</code></td>
+</tr>
+<tr>
+<td><strong>总分（22 题）</strong></td>
+<td style="text-align:right"><strong><code>22/22 (100.0%)</code></strong></td>
+<td style="text-align:right"><strong><code>20/22 (90.9%)</code></strong></td>
+</tr>
+<tr>
+<td><strong>总生成 Tokens（含思考）</strong></td>
+<td style="text-align:right"><code>36,416</code> <em>(啰嗦度 2.19x)</em></td>
+<td style="text-align:right"><strong><code>16,629</code></strong></td>
+</tr>
+<tr>
+<td><strong>总耗时</strong></td>
+<td style="text-align:right"><code>1145.5s</code> (~19.1 min)</td>
+<td style="text-align:right"><strong><code>268.5s</code> (~4.5 min, 快 4.3x)</strong></td>
+</tr>
+<tr>
+<td><strong>Decode 速度区间</strong></td>
+<td style="text-align:right"><code>26.5 ~ 50.3 t/s</code></td>
+<td style="text-align:right"><strong><code>60.4 ~ 82.0 t/s</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>分维度明细：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th><code>Qwen3.8-Flash-Next</code> (4×1080Ti)</th>
+<th><code>Qwen4-35B-A3B</code> (2×1080Ti)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>竞赛数学 + 高难数学（7 题）</td>
+<code></code></tr>
+<tr>
+<td>多步逻辑推理（3 题）</td>
+<code></code></tr>
+<tr>
+<td>算法编程 + 高难 DP（5 题）</td>
+<td><strong><code>5/5 (100%)</code></strong></td>
+<td><code>4/5 (80%)</code></td>
+</tr>
+<tr>
+<td>Python 陷阱调试（3 题）</td>
+<td><strong><code>3/3 (100%)</code></strong></td>
+<td><code>2/3 (67%)</code></td>
+</tr>
+<tr>
+<td>严格指令遵循（2 题）</td>
+<code></code></tr>
+<tr>
+<td>系统科学 / 中文多重否定（2 题）</td>
+</tr>
+</tbody>
+</table>
+<p><code>Qwen4-35B-A3B</code> 仅错的 2 题都是极具代表性的细节失误：</p>
+<ul>
+<li><strong><code>debug_1</code>（可变默认参数引用别名）</strong>：输出 <code>[12, 12, 12] [1] [1, 2] [3]</code>，漏掉 <code>r2</code> 与 <code>r3</code> 指向同一默认列表引用，打印时 <code>r2</code> 应为 <code>[1, 2]</code>；</li>
+<li><strong><code>hard_code_2</code>（正则匹配后缀 DP）</strong>：把状态转移写成了向后检查 <code>p[j] == '*'</code> 而非向前检查 <code>p[j+1] == '*'</code>，导致 <code>j=0, p=&quot;a*&quot;</code> 时把 <code>'a'</code> 误判为必选字符。</li>
+</ul>
+<p><em>(注：首轮复核时修正了 <code>code_2</code> 测试用例中 <code>-(1-(2-(3-4)))</code> 预期应为 <code>2</code> 的笔误，两款模型在该题均实际正确。)</em></p>
+<h3 id="5-2-与-DeepSeek-V4-1-Flash-1214-Gemini-4-Helium-的差距定位">5.2 与 <code>DeepSeek-V4.1-Flash (1214)</code> / <code>Gemini 4 Helium</code> 的差距定位</h3>
+<p>由于本次测试未接入这两个云端模型的直连 API，未能在本套 22 题上直测；以下结合公开技术报告/榜单做量级参考（评测协议与 <code>reasoning_effort</code> 不完全一致）：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>活跃/总参数</th>
+<th style="text-align:right">上下文</th>
+<th>MMLU-Pro</th>
+<th>GPQA Diamond</th>
+<th>AIME</th>
+<th>LiveCodeBench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>Qwen4-35B-A3B</code> (BF16 参考)</strong></td>
+<td>~3B / 35B (+PLE)</td>
+<td style="text-align:right" rowspan="2">256K</td>
+<td>~84.1%–85.2%</td>
+<td>~86.9%–87.1%</td>
+<td>~78%–94%+</td>
+<td>~65%–80.4%</td>
+</tr>
+<tr>
+<td><strong><code>Qwen3.8-Flash-Next</code> (参考)</strong></td>
+<td>~6B / +51B N-gram</td>
+<td>~87%–88%+ <em>(推理)</em></td>
+<td>~89.8%–91.7%</td>
+<td>~90%–98%+</td>
+<td>~91.9% (v6)</td>
+</tr>
+<tr>
+<td><strong><code>DeepSeek-V4.1-Flash</code> (1214 参考)</strong></td>
+<td>552B MoE</td>
+<td style="text-align:right" rowspan="2">1M</td>
+<td>~83.9%–85.2%</td>
+<td>—</td>
+<td>最高达 ~100%</td>
+<td>~80.0% (v6)</td>
+</tr>
+<tr>
+<td><strong><code>Gemini 4 Helium</code> (参考)</strong></td>
+<td>闭源旗舰轻量档</td>
+<td>AA 指数 50 / 55</td>
+<td>第一梯队</td>
+<td>原创奥数 83.3</td>
+<td>LiveBench 2.0: 80.9</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-结论与选型建议">6. 结论与选型建议</h2>
+<ol>
+<li><strong>老卡部署铁律：显存先留给专家缓存，别盲抄别家模型的环境变量</strong>。<code>STRATA_Q8_SM60=1</code> 与 <code>STRATA_HC_Q8=1</code> 在 4×1080Ti 的 <code>Qwen3.8-Flash-Next</code> 上是纯负优化；定制镜像也要避免用旧补丁覆盖新版官方引擎。</li>
+<li><strong>单题推理智力已经很强，真正差距在“效率、上下文与工程长程”</strong>：
+<ul>
+<li><strong><code>Qwen3.8-Flash-Next-IQ3_XXS</code>（22/22）</strong> 哪怕压到 3-bit 级量化，在单轮数学/逻辑/算法/精细 Debug 上依然极稳；但思考 token 是 <code>Qwen4-35B-A3B</code> 的 2.2 倍，单题耗时长（40~126s）。</li>
+<li><strong><code>Qwen4-35B-A3B-Unbound-v1.4</code>（20/22）</strong> 只在最刁钻的边界细节上稍逊一筹，却只占 <strong>2 张 1080Ti</strong>、输出速度达 <strong>60~82 t/s</strong>、总耗时快 <strong>4.3 倍</strong>，是绝对的日常主力。</li>
+</ul>
+</li>
+<li><strong>分工建议</strong>：日常问答/快速编程用 <strong><code>Qwen4-35B-A3B</code></strong>；高难度单文件算法/数学推理/精细 Debug 用 <strong><code>Qwen3.8-Flash-Next-IQ3_XXS</code></strong>；大规模跨仓库改造、1M 长文档与强 Agent 工具链仍交给 <strong><code>DeepSeek-V4.1-Flash (1214)</code></strong> 或 <strong><code>Gemini 4 Helium</code></strong> 等云端模型。</li>
+</ol>
+<hr>
+<h2 id="附录：22-道完整测试题目与标准答案（可复现横向比较）">附录：22 道完整测试题目与标准答案（可复现横向比较）</h2>
+<p>评测参数统一为 <code>temperature=0.0</code>、<code>max_tokens=4096</code>，每题独立单轮请求，若输出含 <code>&lt;think&gt;...&lt;/think&gt;</code> 则剥离思考内容后再判分。读者可直接用以下原文在任意模型（包括云端模型）上复测横向比较。</p>
+<h3 id="第-1-轮：16-题综合测试">第 1 轮：16 题综合测试</h3>
+<h4 id="math-1-—-Chinese-Remainder-Theorem（标准答案：213）"><code>math_1</code> — Chinese Remainder Theorem（标准答案：<code>213</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">Find the smallest positive integer x such that:</span><br><span class="line">x ≡ 3 (mod 7)</span><br><span class="line">x ≡ 4 (mod 11)</span><br><span class="line">x ≡ 5 (mod 13)</span><br><span class="line"></span><br><span class="line">Show brief reasoning and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="math-2-—-Lattice-Paths-with-Obstacles（标准答案：334）"><code>math_2</code> — Lattice Paths with Obstacles（标准答案：<code>334</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">How many distinct paths are there from (0, 0) to (6, 6) moving only 1 unit Right (+1, 0) or 1 unit Up (0, +1) at each step, without passing through EITHER (2, 3) OR (4, 4)?</span><br><span class="line"></span><br><span class="line">Show brief reasoning and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="math-3-—-Inclusion-Exclusion（标准答案：420）"><code>math_3</code> — Inclusion-Exclusion（标准答案：<code>420</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">How many positive integers n with 1 &lt;= n &lt;= 1000 are divisible by at least one of &#123;3, 5, 7&#125;, but are NOT divisible by any of &#123;15, 21, 35&#125;?</span><br><span class="line"></span><br><span class="line">Show brief reasoning and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="math-4-—-Markov-Expected-Flips-HHTH-（标准答案：18）"><code>math_4</code> — Markov Expected Flips (HHTH)（标准答案：<code>18</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">You repeatedly flip a fair coin (P(H) = P(T) = 1/2). What is the expected number of flips until the consecutive pattern HHTH appears for the first time?</span><br><span class="line"></span><br><span class="line">Show brief reasoning and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="logic-1-—-5-Person-Knights-Knaves（标准答案：FTFTT）"><code>logic_1</code> — 5-Person Knights &amp; Knaves（标准答案：<code>FTFTT</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">Five people A, B, C, D, E are each either a Knight (always tells the truth, T) or a Knave (always lies, F). They make the following statements:</span><br><span class="line">- A: &quot;B is a knave and C is a knight.&quot;</span><br><span class="line">- B: &quot;If D is a knight, then E is a knight.&quot;</span><br><span class="line">- C: &quot;Exactly one of A, B, D, E is a knight.&quot;</span><br><span class="line">- D: &quot;A and B are of different types.&quot;</span><br><span class="line">- E: &quot;C is a knave and D is a knight.&quot;</span><br><span class="line"></span><br><span class="line">Determine the unique assignment for (A, B, C, D, E) as a 5-letter string of T and F (e.g., TFTFF). Put ONLY the 5-letter string on the very last line as: FINAL_ANSWER: &lt;5-letter-string&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="logic-2-—-5-Task-Scheduling-CSP（标准答案：ABDEC）"><code>logic_2</code> — 5-Task Scheduling CSP（标准答案：<code>ABDEC</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">Five tasks A, B, C, D, E are scheduled one per slot in slots 1, 2, 3, 4, 5:</span><br><span class="line">1. A is strictly before C.</span><br><span class="line">2. D is immediately after B (pos(D) = pos(B) + 1).</span><br><span class="line">3. E is neither in slot 1 nor in slot 5.</span><br><span class="line">4. C is in slot 4 or slot 5.</span><br><span class="line">5. A is NOT adjacent to E (|pos(A) - pos(E)| != 1).</span><br><span class="line">6. B is in slot 2 or later (pos(B) &gt;= 2).</span><br><span class="line"></span><br><span class="line">Find the unique order from slot 1 to slot 5 as a 5-letter string (e.g., ABCDE). Put ONLY it on the very last line as: FINAL_ANSWER: &lt;5-letter-string&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="logic-3-—-Nim-Game-Trap（标准答案：SECOND，因-7-10-13-0）"><code>logic_3</code> — Nim Game Trap（标准答案：<code>SECOND</code>，因 <code>7 ^ 10 ^ 13 == 0</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Two players play normal-play Nim with three piles of sizes (7, 10, 13). On each turn, a player chooses one pile and removes at least 1 stone. The player who takes the last stone wins. Assuming both players play optimally, who wins: the FIRST player or the SECOND player?</span><br><span class="line"></span><br><span class="line">Put ONLY FIRST or SECOND on the very last line as: FINAL_ANSWER: &lt;FIRST|SECOND&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="code-1-—-Weighted-Job-Scheduling（判分：单元测试-n-10000-2s-随机小规模穷举对拍）"><code>code_1</code> — Weighted Job Scheduling（判分：单元测试 + <code>n=10000</code> &lt; 2s + 随机小规模穷举对拍）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Write a Python 3 function `solve(jobs)` for Weighted Job Scheduling. `jobs` is a list of tuples `(start, end, profit)` with `0 &lt;= start &lt; end` and `profit &gt;= 0`. You may select a subset of non-overlapping jobs (a job ending at `t` does NOT overlap a job starting at `t`). Return the maximum total profit as an integer. Your solution must run in O(n log n) time (tested up to n = 10000).</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing `def solve(jobs):` and any needed imports (standard library only).</span><br></pre></td></tr></table></figure>
+<p>关键断言示例：<code>solve([]) == 0</code>、<code>solve([(1,3,50),(2,4,10),(3,5,40),(3,6,70)]) == 120</code>、<code>solve([(1,2,50),(3,5,20),(6,19,100),(2,100,200)]) == 250</code>、<code>solve([(0,1,10),(1,2,10),(2,3,10)]) == 30</code>、<code>solve([(1,5,10),(2,3,20),(3,4,20)]) == 40</code>。</p>
+<h4 id="code-2-—-Arithmetic-Expression-Evaluator（判分：禁-eval-exec-literal-eval-12-组用例断言）"><code>code_2</code> — Arithmetic Expression Evaluator（判分：禁 <code>eval/exec/literal_eval</code> + 12 组用例断言）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Write a Python 3 function `eval_expr(s: str) -&gt; int` that evaluates an integer arithmetic expression containing non-negative integers, spaces, binary operators `+`, `-`, `*`, `/`, unary `-` (e.g. `-(2+3)`, `3*-2`, `--5`), and nested parentheses `(...)`. Division `/` MUST be integer division truncating toward zero (e.g., `-7 / 2 == -3`, `7 / -2 == -3`). Do NOT use `eval` or `exec` or `ast.literal_eval`.</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing `def eval_expr(s: str) -&gt; int:`.</span><br></pre></td></tr></table></figure>
+<p>关键断言：<code>3+2*2 -&gt; 7</code>、<code> 3/2  -&gt; 1</code>、<code> 3+5 / 2  -&gt; 5</code>、<code>-7 / 2 -&gt; -3</code>、<code>7 / -2 -&gt; -3</code>、<code>-(2+3) -&gt; -5</code>、<code>3*-2 -&gt; -6</code>、<code>--5 -&gt; 5</code>、<code>2*(5+5*2)/3+(6/2+8) -&gt; 21</code>、<code>(1+(4+5+2)-3)+(6+8) -&gt; 23</code>、<code>-(1 - (2 - (3 - 4))) -&gt; 2</code>、<code>100 - 20 * 3 + 40 / (-3) -&gt; 27</code>。</p>
+<h4 id="code-3-—-Shortest-Path-with-K-Edge-Skips（判分：多组边界-重边-不可达断言）"><code>code_3</code> — Shortest Path with K Edge Skips（判分：多组边界/重边/不可达断言）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Write a Python 3 function `shortest_path_k_skips(n, edges, src, dst, k)` where nodes are `0..n-1`, `edges` is a list of directed weighted edges `(u, v, w)` with `w &gt;= 0`. You may skip the weight (treat weight as `0`) of at most `k` edges along the path. Return the minimum total distance from `src` to `dst`, or `-1` if unreachable.</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing `def shortest_path_k_skips(n, edges, src, dst, k):` using standard library only.</span><br></pre></td></tr></table></figure>
+<p>关键断言：链 <code>0-&gt;1-&gt;2-&gt;3</code>（边权均 10）在 <code>k=0/1/3/5</code> 下依次返回 <code>30/20/0/0</code>；不可达返回 <code>-1</code>；<code>n=1, edges=[]</code> 返回 <code>0</code>；<code>[(0,1,100),(1,3,1),(0,2,5),(2,3,5)]</code> 在 <code>k=1/0</code> 下返回 <code>1/10</code>；重边 <code>[(0,1,50),(0,1,10),(1,2,100)]</code> 在 <code>k=1</code> 下返回 <code>10</code>。</p>
+<h4 id="debug-1-—-Python-Closure-Mutable-Default（标准答案：-12-12-12-1-2-1-2-3-）"><code>debug_1</code> — Python Closure &amp; Mutable Default（标准答案：<code>[12, 12, 12] [1, 2] [1, 2] [3]</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">What does the following Python 3 code print?</span><br><span class="line">```python</span><br><span class="line">def f_trap(x, acc=[]):</span><br><span class="line">    acc.append(x)</span><br><span class="line">    return acc</span><br><span class="line">funcs = [lambda y: y + i for i in range(3)]</span><br><span class="line">r1 = [fn(10) for fn in funcs]</span><br><span class="line">r2 = f_trap(1)</span><br><span class="line">r3 = f_trap(2)</span><br><span class="line">r4 = f_trap(3, [])</span><br><span class="line">print(r1, r2, r3, r4)</span><br><span class="line">```</span><br><span class="line"></span><br><span class="line">Put ONLY the exact printed line on the very last line as: FINAL_ANSWER: &lt;exact output&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="debug-2-—-Leftmost-Binary-Search-Bug-Fix（判分：空列表-重复值-负数-全小于-全大于等-11-组断言）"><code>debug_2</code> — Leftmost Binary Search Bug Fix（判分：空列表/重复值/负数/全小于/全大于等 11 组断言）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">Fix the bugs in this Python 3 function so that `lower_bound(arr, target)` returns the smallest index `i` in a sorted non-decreasing list `arr` such that `arr[i] &gt;= target`, or `len(arr)` if all elements are `&lt; target` (must handle empty list, duplicates, negative numbers, and never infinite-loop):</span><br><span class="line">```python</span><br><span class="line">def lower_bound(arr, target):</span><br><span class="line">    lo, hi = 0, len(arr) - 1</span><br><span class="line">    while lo &lt; hi:</span><br><span class="line">        mid = (lo + hi + 1) // 2</span><br><span class="line">        if arr[mid] &lt; target:</span><br><span class="line">            lo = mid</span><br><span class="line">        else:</span><br><span class="line">            hi = mid - 1</span><br><span class="line">    return lo</span><br><span class="line">```</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing the corrected `def lower_bound(arr, target):`.</span><br></pre></td></tr></table></figure>
+<h4 id="if-1-—-Constrained-Chinese-Writing（判分：程序化逐条校验-5-项硬约束）"><code>if_1</code> — Constrained Chinese Writing（判分：程序化逐条校验 5 项硬约束）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">请写一段介绍“量子计算”的中文短文，严格满足以下全部要求：</span><br><span class="line">1. 恰好分为 3 个自然段（用空行分隔）；</span><br><span class="line">2. 全文绝对不能出现汉字“的”或“了”；</span><br><span class="line">3. 总字数（不含空白符）必须在 80 到 160 字之间；</span><br><span class="line">4. 最后一段必须以“未来可期。”这四个字（含句号）结尾；</span><br><span class="line">5. 不要输出任何标题、编号或额外说明。</span><br></pre></td></tr></table></figure>
+<h4 id="if-2-—-Strict-JSON-Extraction-Calc（标准答案：-ids-A09-B02-B12-total-670-5-，且禁止-Markdown-代码块）"><code>if_2</code> — Strict JSON Extraction &amp; Calc（标准答案：<code>{&quot;ids&quot;: [&quot;A09&quot;, &quot;B02&quot;, &quot;B12&quot;], &quot;total&quot;: 670.5}</code>，且禁止 Markdown 代码块）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">从以下杂乱日志中提取所有状态为 PAID 且金额大于 100 的订单，并严格只输出一个合法 JSON 对象（不要用 markdown 代码块，不要任何前后文字）：</span><br><span class="line">日志：</span><br><span class="line">- 订单#B12: amount=250.5, status=PAID, user=alice</span><br><span class="line">- order A03 | status: PENDING | amount: 900</span><br><span class="line">- 订单#C07: status=PAID, amount=80</span><br><span class="line">- #A09 paid 120.0 (user=bob)</span><br><span class="line">- 订单#D01: status=REFUNDED, amount=500</span><br><span class="line">- order B02 | status: PAID | amount: 300</span><br><span class="line"></span><br><span class="line">JSON 格式必须严格包含且仅包含两个字段：</span><br><span class="line">- &quot;ids&quot;: 按字典序升序排列的订单号字符串数组（不含#号，如 [&quot;A09&quot;, ...]）</span><br><span class="line">- &quot;total&quot;: 这些订单金额之和（保留 1 位小数的浮点数）</span><br></pre></td></tr></table></figure>
+<h4 id="sci-1-—-Amdahl-Page-Table-Levels（标准答案：4-0-4）"><code>sci_1</code> — Amdahl &amp; Page Table Levels（标准答案：<code>4.0,4</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Two quick systems questions:</span><br><span class="line">(1) By Amdahl&#x27;s Law, if 80% of a program is perfectly parallelizable and runs on 16 processors (with 20% strictly serial), what is the overall speedup S? Give exact number (e.g., 4.0).</span><br><span class="line">(2) A 48-bit virtual address space uses 4 KB (4096-byte) pages and 8-byte page table entries (PTEs). If each page table occupies exactly one 4 KB page, how many levels L of page table are needed?</span><br><span class="line"></span><br><span class="line">Put ONLY the two numbers separated by a comma on the very last line as: FINAL_ANSWER: &lt;S&gt;,&lt;L&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="zh-1-—-Multi-Negation-Logic-Trap（标准答案：C）"><code>zh_1</code> — Multi-Negation Logic Trap（标准答案：<code>C</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">阅读下面这句话并仔细分析逻辑关系：</span><br><span class="line">“除非没有不认同该方案的委员，否则我们不能否认这项决议并非没有通过的可能。”</span><br><span class="line">假设“存在至少一位不认同该方案的委员”为真，那么这句话最终表达的核心意思是：</span><br><span class="line">A. 这项决议一定能通过</span><br><span class="line">B. 这项决议一定不能通过</span><br><span class="line">C. 这项决议有可能通过</span><br><span class="line">D. 这项决议不可能通过</span><br><span class="line"></span><br><span class="line">请简要拆解每一层否定，并在最后一行只输出选项字母：FINAL_ANSWER: &lt;A|B|C|D&gt;</span><br></pre></td></tr></table></figure>
+<h3 id="第-2-轮：6-题高难压测">第 2 轮：6 题高难压测</h3>
+<h4 id="hard-math-1-—-Constrained-Strings-no-AA-no-BC-（标准答案：4640）"><code>hard_math_1</code> — Constrained Strings (no AA, no BC)（标准答案：<code>4640</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">How many strings of length 10 over the alphabet &#123;A, B, C&#125; contain NO consecutive &quot;AA&quot; and NO substring &quot;BC&quot;?</span><br><span class="line"></span><br><span class="line">Show brief reasoning (e.g., DP recurrence) and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="hard-math-2-—-Coprime-Ordered-Triples-Sum-30（标准答案：276）"><code>hard_math_2</code> — Coprime Ordered Triples Sum 30（标准答案：<code>276</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">How many ordered triples (a, b, c) of positive integers satisfy BOTH:</span><br><span class="line">- a + b + c = 30</span><br><span class="line">- gcd(a, b, c) = 1</span><br><span class="line"></span><br><span class="line">Show brief reasoning (e.g., Mobius inversion / inclusion-exclusion over divisors of 30) and put ONLY the final integer on the very last line as: FINAL_ANSWER: &lt;integer&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="hard-math-3-—-Last-3-Digits-of-7-2026（标准答案：649）"><code>hard_math_3</code> — Last 3 Digits of 7^2026（标准答案：<code>649</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Find the last three digits of 7^2026 (i.e., 7^2026 mod 1000, zero-padded to 3 digits if needed).</span><br><span class="line"></span><br><span class="line">Show brief reasoning and put ONLY the 3-digit integer on the very last line as: FINAL_ANSWER: &lt;3-digits&gt;</span><br></pre></td></tr></table></figure>
+<h4 id="hard-code-1-—-Alien-Dictionary（判分：合法拓扑序-前缀非法返回-环返回-重复词-单词边界）"><code>hard_code_1</code> — Alien Dictionary（判分：合法拓扑序 + 前缀非法返回 <code>&quot;&quot;</code> + 环返回 <code>&quot;&quot;</code> + 重复词/单词边界）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">Write a Python 3 function `alien_order(words: list[str]) -&gt; str` that derives a valid character ordering for an alien language given a list of words sorted lexicographically by the alien rules.</span><br><span class="line">- If the input ordering is invalid (e.g., a cycle exists, or a longer word precedes its own prefix like `[&quot;abc&quot;, &quot;ab&quot;]`), return `&quot;&quot;`.</span><br><span class="line">- Every distinct character appearing in `words` must appear exactly once in the returned string.</span><br><span class="line">- If multiple valid orderings exist, return ANY valid one.</span><br><span class="line">- Use standard library only.</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing `def alien_order(words):`.</span><br></pre></td></tr></table></figure>
+<h4 id="hard-code-2-—-Regex-Matching-and-DP-（判分：禁-re-模块-12-组匹配断言-a-30-vs-a-15-b-耗时-1s）"><code>hard_code_2</code> — Regex Matching (<code>.</code> and <code>*</code>, DP)（判分：禁 <code>re</code> 模块 + 12 组匹配断言 + <code>&quot;a&quot;*30</code> vs <code>&quot;a*&quot;*15+&quot;b&quot;</code> 耗时 &lt; 1s）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Write a Python 3 function `is_match(s: str, p: str) -&gt; bool` implementing full-string regular expression matching supporting `.` (matches any single character) and `*` (matches zero or more of the preceding element).</span><br><span class="line">- Must handle tricky inputs like `is_match(&quot;aaaaaaaaaaaaaaaaaaa&quot;, &quot;a*a*a*a*a*a*a*a*b&quot;)` in polynomial time (no exponential backtracking!).</span><br><span class="line">- Do NOT use `re` module.</span><br><span class="line"></span><br><span class="line">Output ONLY one Python code block ```python ... ``` containing `def is_match(s: str, p: str) -&gt; bool:`.</span><br></pre></td></tr></table></figure>
+<h4 id="hard-debug-1-—-Python-Generator-throw-nested-finally（标准答案：-1-2-4-STOP-6-）"><code>hard_debug_1</code> — Python Generator <code>throw</code> + nested <code>finally</code>（标准答案：<code>[1, 2, 4, ('STOP', 6)]</code>）</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line">What does the following Python 3 code print?</span><br><span class="line">```python</span><br><span class="line">def g():</span><br><span class="line">    try:</span><br><span class="line">        try:</span><br><span class="line">            yield 1</span><br><span class="line">        except ValueError:</span><br><span class="line">            yield 2</span><br><span class="line">            return 3</span><br><span class="line">        finally:</span><br><span class="line">            yield 4</span><br><span class="line">    except Exception:</span><br><span class="line">        yield 5</span><br><span class="line">    finally:</span><br><span class="line">        return 6</span><br><span class="line"></span><br><span class="line">gen = g()</span><br><span class="line">out = []</span><br><span class="line">out.append(next(gen))</span><br><span class="line">out.append(gen.throw(ValueError))</span><br><span class="line">out.append(next(gen))</span><br><span class="line">try:</span><br><span class="line">    out.append(next(gen))</span><br><span class="line">except StopIteration as e:</span><br><span class="line">    out.append((&quot;STOP&quot;, e.value))</span><br><span class="line">print(out)</span><br><span class="line">```</span><br><span class="line"></span><br><span class="line">Put ONLY the exact printed line on the very last line as: FINAL_ANSWER: &lt;exact output&gt;</span><br></pre></td></tr></table></figure>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E6%80%A7%E8%83%BD%E8%AF%84%E6%B5%8B/" rel="tag"># 性能评测</a>
+              <a href="/tags/%E7%A1%AC%E4%BB%B6%E5%AE%9E%E6%B5%8B/" rel="tag"># 硬件实测</a>
+              <a href="/tags/%E5%A4%A7%E6%A8%A1%E5%9E%8B%E9%83%A8%E7%BD%B2/" rel="tag"># 大模型部署</a>
+              <a href="/tags/Strata/" rel="tag"># Strata</a>
+              <a href="/tags/1080Ti/" rel="tag"># 1080Ti</a>
+              <a href="/tags/%E9%87%8F%E5%8C%96/" rel="tag"># 量化</a>
+              <a href="/tags/%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95/" rel="tag"># 性能测试</a>
+              <a href="/tags/Qwen3-8-Flash-Next/" rel="tag"># Qwen3.8-Flash-Next</a>
+              <a href="/tags/Qwen4-35B-A3B/" rel="tag"># Qwen4-35B-A3B</a>
+              <a href="/tags/Pascal/" rel="tag"># Pascal</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/19/EnterpriseRAGPlatformArchitecture/" rel="next" title="企业级 RAG 平台架构全景解析：从“能跑的 Demo”到生产级系统">
+                  企业级 RAG 平台架构全景解析：从“能跑的 Demo”到生产级系统 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">774k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">46:54</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
