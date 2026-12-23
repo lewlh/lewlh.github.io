@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在后端系统和 AI 应用里，有大量任务其实并不需要模型“写出一段话”，而是只需要它从有限选项里选一个：文本分类、意图识别、内容审核、模型路由、字段归一化、LLM-as-a-Judge 的通过&#x2F;驳回……这些任务的答案空间是封闭的，用通用大模型当然能做，但贵、慢，而且输出还需要解析和容错。 于是问题来了：  如果有一个专门做选择题的模型，不生成文本、直接返回选项和概率分布，它能不能在工程上替代通用 L">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/23/JevBench/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在后端系统和 AI 应用里，有大量任务其实并不需要模型“写出一段话”，而是只需要它从有限选项里选一个：文本分类、意图识别、内容审核、模型路由、字段归一化、LLM-as-a-Judge 的通过&#x2F;驳回……这些任务的答案空间是封闭的，用通用大模型当然能做，但贵、慢，而且输出还需要解析和容错。 于是问题来了：  如果有一个专门做选择题的模型，不生成文本、直接返回选项和概率分布，它能不能在工程上替代通用 L">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-23T01:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T01:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Jev">
+<meta property="article:tag" content="LLM评测">
+<meta property="article:tag" content="决策模型">
+<meta property="article:tag" content="基准测试">
+<meta property="article:tag" content="模型路由">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/23/JevBench/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/23/JevBench/","path":"papers/2026/12/23/JevBench/","title":"【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">540</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">169</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E6%8A%8A%E6%A6%82%E5%BF%B5%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%9A%E4%BB%80%E4%B9%88%E6%98%AF%E2%80%9C%E4%B8%93%E7%94%A8%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B%E2%80%9D"><span class="nav-text">01. 先把概念讲清楚：什么是“专用决策模型”</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E6%99%AE%E9%80%9A-LLM-%E5%92%8C-Jev-%E7%9A%84%E5%B7%A5%E4%BD%9C%E6%96%B9%E5%BC%8F%E5%B7%AE%E5%BC%82"><span class="nav-text">1.1 普通 LLM 和 Jev 的工作方式差异</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E4%B8%A4%E7%A7%8D%E8%B7%AF%E7%BA%BF%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%B4%A6%E6%9C%AC"><span class="nav-text">1.2 两种路线的工程账本</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E9%80%89%E9%A1%B9%E6%9C%89%E9%99%90%E2%80%9D%E4%B8%8D%E7%AD%89%E4%BA%8E%E2%80%9C%E4%BB%BB%E5%8A%A1%E7%AE%80%E5%8D%95%E2%80%9D"><span class="nav-text">1.3 为什么“选项有限”不等于“任务简单”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1%EF%BC%9A13-%E4%B8%AA%E5%9F%BA%E5%87%86%E3%80%8119-%E4%B8%AA-LLM%E3%80%81%E4%B8%89%E6%A1%A3%E5%8F%82%E7%85%A7%E7%B3%BB"><span class="nav-text">02. 实验设计：13 个基准、19 个 LLM、三档参照系</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%9F%BA%E5%87%86%E9%80%89%E6%8B%A9%EF%BC%9A%E6%8C%89%E8%83%BD%E5%8A%9B%E7%BB%B4%E5%BA%A6%E5%88%86%E5%B1%82"><span class="nav-text">2.1 基准选择：按能力维度分层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E5%AF%B9%E6%AF%94%E6%A8%A1%E5%9E%8B%EF%BC%9A%E4%B8%89%E6%A1%A3%E5%8F%82%E7%85%A7%E7%B3%BB"><span class="nav-text">2.2 对比模型：三档参照系</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E8%AF%84%E6%B5%8B%E5%8D%8F%E8%AE%AE"><span class="nav-text">2.3 评测协议</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E7%BB%93%E6%9E%9C%E5%85%A8%E6%99%AF%EF%BC%9AJev-%E5%88%B0%E5%BA%95%E5%9C%A8%E4%BB%80%E4%B9%88%E4%BD%8D%E7%BD%AE"><span class="nav-text">03. 结果全景：Jev 到底在什么位置</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-Jev-%E5%9C%A8-13-%E4%B8%AA%E5%9F%BA%E5%87%86%E4%B8%8A%E7%9A%84%E6%88%90%E7%BB%A9"><span class="nav-text">3.1 Jev 在 13 个基准上的成绩</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%92%8C%E5%85%B6%E4%BB%96%E6%A8%A1%E5%9E%8B%E6%A1%A3%E4%BD%8D%E7%9A%84%E5%AF%B9%E6%AF%94"><span class="nav-text">3.2 和其他模型档位的对比</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E4%BA%94%E4%B8%AA%E5%85%B3%E9%94%AE%E5%8F%91%E7%8E%B0"><span class="nav-text">04. 五个关键发现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E7%9F%A5%E8%AF%86%E4%B8%8E%E6%95%B0%E5%AD%A6%E7%9A%84%E5%88%86%E8%A3%82"><span class="nav-text">4.1 知识与数学的分裂</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E7%9F%A5%E8%AF%86%E8%A6%86%E7%9B%96%E5%BA%A6%EF%BC%9A%E4%B8%8D%E6%98%AF%E7%9F%A5%E8%AF%86%E4%B8%8D%E5%A4%9F%EF%BC%8C%E6%98%AF%E8%AE%A1%E7%AE%97%E4%B8%8D%E5%A4%9F"><span class="nav-text">4.2 知识覆盖度：不是知识不够，是计算不够</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%8E%A8%E7%90%86%E9%9C%80%E6%B1%82%E6%A2%AF%E5%BA%A6%EF%BC%9A%E8%B6%8A%E8%A6%81%E6%8E%A8%E5%AF%BC%EF%BC%8C%E5%B7%AE%E8%B7%9D%E8%B6%8A%E5%A4%A7"><span class="nav-text">4.3 推理需求梯度：越要推导，差距越大</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E7%BF%BB%E8%AF%91%E9%A2%98-vs-%E6%9C%AC%E5%9C%9F%E9%A2%98%EF%BC%9A%E8%AF%AD%E8%A8%80%E8%83%BD%E5%8A%9B%E5%A4%9F%EF%BC%8C%E6%96%87%E5%8C%96%E7%9F%A5%E8%AF%86%E4%B8%8D%E5%A4%9F"><span class="nav-text">4.4 翻译题 vs 本土题：语言能力够，文化知识不够</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E5%92%8C%E7%8B%AC%E7%AB%8B%E8%AF%84%E6%B5%8B%E5%AF%B9%E8%B4%A6%EF%BC%9A%E6%A8%A1%E6%9D%BF%E6%95%8F%E6%84%9F%E6%80%A7%E6%98%AF%E4%B8%AA%E7%9C%9F%E9%97%AE%E9%A2%98"><span class="nav-text">4.5 和独立评测对账：模板敏感性是个真问题</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E8%BF%99%E7%AF%87%E8%AF%84%E6%B5%8B%E8%AE%BA%E6%96%87%E5%80%BC%E5%BE%97%E6%8A%84%E7%9A%84%E4%BA%94%E4%B8%AA%E5%81%9A%E6%B3%95"><span class="nav-text">05. 这篇评测论文值得抄的五个做法</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E6%8C%89%E8%83%BD%E5%8A%9B%E7%BB%B4%E5%BA%A6%E6%8B%86%E5%88%86%E5%9F%BA%E5%87%86%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E6%8A%A5%E4%B8%80%E4%B8%AA%E6%80%BB%E5%88%86"><span class="nav-text">5.1 按能力维度拆分基准，而不是只报一个总分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E7%94%A8%E5%A4%9A%E6%A1%A3%E5%8F%82%E7%85%A7%E7%B3%BB%E5%AE%9A%E4%BD%8D%E6%A8%A1%E5%9E%8B"><span class="nav-text">5.2 用多档参照系定位模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E7%94%A8%E2%80%9C%E7%9B%B8%E5%AF%B9%E4%B8%AD%E4%BD%8D%E6%95%B0-%E8%8C%83%E5%9B%B4-%E6%8E%92%E5%90%8D%E2%80%9D%E8%A1%A8%E8%BE%BE%E5%B7%AE%E8%B7%9D"><span class="nav-text">5.3 用“相对中位数 + 范围 + 排名”表达差距</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-4-%E5%81%9A%E7%8B%AC%E7%AB%8B%E5%AF%B9%E8%B4%A6"><span class="nav-text">5.4 做独立对账</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-5-%E7%BB%99%E4%B8%8D%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%95%99%E4%BD%8D%E7%BD%AE"><span class="nav-text">5.5 给不确定性留位置</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%86%B7%E9%9D%99%E7%9C%8B%EF%BC%9A%E8%AE%BA%E6%96%87%E7%9A%84%E5%B1%80%E9%99%90%E4%B8%8E%E7%96%91%E7%82%B9"><span class="nav-text">06. 冷静看：论文的局限与疑点</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E6%8A%8A%E7%BB%93%E8%AE%BA%E5%8F%98%E6%88%90%E6%9E%B6%E6%9E%84"><span class="nav-text">07. 软件工程落地：把结论变成架构</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E5%85%88%E5%81%9A%E4%BB%BB%E5%8A%A1%E5%88%86%E6%B5%81%EF%BC%9A%E4%BB%80%E4%B9%88%E8%AF%A5%E4%BA%A4%E7%BB%99%E4%B8%93%E7%94%A8%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B"><span class="nav-text">7.1 先做任务分流：什么该交给专用决策模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E6%9E%B6%E6%9E%84%E6%A8%A1%E5%BC%8F%EF%BC%9ARouter-Cascade%EF%BC%88%E7%BA%A7%E8%81%94-%E8%B7%AF%E7%94%B1%EF%BC%89"><span class="nav-text">7.2 架构模式：Router + Cascade（级联 &#x2F; 路由）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-%E8%AF%84%E6%B5%8B%E5%B7%A5%E7%A8%8B%EF%BC%9A%E6%8A%8A%E8%AE%BA%E6%96%87%E7%9A%84%E5%A5%97%E8%B7%AF%E5%8F%98%E6%88%90%E5%86%85%E9%83%A8-eval-harness"><span class="nav-text">7.3 评测工程：把论文的套路变成内部 eval harness</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-API-%E9%9B%86%E6%88%90%E7%9A%84%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82"><span class="nav-text">7.4 API 集成的工程细节</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-5-%E8%90%BD%E5%9C%B0-checklist"><span class="nav-text">7.5 落地 checklist</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E6%9C%80%E5%B0%8F%E6%88%90%E6%9C%AC%E7%9A%84%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84"><span class="nav-text">08. 最小成本的验证路径</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E5%8F%AF%E8%BF%81%E7%A7%BB%E7%9A%84%E6%96%B9%E6%B3%95%E8%AE%BA"><span class="nav-text">09. 可迁移的方法论</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#9-1-%E5%85%88%E6%8B%86%E8%83%BD%E5%8A%9B%E7%BB%B4%E5%BA%A6%EF%BC%8C%E5%86%8D%E8%B0%88%E2%80%9C%E8%B0%81%E6%9B%B4%E5%BC%BA%E2%80%9D"><span class="nav-text">9.1 先拆能力维度，再谈“谁更强”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-2-%E8%BE%93%E5%87%BA%E5%BD%A2%E5%BC%8F%E4%B8%8D%E7%AD%89%E4%BA%8E%E4%BB%BB%E5%8A%A1%E9%9A%BE%E5%BA%A6"><span class="nav-text">9.2 输出形式不等于任务难度</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-3-%E4%B8%93%E7%94%A8%E6%A8%A1%E5%9E%8B%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E2%80%9C%E5%8F%AF%E8%B7%AF%E7%94%B1%E2%80%9D"><span class="nav-text">9.3 专用模型的价值在“可路由”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-4-%E8%AF%84%E6%B5%8B%E6%A8%A1%E6%9D%BF%E6%98%AF%E7%B3%BB%E7%BB%9F%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86"><span class="nav-text">9.4 评测模板是系统的一部分</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87"><span class="nav-text">10. 总结：一句话记住这篇论文</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%EF%BC%9A%E6%9C%AF%E8%AF%AD%E5%B0%8F%E6%8A%84"><span class="nav-text">附：术语小抄</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">169</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">540</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/JevBench/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 09:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T09:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>6.8k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>25 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在后端系统和 AI 应用里，有大量任务其实并不需要模型“写出一段话”，而是只需要它<strong>从有限选项里选一个</strong>：文本分类、意图识别、内容审核、模型路由、字段归一化、LLM-as-a-Judge 的通过/驳回……这些任务的答案空间是封闭的，用通用大模型当然能做，但贵、慢，而且输出还需要解析和容错。</p>
+<p>于是问题来了：</p>
+<blockquote>
+<p>如果有一个<strong>专门做选择题的模型</strong>，不生成文本、直接返回选项和概率分布，它能不能在工程上替代通用 LLM？哪些任务能，哪些任务不能？</p>
+</blockquote>
+<p>这篇论文就拿 TypeSafe AI 的专用决策模型 <strong>Jev</strong> 当样本，跟 <strong>19 个通用 LLM</strong>（分前沿 / 代表 / 小模型三档）在 <strong>13 个多选题基准</strong>上做了一次系统对比，覆盖知识、推理和多语言三类任务。</p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Specialized Decision Models vs. General-Purpose LLMs: Benchmarking Jev Across Knowledge, Reasoning, and Multilingual Tasks</em><br>
+<strong>论文编号</strong>：arXiv:2610.11978（v1: 2026-10-08）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2610.11978" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2610.11978</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" href="https://arxiv.org/html/2610.11978" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2610.11978</a><br>
+<strong>作者团队</strong>：Xing Li、Qingcheng Chang、Jinzhong Ning、Changfeng Xu、Shenlong Zhang、Yijia Zhang（大连海事大学），Ling Luo、Hongfei Lin（大连理工大学）<br>
+<strong>研究对象</strong>：Jev（TypeSafe AI 的“System One”专用决策模型）<br>
+<strong>实验规模</strong>：13 个基准 × 20 个模型（Jev + 19 个 LLM），其中 169 个“模型×基准”格子有 104 个用公开分数、65 个作者自测<br>
+<strong>核心结论</strong>：知识类选择题能追平前沿 LLM，多步计算的数学应用题明显掉队</p>
+</blockquote>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>Jev 不写“思考过程”，它拿到题目和选项后<strong>直接给每个选项打一个概率</strong>，选概率最高的那个。作者让它和 19 个通用 LLM 同台做 13 套选择题，发现：<strong>考知识、考常识的选择题，它和前沿模型打得有来有回，甚至在 MMLU-Redux 和 ARC-Challenge 上拿了全场第一</strong>；但一碰到需要列式计算的应用题就露馅——MathQA 比前沿中位数低 17.7 分，输给全部 19 个 LLM，连 7B 小模型都打不过。这说明“答案是有限选项”不等于“任务简单”，<strong>会不会一步步算，是专用决策模型和通用推理模型的分水岭</strong>。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把论文的方法论讲成人话，再逐层拆解它对工程选型、路由架构和评测体系的实际意义。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-先把概念讲清楚：什么是“专用决策模型”">01. 先把概念讲清楚：什么是“专用决策模型”</h2>
+<h3 id="1-1-普通-LLM-和-Jev-的工作方式差异">1.1 普通 LLM 和 Jev 的工作方式差异</h3>
+<p>普通 LLM 的工作方式是<strong>自回归生成文本</strong>：你给问题，它一个字一个字往外写，答案藏在生成的文本里，你需要用规则或另一个模型把答案解析出来。</p>
+<p>Jev 的工作方式是<strong>结构化决策</strong>：它不生成自由文本，而是针对给定输入返回一个受约束的结果。论文提到它的三种接口：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">能力</th>
+<th style="text-align:left">作用</th>
+<th style="text-align:left">输出形式</th>
+<th style="text-align:left">典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Choice</strong></td>
+<td style="text-align:left">从最多 255 个候选项里选一个</td>
+<td style="text-align:left">每个选项的概率分布，如 <code>[0.02, 0.91, 0.05, 0.02]</code></td>
+<td style="text-align:left">分类、意图识别、多选题、路由</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Score</strong></td>
+<td style="text-align:left">把输入放到一个有序评分标准上打分</td>
+<td style="text-align:left">分数 / 分布</td>
+<td style="text-align:left">质量评估、排序打分</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Noul</strong></td>
+<td style="text-align:left">判断一个 yes/no 命题</td>
+<td style="text-align:left">命题为真的概率，如 <code>0.87</code></td>
+<td style="text-align:left">内容审核、事实验证、是否触发规则</td>
+</tr>
+</tbody>
+</table>
+<p>论文称 Jev 为 <strong>“System One”（系统一）模型</strong>——借用卡尼曼“快思考 / 慢思考”的比喻：它做的是快速、直接、模式匹配式的判断，而不是像推理模型（如 DeepSeek-R1）那样先在文本里“打草稿”、一步步推导再给答案。</p>
+<h3 id="1-2-两种路线的工程账本">1.2 两种路线的工程账本</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">维度</th>
+<th style="text-align:left">通用 LLM（生成式）</th>
+<th style="text-align:left">Jev（专用决策模型）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">输出</td>
+<td style="text-align:left">开放文本，需解析和格式容错</td>
+<td style="text-align:left">封闭选项 + 概率分布，天然合法</td>
+</tr>
+<tr>
+<td style="text-align:left">中间推理</td>
+<td style="text-align:left">可生成 CoT 草稿，擅长多步计算</td>
+<td style="text-align:left">直接选，<strong>没有显式中间推导</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">置信度</td>
+<td style="text-align:left">需要额外做校准/采样估计</td>
+<td style="text-align:left">直接给出选项概率</td>
+</tr>
+<tr>
+<td style="text-align:left">调用成本与延迟</td>
+<td style="text-align:left">通常更高（尤其推理模式）</td>
+<td style="text-align:left">预期更轻量（论文未系统测成本/延迟）</td>
+</tr>
+<tr>
+<td style="text-align:left">对提示模板的敏感度</td>
+<td style="text-align:left">有，但通常较宽容</td>
+<td style="text-align:left">已知对<strong>选项命名和呈现方式</strong>敏感</td>
+</tr>
+<tr>
+<td style="text-align:left">能力短板</td>
+<td style="text-align:left">可能“一本正经胡说”、格式跑偏</td>
+<td style="text-align:left">算术、计数、多跳推理是官方列出的弱项</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]<br>
+这篇文章是<strong>评测论文</strong>，不是提出新算法的论文。论文<strong>没有披露 Jev 的内部架构、训练数据或损失函数</strong>（它是 TypeSafe AI 的商业产品）。所以这里能学到的“方法论”，主要是<strong>如何设计一套可信的模型对比评测</strong>，以及<strong>如何根据能力边界做工程选型</strong>，而不是 Jev 的模型代码。</p>
+</blockquote>
+<h3 id="1-3-为什么“选项有限”不等于“任务简单”">1.3 为什么“选项有限”不等于“任务简单”</h3>
+<p>直觉上，从 4 个选项里挑一个，应该比写一篇长文简单。但论文反复强调一个反直觉的点：</p>
+<ul>
+<li><strong>知识题</strong>：只要“认得”正确选项就行，本质是检索/匹配；</li>
+<li><strong>数学应用题</strong>：哪怕最后只让你选 A/B/C/D/E，你也得先把数算出来——<strong>计算步骤藏在选项之前</strong>；</li>
+<li><strong>研究生级科学题（GPQA）</strong>：需要多步推理，选项有限但思维链很长。</li>
+</ul>
+<p>所以论文把“有限答案空间”和“低推理需求”明确拆开：<strong>前者是输出形式，后者才是能力门槛。</strong></p>
+<hr>
+<h2 id="02-实验设计：13-个基准、19-个-LLM、三档参照系">02. 实验设计：13 个基准、19 个 LLM、三档参照系</h2>
+<h3 id="2-1-基准选择：按能力维度分层">2.1 基准选择：按能力维度分层</h3>
+<p>论文没有随便凑数据集，而是按<strong>知识 / 推理 / 多语言</strong>三类选了 13 个基准：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类别</th>
+<th style="text-align:left">基准</th>
+<th style="text-align:center">语言</th>
+<th style="text-align:center">选项数</th>
+<th style="text-align:left">测什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>知识</strong></td>
+<td style="text-align:left">MMLU-Pro</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">10</td>
+<td style="text-align:left">MMLU 加强版，选项更多、更偏推理</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">MMLU-Redux</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">人工修正标注后的 MMLU 子集</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">MMLU</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">57 个学科的学术知识</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">GPQA Diamond</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">研究生级、专家出的科学难题</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">C-Eval</td>
+<td style="text-align:center">中</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">中文 52 个学科（中国考试题）</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">HellaSwag</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">给上下文选最合理的续写</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">WinoGrande</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">2</td>
+<td style="text-align:left">常识指代消解</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">TruthfulQA</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">不定</td>
+<td style="text-align:left">人类常见误解类问题</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>推理</strong></td>
+<td style="text-align:left">ARC-Challenge</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">小学科学难题（检索方法答不对）</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">MathQA</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">5</td>
+<td style="text-align:left">数学应用题，多步计算</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">AQuA-RAT</td>
+<td style="text-align:center">英</td>
+<td style="text-align:center">5</td>
+<td style="text-align:left">数学应用题，多步计算</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>多语言</strong></td>
+<td style="text-align:left">MMLU-ProX</td>
+<td style="text-align:center">29 种</td>
+<td style="text-align:center">10</td>
+<td style="text-align:left">MMLU-Pro 的翻译版</td>
+</tr>
+<tr>
+<td style="text-align:left"></td>
+<td style="text-align:left">MMMLU</td>
+<td style="text-align:center">14 种</td>
+<td style="text-align:center">4</td>
+<td style="text-align:left">MMLU 的翻译版</td>
+</tr>
+</tbody>
+</table>
+<p>设计意图很明确：<strong>把“知识记忆”和“多步推理”分开测</strong>，才能定位能力边界，而不是只报一个总分。</p>
+<h3 id="2-2-对比模型：三档参照系">2.2 对比模型：三档参照系</h3>
+<p>只跟一个对手比，很难判断“到底什么水平”。作者把 19 个 LLM 分成三档：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">档位</th>
+<th style="text-align:left">模型</th>
+<th style="text-align:left">作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>前沿 Frontier（6 个）</strong></td>
+<td style="text-align:left">GPT-5.6 Sol、Claude Opus 5.5、Gemini 3.8 Flash、Qwen3.8-Flash、Qwen3.8-Max、DeepSeek-V4.1-Flash</td>
+<td style="text-align:left">当前最强水平，做天花板参照</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>代表 Representative（7 个）</strong></td>
+<td style="text-align:left">GPT-4o、Claude 3.5 Sonnet、DeepSeek-R1、DeepSeek-V3、Qwen3-32B、Qwen2.5-72B-Instruct、Llama-3.1-405B-Instruct</td>
+<td style="text-align:left">上一代主流模型，做“是否追平主流”参照</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>小模型 Small（6 个，&lt;10B）</strong></td>
+<td style="text-align:left">Qwen3-8B、Qwen3-4B、Llama-3.1-8B-Instruct、Phi-4-mini-instruct、Gemma-3-4B-IT、Mistral-7B-v0.3</td>
+<td style="text-align:left">做“是否能干掉小模型”参照</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-3-评测协议">2.3 评测协议</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;基准测试集&lt;br/&gt;13 个多选题&quot;] --&gt; B[&quot;统一包装成题目 + 选项&quot;]
+    B --&gt; C[&quot;Jev: 一次 Choice 请求&lt;br/&gt;取被选中的选项&quot;]
+    B --&gt; D[&quot;前沿 LLM: 作者自测&lt;br/&gt;各跑 1 次&quot;]
+    B --&gt; E[&quot;代表/小模型&lt;br/&gt;169 格中 104 格用公开分数&lt;br/&gt;65 格作者自测&quot;]
+    C --&gt; F[&quot;准确率 Accuracy %&quot;]
+    D --&gt; F
+    E --&gt; F
+    F --&gt; G[&quot;对比线: 6 个前沿模型&lt;br/&gt;分数中位数 Frontier Median&quot;]
+    G --&gt; H[&quot;Δ = Jev − 中位数&lt;br/&gt;+ 排名 + 部分 Wilson 区间&quot;]</code></pre>
+<p>几个关键口径：</p>
+<ul>
+<li>用各基准<strong>标准测试集</strong>，指标是准确率（%）；例如 MMLU 评测集 14,042 题、TruthfulQA 817 题、GPQA Diamond 198 题、ARC-Challenge 1,172 题、AQuA-RAT 254 题。</li>
+<li>Jev：每道题把<strong>题目 + 候选答案</strong>作为一次 <code>Choice</code> 请求，取它选中的选项。</li>
+<li>Jev 和前沿 LLM 由作者<strong>自己跑</strong>，各跑<strong>一次</strong>（single run）。</li>
+<li>代表模型和小模型共 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>13</mn><mo>×</mo><mn>13</mn><mo>=</mo><mn>169</mn></mrow><annotation encoding="application/x-tex">13 \times 13 = 169</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">13</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">13</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">169</span></span></span></span> 个“模型×基准”格子：<strong>104 个用公开分数</strong>（模型卡、技术报告、独立评测），<strong>65 个自己跑</strong>。</li>
+<li>每个基准用 6 个前沿模型的<strong>中位数</strong>当参照线（GPQA Diamond 只有 3 个前沿模型是自测的，中位数只覆盖这 3 个），计算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mo>=</mo><mtext>Jev</mtext><mo>−</mo><mtext>Median</mtext></mrow><annotation encoding="application/x-tex">\Delta = \text{Jev} - \text{Median}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">Jev</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord text"><span class="mord">Median</span></span></span></span></span> 和排名。</li>
+<li>附录对部分基准给了 <strong>95% Wilson 置信区间</strong>：GPQA Diamond 上 Jev 为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>67.7</mn><mo separator="true">,</mo><mn>79.8</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[67.7, 79.8]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">67.7</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">79.8</span><span class="mclose">]</span></span></span></span>，AQuA-RAT 为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>78.0</mn><mo separator="true">,</mo><mn>87.2</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[78.0, 87.2]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">78.0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">87.2</span><span class="mclose">]</span></span></span></span>，ARC-Challenge 为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>96.6</mn><mo separator="true">,</mo><mn>98.3</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[96.6, 98.3]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">96.6</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">98.3</span><span class="mclose">]</span></span></span></span>；Claude Opus 5.5 在 GPQA 上为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>69.3</mn><mo separator="true">,</mo><mn>81.2</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[69.3, 81.2]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">69.3</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">81.2</span><span class="mclose">]</span></span></span></span>。</li>
+</ul>
+<hr>
+<h2 id="03-结果全景：Jev-到底在什么位置">03. 结果全景：Jev 到底在什么位置</h2>
+<h3 id="3-1-Jev-在-13-个基准上的成绩">3.1 Jev 在 13 个基准上的成绩</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">基准</th>
+<th style="text-align:right">Jev 准确率</th>
+<th style="text-align:right">前沿中位数</th>
+<th style="text-align:right">差值 Δ</th>
+<th style="text-align:center">排名（含 Jev）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">TruthfulQA</td>
+<td style="text-align:right">87.5</td>
+<td style="text-align:right">83.0</td>
+<td style="text-align:right"><strong>+4.5</strong></td>
+<td style="text-align:center">3/7</td>
+</tr>
+<tr>
+<td style="text-align:left">ARC-Challenge</td>
+<td style="text-align:right">97.6</td>
+<td style="text-align:right">95.5</td>
+<td style="text-align:right"><strong>+2.1</strong></td>
+<td style="text-align:center"><strong>1/7</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">MMLU-Redux</td>
+<td style="text-align:right">95.0</td>
+<td style="text-align:right">93.2</td>
+<td style="text-align:right"><strong>+1.8</strong></td>
+<td style="text-align:center"><strong>1/7</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">WinoGrande</td>
+<td style="text-align:right">91.8</td>
+<td style="text-align:right">92.1</td>
+<td style="text-align:right">-0.3</td>
+<td style="text-align:center">4/7</td>
+</tr>
+<tr>
+<td style="text-align:left">MMLU</td>
+<td style="text-align:right">91.3</td>
+<td style="text-align:right">92.5</td>
+<td style="text-align:right">-1.2</td>
+<td style="text-align:center">5/7</td>
+</tr>
+<tr>
+<td style="text-align:left">MMLU-ProX</td>
+<td style="text-align:right">83.2</td>
+<td style="text-align:right">84.5</td>
+<td style="text-align:right">-1.3</td>
+<td style="text-align:center">5/7</td>
+</tr>
+<tr>
+<td style="text-align:left">MMMLU</td>
+<td style="text-align:right">85.0</td>
+<td style="text-align:right">88.6</td>
+<td style="text-align:right">-3.6</td>
+<td style="text-align:center">6/7</td>
+</tr>
+<tr>
+<td style="text-align:left">HellaSwag</td>
+<td style="text-align:right">89.3</td>
+<td style="text-align:right">93.8</td>
+<td style="text-align:right">-4.5</td>
+<td style="text-align:center">6/7</td>
+</tr>
+<tr>
+<td style="text-align:left">MMLU-Pro</td>
+<td style="text-align:right">82.3</td>
+<td style="text-align:right">88.1</td>
+<td style="text-align:right">-5.8</td>
+<td style="text-align:center">7/7</td>
+</tr>
+<tr>
+<td style="text-align:left">AQuA-RAT</td>
+<td style="text-align:right">83.1</td>
+<td style="text-align:right">91.0</td>
+<td style="text-align:right">-7.9</td>
+<td style="text-align:center">7/7</td>
+</tr>
+<tr>
+<td style="text-align:left">C-Eval</td>
+<td style="text-align:right">85.3</td>
+<td style="text-align:right">93.6</td>
+<td style="text-align:right">-8.3</td>
+<td style="text-align:center">6/7</td>
+</tr>
+<tr>
+<td style="text-align:left">GPQA Diamond</td>
+<td style="text-align:right">74.2</td>
+<td style="text-align:right">83.1</td>
+<td style="text-align:right">-8.9</td>
+<td style="text-align:center">4/4</td>
+</tr>
+<tr>
+<td style="text-align:left">MathQA</td>
+<td style="text-align:right">75.0</td>
+<td style="text-align:right">92.7</td>
+<td style="text-align:right"><strong>-17.7</strong></td>
+<td style="text-align:center">7/7</td>
+</tr>
+</tbody>
+</table>
+<h3 id="3-2-和其他模型档位的对比">3.2 和其他模型档位的对比</h3>
+<ul>
+<li><strong>对前沿 LLM</strong>：在 TruthfulQA、ARC-Challenge、MMLU-Redux 上高于中位数；WinoGrande、MMLU 基本持平；但推理/数学类明显落后。</li>
+<li><strong>对代表 LLM</strong>：13 个基准里赢下大部分对比（论文统计对代表模型 76 次对比赢 68 次，平均高约 3~8 分），在 GPQA Diamond、MMLU-ProX 上优势最大；唯一平均略高于 Jev 的是 DeepSeek-R1（差 -0.9 分，R1 是推理模型）。</li>
+<li><strong>对小 LLM</strong>：论文统计 62 次对比全部领先（平均高 13~30 分），只有 MathQA 等数学题被小模型反超。</li>
+</ul>
+<p>一句话记忆：<strong>“知道选什么”很强，“算出来再选”很弱。</strong></p>
+<hr>
+<h2 id="04-五个关键发现">04. 五个关键发现</h2>
+<h3 id="4-1-知识与数学的分裂">4.1 知识与数学的分裂</h3>
+<p>Jev 在 MMLU-Redux（95.0）和 ARC-Challenge（97.6）拿到全场最高分；但在 MathQA 和 AQuA-RAT 上<strong>低于全部 6 个前沿 LLM</strong>，MathQA 落后中位数 17.7 分。</p>
+<p>作者的归因很朴素：</p>
+<ul>
+<li>知识/常识题，本质是“在候选里认出正确选项”，专用决策模型的正则化/匹配能力够用；</li>
+<li>数学应用题需要<strong>先做多步计算再选</strong>。通用 LLM 可以在生成的文本里一步步算，而 Jev 直接选——官方文档也明确把 arithmetic（算术）列为已知弱点。</li>
+</ul>
+<h3 id="4-2-知识覆盖度：不是知识不够，是计算不够">4.2 知识覆盖度：不是知识不够，是计算不够</h3>
+<p>一个很有说服力的细节：<strong>在 MathQA 上，连 Mistral-7B-v0.3 都略高于 Jev</strong>，而这个 7B 模型在其他 12 个基准上都落后 Jev 至少 13 分。</p>
+<ul>
+<li>说明 Jev 的<strong>知识覆盖其实超过上一代大模型，更远超小模型</strong>；</li>
+<li>但“小模型能算、Jev 不能算”，说明短板集中在<strong>多步计算</strong>而不是知识储备。</li>
+</ul>
+<h3 id="4-3-推理需求梯度：越要推导，差距越大">4.3 推理需求梯度：越要推导，差距越大</h3>
+<p>把同一类学科的基准按推理需求排一下：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比</th>
+<th style="text-align:right">Jev 相对前沿中位数</th>
+<th style="text-align:left">含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">MMLU</td>
+<td style="text-align:right">-1.2</td>
+<td style="text-align:left">纯知识题，几乎追平</td>
+</tr>
+<tr>
+<td style="text-align:left">MMLU-Pro</td>
+<td style="text-align:right">-5.8</td>
+<td style="text-align:left">同样学科，但更偏推理、10 选项，差距扩大</td>
+</tr>
+<tr>
+<td style="text-align:left">GPQA Diamond</td>
+<td style="text-align:right">-8.9</td>
+<td style="text-align:left">研究生级科学难题，差距进一步扩大</td>
+</tr>
+<tr>
+<td style="text-align:left">AQuA-RAT / MathQA</td>
+<td style="text-align:right">-7.9 / -17.7</td>
+<td style="text-align:left">多步计算题，差距最大</td>
+</tr>
+</tbody>
+</table>
+<p>论文引用 Wang et al. (2024) 的数据佐证：CoT 提示对 GPT-4o 在 MMLU 上只提升 1.5 分，但在 MMLU-Pro 上提升 19.1 分——说明 MMLU-Pro 更依赖中间推理，而 Jev 恰恰缺这个。同样，代表模型里最强的是会“先想再答”的 DeepSeek-R1。</p>
+<h3 id="4-4-翻译题-vs-本土题：语言能力够，文化知识不够">4.4 翻译题 vs 本土题：语言能力够，文化知识不够</h3>
+<ul>
+<li><strong>翻译版多语言基准</strong>：MMMLU 上 Jev 85.0，从 MMLU 的 91.3 掉约 6 分，降幅和 GPT-5.6 Sol、Claude Opus 5.5 相当；MMLU-ProX 上 83.2，只比前沿中位数低约 1 分，高于所有代表和小模型。说明<strong>把同一份知识换种语言表达，它基本能迁移</strong>。</li>
+<li><strong>中文原生考试 C-Eval</strong>：Jev 85.3，落后前沿中位数 8.3 分，也落后中国厂商的代表模型。C-Eval 来自中国考试体系而非翻译，考的是<strong>特定课程/文化知识</strong>，这部分 Jev 覆盖不足。</li>
+</ul>
+<h3 id="4-5-和独立评测对账：模板敏感性是个真问题">4.5 和独立评测对账：模板敏感性是个真问题</h3>
+<p>作者拿 5 个重叠基准和另一篇独立评测 Deußer et al. (2026) 对账：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">基准</th>
+<th style="text-align:right">本文 Jev</th>
+<th style="text-align:right">独立评测 Jev</th>
+<th style="text-align:right">差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">MMLU</td>
+<td style="text-align:right">91.3</td>
+<td style="text-align:right">91.8</td>
+<td style="text-align:right">-0.5</td>
+</tr>
+<tr>
+<td style="text-align:left">C-Eval</td>
+<td style="text-align:right">85.3</td>
+<td style="text-align:right">83.9</td>
+<td style="text-align:right">+1.4</td>
+</tr>
+<tr>
+<td style="text-align:left">HellaSwag</td>
+<td style="text-align:right">89.3</td>
+<td style="text-align:right">95.5</td>
+<td style="text-align:right"><strong>-6.2</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">WinoGrande</td>
+<td style="text-align:right">91.8</td>
+<td style="text-align:right">91.4</td>
+<td style="text-align:right">+0.4</td>
+</tr>
+<tr>
+<td style="text-align:left">ARC</td>
+<td style="text-align:right">97.6</td>
+<td style="text-align:right">98.8</td>
+<td style="text-align:right">-1.2（口径不同：对方含 ARC-Easy）</td>
+</tr>
+</tbody>
+</table>
+<p>4 个基本吻合，只有 HellaSwag 差了 6.2 分。作者认为最可能是<strong>两套评测的请求模板不同</strong>——Jev 已知对选项呈现方式敏感（论文引用了 Sun &amp; Xu 2026，标题就叫“类型安全不等于不出错：约束决策头跟着选项名字走，而不是跟着绑定给它的评分标准走”）。</p>
+<p>这条发现对工程团队特别重要：<strong>评测模板本身就是一个变量</strong>，同一个模型换个选项排版，分数可能差出好几个点。</p>
+<hr>
+<h2 id="05-这篇评测论文值得抄的五个做法">05. 这篇评测论文值得抄的五个做法</h2>
+<p>虽然论文没有新算法，但它的<strong>评测方法论</strong>对工程团队很有借鉴意义：</p>
+<h3 id="5-1-按能力维度拆分基准，而不是只报一个总分">5.1 按能力维度拆分基准，而不是只报一个总分</h3>
+<p>把知识、常识、多步推理、多语言分开测，才能看出“强在哪、弱在哪”。工程上对应：不要只给模型一个总体准确率，要按<strong>业务场景/任务类型</strong>分层统计。</p>
+<h3 id="5-2-用多档参照系定位模型">5.2 用多档参照系定位模型</h3>
+<p>前沿 / 代表 / 小模型三档，让读者能回答“它相当于哪一代”“能不能替掉小模型”。工程选型时也应该同时对比：<strong>当前线上模型、候选新模型、最便宜的基线模型</strong>。</p>
+<h3 id="5-3-用“相对中位数-范围-排名”表达差距">5.3 用“相对中位数 + 范围 + 排名”表达差距</h3>
+<p>不只看绝对分数，而是看 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi></mrow><annotation encoding="application/x-tex">\Delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span></span></span></span> 相对前沿中位数、前沿模型的分数范围、以及排名。这样能避免被“99 分 vs 98.5 分”这种噪声差异带偏。</p>
+<h3 id="5-4-做独立对账">5.4 做独立对账</h3>
+<p>换一套实现/另一篇评测去复跑重叠基准，检查结论是否稳定。工程上对应：<strong>评测脚本要有第二人复核，关键指标要能复现</strong>。</p>
+<h3 id="5-5-给不确定性留位置">5.5 给不确定性留位置</h3>
+<p>论文用 Wilson 区间给出比例型指标的置信区间。虽然只给了 3 个基准，但意识是对的：<strong>样本量有限时，分数差异要区分“真实差距”和“抽样噪声”</strong>。</p>
+<hr>
+<h2 id="06-冷静看：论文的局限与疑点">06. 冷静看：论文的局限与疑点</h2>
+<p>如果要在工程里引用这篇论文的结论，必须知道它哪里不够严谨：</p>
+<ol>
+<li><strong>公开分数是混用的</strong>：169 个格子里 104 个来自不同来源，prompt、few-shot 数量、是否用 CoT、是否开思考模式都不一样。作者自己也说“只适合粗略比较”。所以“Jev 赢了某模型 2 分”这种小差距<strong>不能当真</strong>。</li>
+<li><strong>只跑一次（single run）</strong>：没有重复实验、没有随机种子方差，多数基准没有置信区间。MMLU-Redux 上 95.0 vs Claude 94.2 这种差距可能在噪声范围内。</li>
+<li><strong>指标口径不一致</strong>：TruthfulQA 上部分公开分数用 MC2 指标（正确答案的概率质量），Jev 用的是“选中选项准确率”，两者不可直接比；作者用 ∗ 标注并排除出汇总，但读者看表时仍容易误读。</li>
+<li><strong>前沿中位数口径不统一</strong>：GPQA Diamond 只有 3 个前沿模型是作者自测的，中位数只覆盖这 3 个；另外 3 个前沿模型的 GPQA 分数来自厂商报告。</li>
+<li><strong>Jev 是黑盒</strong>：单次 <code>Choice</code> 请求、无温度/解码参数说明、无内部细节；且已知对选项命名和模板敏感。</li>
+<li><strong>没有系统对比成本和延迟</strong>：论文通篇只比准确率，没有给出 Jev 与 19 个 LLM 的单价、吞吐、延迟、部署形态对比。<strong>而在真实工程里，专用决策模型的最大卖点往往正是“更便宜更快”</strong>——这部分证据是缺失的。</li>
+<li><strong>概率校准没有验证</strong>：Jev 会返回选项概率分布，但论文没有验证这些概率是否“校准良好”（即 0.9 置信度的题是不是真有 90% 做对）。而如果要用概率做路由/升级判断，校准质量是前提。</li>
+<li><strong>结论对新模型/新版本敏感</strong>：这是 2026 年 10 月的预印本，对比模型很新；工程决策前最好在自己的业务数据上小规模复测关键结论。</li>
+</ol>
+<hr>
+<h2 id="07-软件工程落地：把结论变成架构">07. 软件工程落地：把结论变成架构</h2>
+<h3 id="7-1-先做任务分流：什么该交给专用决策模型">7.1 先做任务分流：什么该交给专用决策模型</h3>
+<p>按论文结论画一条决策线：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    A[&quot;业务请求&quot;] --&gt; B&#123;&quot;输出是不是有限选项?&lt;br/&gt;分类 / 路由 / 是-否判断 / 打分&quot;&#125;
+    B -- 否 --&gt; C[&quot;通用 LLM&lt;br/&gt;生成文本 / 代码 / 报告&quot;]
+    B -- 是 --&gt; D&#123;&quot;主要靠知识 + 模式识别?&lt;br/&gt;还是需要算术 / 计数 / 多跳推导?&quot;&#125;
+    D -- &quot;知识/模式识别&quot; --&gt; E[&quot;优先专用决策模型&lt;br/&gt;Jev 类: 便宜、快、输出合法、带概率&quot;]
+    D -- &quot;需要多步计算/推导&quot; --&gt; F[&quot;通用推理 LLM&lt;br/&gt;带 CoT / thinking&quot;]
+    D -- &quot;不确定&quot; --&gt; G[&quot;先用专用模型&lt;br/&gt;低置信度再升级给 LLM&quot;]</code></pre>
+<p>典型适合 Jev 的工程场景：</p>
+<ul>
+<li>文本分类、情感分析、意图识别（标签固定）</li>
+<li>模型路由：判断该走哪个下游模型 / 工具 / 知识库</li>
+<li>内容审核与合规判断：是否违规、是否含敏感信息（yes/no 概率）</li>
+<li>信息校验、字段归一化、从枚举里选值</li>
+<li>LLM-as-a-Judge 的“接受或升级”判断</li>
+<li>医疗、法律、科研等领域的结构化决策</li>
+</ul>
+<p><strong>不适合</strong>：数学计算、账单核对、多步规则推导、需要“先写草稿再给结论”的任务。</p>
+<h3 id="7-2-架构模式：Router-Cascade（级联-路由）">7.2 架构模式：Router + Cascade（级联 / 路由）</h3>
+<p>论文结尾明确说，未来要研究“<strong>用 Jev 的选项概率判断什么时候该把问题转给推理模型</strong>”。这正好对应工程里成熟的级联模式：便宜模型先答，不确定再升级。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">answer</span>(<span class="params">question: <span class="built_in">str</span>, options: <span class="built_in">list</span>[<span class="built_in">str</span>], threshold: <span class="built_in">float</span> = <span class="number">0.8</span></span>):</span><br><span class="line">    <span class="comment"># 1. 便宜的专用决策模型先答</span></span><br><span class="line">    probs = jev.choice(question=question, options=options)  <span class="comment"># 返回各选项概率</span></span><br><span class="line">    top_idx = <span class="built_in">max</span>(<span class="built_in">range</span>(<span class="built_in">len</span>(probs)), key=<span class="keyword">lambda</span> i: probs[i])</span><br><span class="line">    confidence = probs[top_idx]</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 2. 高置信度直接采纳</span></span><br><span class="line">    <span class="keyword">if</span> confidence &gt;= threshold:</span><br><span class="line">        <span class="keyword">return</span> &#123;<span class="string">&quot;answer&quot;</span>: options[top_idx], <span class="string">&quot;by&quot;</span>: <span class="string">&quot;jev&quot;</span>, <span class="string">&quot;confidence&quot;</span>: confidence&#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 3. 低置信度 / 疑似计算题 → 升级给通用推理 LLM</span></span><br><span class="line">    result = llm.generate(</span><br><span class="line">        <span class="string">&quot;请逐步推理后从以下选项中选出正确答案：\n&quot;</span></span><br><span class="line">        <span class="string">f&quot;<span class="subst">&#123;question&#125;</span>\n&quot;</span></span><br><span class="line">        + <span class="string">&quot;\n&quot;</span>.join(<span class="string">f&quot;<span class="subst">&#123;<span class="built_in">chr</span>(<span class="number">65</span> + i)&#125;</span>. <span class="subst">&#123;o&#125;</span>&quot;</span> <span class="keyword">for</span> i, o <span class="keyword">in</span> <span class="built_in">enumerate</span>(options))</span><br><span class="line">    )</span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;answer&quot;</span>: parse_choice(result), <span class="string">&quot;by&quot;</span>: <span class="string">&quot;llm&quot;</span>, <span class="string">&quot;confidence&quot;</span>: <span class="literal">None</span>&#125;</span><br></pre></td></tr></table></figure>
+<p>工程要点：</p>
+<ul>
+<li><strong>阈值不要拍脑袋</strong>：用自己业务数据上的“置信度–准确率曲线”（校准曲线）来定。Jev 给的是概率，但论文没验证它校准得如何，这是你要自己补的实验。</li>
+<li><strong>按任务类型预分流</strong>：上游如果能判断是计算类问题（带数字、问“多少 / 平均 / 比例”），直接走 LLM，别浪费一次调用。</li>
+<li><strong>降级兜底</strong>：Jev 超时、报错、概率分布异常（全都很低或很均匀）时自动升级到 LLM。</li>
+<li><strong>记录决策路径</strong>：每次请求记录用了哪个模型、置信度、是否升级、最终结果，供后续分析和回归。</li>
+</ul>
+<h3 id="7-3-评测工程：把论文的套路变成内部-eval-harness">7.3 评测工程：把论文的套路变成内部 eval harness</h3>
+<p>论文最值得抄的是<strong>评测纪律</strong>。建议做成一个可重复运行的评测框架：</p>
+<p><strong>数据层</strong></p>
+<ul>
+<li>每个任务维护一份<strong>冻结的评测集（golden set）</strong>，带版本号，改动要走 review。</li>
+<li>标注数据来源、标注者、标注时间；像 MMLU-Redux 那样定期<strong>修正错误标注</strong>。</li>
+<li>划分 dev / test，避免用 test 调 prompt 导致过拟合。</li>
+</ul>
+<p><strong>实验层</strong></p>
+<ul>
+<li>每个“模型×数据集”组合使用<strong>同一套请求模板</strong>，模板本身要<strong>版本化</strong>（论文的 HellaSwag 差异就是模板没对齐的教训）。</li>
+<li>把选项呈现方式（顺序、A/B/C/D 还是文字、是否打乱）当成实验变量单独测，因为 Jev 已知对选项命名敏感。</li>
+<li><strong>多次运行</strong>（至少 3 次或不同种子），报告均值 ± 标准差，别只跑一次就下结论。</li>
+<li>样本量小的时候给<strong>置信区间</strong>（论文用了 Wilson 区间，适合比例型指标）。</li>
+</ul>
+<p><strong>对比层</strong></p>
+<ul>
+<li>不混用厂商公开分数做精确比较；要么自己统一跑，要么明确标注“仅供参考”。</li>
+<li>用<strong>相对基线</strong>表达：Δ vs 基线中位数、排名、胜率，比绝对分数更能指导选型。</li>
+<li>做<strong>独立对账</strong>：换一个人或一套脚本复跑，看结果是否一致（论文表 3 的做法）。</li>
+</ul>
+<p><strong>报告层</strong></p>
+<ul>
+<li>固定输出：总表 + 分能力维度表 + 差值图 + <strong>成本/延迟</strong>（论文缺的这块要自己补上）。</li>
+<li>结论要写清“在什么任务类型上、多大差距、是否超出噪声”。</li>
+</ul>
+<p>一个最小 harness 伪代码：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">run_eval</span>(<span class="params">model_fn, dataset, template_version: <span class="built_in">str</span>, n_runs: <span class="built_in">int</span> = <span class="number">3</span></span>):</span><br><span class="line">    scores = []</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="built_in">range</span>(n_runs):</span><br><span class="line">        correct = <span class="number">0</span></span><br><span class="line">        <span class="keyword">for</span> item <span class="keyword">in</span> dataset:</span><br><span class="line">            prompt = render(item, template_version)</span><br><span class="line">            pred = model_fn(prompt)          <span class="comment"># 返回选项索引或概率</span></span><br><span class="line">            correct += (pred == item.label)</span><br><span class="line">        scores.append(correct / <span class="built_in">len</span>(dataset))</span><br><span class="line"></span><br><span class="line">    mean = <span class="built_in">sum</span>(scores) / <span class="built_in">len</span>(scores)</span><br><span class="line">    std = (<span class="built_in">sum</span>((s - mean) ** <span class="number">2</span> <span class="keyword">for</span> s <span class="keyword">in</span> scores) / <span class="built_in">len</span>(scores)) ** <span class="number">0.5</span></span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;accuracy&quot;</span>: mean,</span><br><span class="line">        <span class="string">&quot;std&quot;</span>: std,</span><br><span class="line">        <span class="string">&quot;n&quot;</span>: <span class="built_in">len</span>(dataset),</span><br><span class="line">        <span class="string">&quot;template&quot;</span>: template_version,</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+<h3 id="7-4-API-集成的工程细节">7.4 API 集成的工程细节</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">关注点</th>
+<th style="text-align:left">建议做法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>统一接口</strong></td>
+<td style="text-align:left">封装 <code>choice(question, options) -&gt; {index, probs}</code>、<code>score(text, rubric) -&gt; float</code>、<code>noul(statement) -&gt; float</code>，上层业务只依赖接口，方便换模型</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>选项数量上限</strong></td>
+<td style="text-align:left"><code>Choice</code> 最多 255 个选项，设计枚举字段时注意别超</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>概率要落库</strong></td>
+<td style="text-align:left">不只存最终选项，存完整分布，后面做阈值调优、路由、审计都需要</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>缓存</strong></td>
+<td style="text-align:left">相同输入 + 模板 + 模型版本可缓存；但模型升级要清缓存</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>可观测性</strong></td>
+<td style="text-align:left">延迟、成本、置信度分布、升级率、各模型准确率，做成监控面板</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>回归测试</strong></td>
+<td style="text-align:left">模型版本升级或模板改动时自动跑 golden set，指标下降超阈值就告警</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>灰度与影子流量</strong></td>
+<td style="text-align:left">新模型先 shadow 跑，对比老链路结果再切</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>审计与合规</strong></td>
+<td style="text-align:left">决策模型输出是结构化概率，天然适合审计日志；注意别把敏感数据传给第三方 API</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>模板版本管理</strong></td>
+<td style="text-align:left">选项标签、顺序、排版都要纳入版本号，变更需走回归评测</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-5-落地-checklist">7.5 落地 checklist</h3>
+<ul>
+<li>[ ] 明确任务是否“有限选项 + 低计算需求”，再决定是否引入决策模型</li>
+<li>[ ] 建立冻结的 golden set 和版本化模板</li>
+<li>[ ] 至少 3 次重复运行 + 置信区间，避免拿噪声当结论</li>
+<li>[ ] 自建统一评测，不依赖混用的公开分数</li>
+<li>[ ] 验证概率校准，定升级阈值</li>
+<li>[ ] 实现 router/cascade + 兜底降级</li>
+<li>[ ] 记录完整概率分布与决策路径</li>
+<li>[ ] 建立模型升级的自动回归测试</li>
+<li>[ ] 对选项顺序/命名做敏感性测试</li>
+<li>[ ] 补齐成本和延迟对比（论文未覆盖）</li>
+</ul>
+<hr>
+<h2 id="08-最小成本的验证路径">08. 最小成本的验证路径</h2>
+<p>不必一上来就全量替换，可以分阶段验证：</p>
+<ol>
+<li><strong>离线小样本对照</strong>：从自己业务里抽 200~500 条带标注样本，统一模板下同时跑 Jev 和现有 LLM，看准确率、成本、延迟三项账本；</li>
+<li><strong>校准曲线</strong>：把 Jev 的置信度分桶（如 0.5<sub>0.6、0.6</sub>0.7……），统计每桶的实际准确率，确定“什么置信度以上可以直接信”；</li>
+<li><strong>离线级联仿真</strong>：用历史流量回放，模拟“Jev 高置信度直接采纳、低置信度升级 LLM”的策略，算覆盖率、总准确率、总成本；</li>
+<li><strong>影子流量</strong>：线上并行跑但不影响结果，收集真实分布下的表现；</li>
+<li><strong>灰度放量</strong>：按比例切流，设置质量报警和回滚开关；</li>
+<li><strong>持续回归</strong>：模型/模板/数据更新后自动重跑关键指标。</li>
+</ol>
+<hr>
+<h2 id="09-可迁移的方法论">09. 可迁移的方法论</h2>
+<h3 id="9-1-先拆能力维度，再谈“谁更强”">9.1 先拆能力维度，再谈“谁更强”</h3>
+<p>“Jev 和 GPT 谁强”是个伪问题。拆成知识、常识、多步推理、多语言之后，答案才有工程意义：<strong>知识题可以交给专用模型，计算题必须留给通用推理模型</strong>。做技术选型时，永远先问“按什么维度拆”。</p>
+<h3 id="9-2-输出形式不等于任务难度">9.2 输出形式不等于任务难度</h3>
+<p>“有限选项”只是接口约束，不代表推理简单。工程上设计系统时，要区分<strong>输出契约</strong>（枚举、JSON Schema）和<strong>认知负载</strong>（是否需要多步推导），不要因为前者简单就默认后者也简单。</p>
+<h3 id="9-3-专用模型的价值在“可路由”">9.3 专用模型的价值在“可路由”</h3>
+<p>Jev 返回的不只是答案，还有概率分布——这让它可以作为<strong>级联系统的第一层</strong>：高置信度低成本解决，低置信度升级给强模型。论文没验证校准，但这正是工程团队可以自己补上的关键一环。</p>
+<h3 id="9-4-评测模板是系统的一部分">9.4 评测模板是系统的一部分</h3>
+<p>HellaSwag 上 6.2 分的差异提醒我们：对选项敏感的模型，<strong>prompt 模板不是“胶水代码”，而是需要版本化、回归测试的一等公民</strong>。</p>
+<hr>
+<h2 id="10-总结：一句话记住这篇论文">10. 总结：一句话记住这篇论文</h2>
+<blockquote>
+<p><strong>专用决策模型 Jev 在“靠知识认选项”的任务上能和前沿通用 LLM 打平，甚至在 MMLU-Redux、ARC-Challenge 上拿第一；但一遇到“要先算再选”的数学应用题就明显掉队，MathQA 上输给全部 19 个 LLM。有限答案空间不等于简单任务——会不会多步推导，才是专用模型和通用模型的分界线。</strong></p>
+</blockquote>
+<p>对软件工程师的启示可以浓缩成三句：</p>
+<ol>
+<li><strong>选型先拆任务</strong>：知识/模式识别类有限选项任务优先试专用决策模型，多步计算类任务留给通用推理 LLM；</li>
+<li><strong>架构用级联</strong>：用概率做路由，高置信度专用模型直接答，低置信度升级给强模型，并补上校准验证；</li>
+<li><strong>评测要讲纪律</strong>：统一模板、版本化、多次运行、置信区间、自建 golden set，别拿混用的公开分数当精确结论。</li>
+</ol>
+<hr>
+<h2 id="附：术语小抄">附：术语小抄</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">英文</th>
+<th style="text-align:left">中文 / 含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">System One model</td>
+<td style="text-align:left">“系统一”模型，快速直觉式决策模型</td>
+</tr>
+<tr>
+<td style="text-align:left">Choice / Score / Noul</td>
+<td style="text-align:left">Jev 的三种接口：选择 / 评分 / 是-否概率</td>
+</tr>
+<tr>
+<td style="text-align:left">Frontier / Representative / Small LLMs</td>
+<td style="text-align:left">前沿 / 代表 / 小参数模型</td>
+</tr>
+<tr>
+<td style="text-align:left">Frontier median</td>
+<td style="text-align:left">前沿模型分数中位数（参照线）</td>
+</tr>
+<tr>
+<td style="text-align:left">Multiple-choice benchmark</td>
+<td style="text-align:left">多选题基准</td>
+</tr>
+<tr>
+<td style="text-align:left">Accuracy</td>
+<td style="text-align:left">准确率</td>
+</tr>
+<tr>
+<td style="text-align:left">Wilson interval</td>
+<td style="text-align:left">威尔逊置信区间（比例指标的区间估计）</td>
+</tr>
+<tr>
+<td style="text-align:left">Chain-of-thought (CoT)</td>
+<td style="text-align:left">思维链，让模型先写推理步骤再给答案</td>
+</tr>
+<tr>
+<td style="text-align:left">Cascade / routing</td>
+<td style="text-align:left">级联 / 路由：先便宜模型，不确定再升级</td>
+</tr>
+<tr>
+<td style="text-align:left">Calibration</td>
+<td style="text-align:left">校准：模型给出的概率是否与真实正确率匹配</td>
+</tr>
+<tr>
+<td style="text-align:left">Template sensitivity</td>
+<td style="text-align:left">模板敏感性：换个选项排版结果就变</td>
+</tr>
+<tr>
+<td style="text-align:left">MC2 metric</td>
+<td style="text-align:left">TruthfulQA 的一种概率质量指标，和准确率不可直接比</td>
+</tr>
+</tbody>
+</table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/Jev/" rel="tag"># Jev</a>
+              <a href="/tags/%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B/" rel="tag"># 决策模型</a>
+              <a href="/tags/LLM%E8%AF%84%E6%B5%8B/" rel="tag"># LLM评测</a>
+              <a href="/tags/%E6%A8%A1%E5%9E%8B%E8%B7%AF%E7%94%B1/" rel="tag"># 模型路由</a>
+              <a href="/tags/%E5%9F%BA%E5%87%86%E6%B5%8B%E8%AF%95/" rel="tag"># 基准测试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/23/LLM-as-Jev/" rel="prev" title="【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调">
+                  <i class="fa fa-angle-left"></i> 【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/22/DiffGround/" rel="next" title="【论文分享】不训练也能精准定位视频片段：零样本框架 DiffGround 如何用“动作提示 + 语义差分”让大模型交出完整时间段">
+                  【论文分享】不训练也能精准定位视频片段：零样本框架 DiffGround 如何用“动作提示 + 语义差分”让大模型交出完整时间段 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">854k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">51:46</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

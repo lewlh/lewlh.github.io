@@ -127,7 +127,7 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">523</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">165</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">540</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">169</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
   </ul>
 </nav>
 
@@ -164,7 +164,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">165</span>
+          <span class="site-state-item-count">169</span>
           <span class="site-state-item-name">日志</span>
         </a>
       </div>
@@ -174,7 +174,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">523</span>
+        <span class="site-state-item-count">540</span>
         <span class="site-state-item-name">标签</span></a>
       </div>
   </nav>
@@ -191,6 +191,470 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/CodecSight/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/23/CodecSight/" class="post-title-link" itemprop="url">【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 12:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T12:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.8k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>35 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>做视频监控、直播审核或无人值守巡检的团队，迟早会撞上一堵很现实的墙：<strong>明明 GPU 还闲着不少，但流式视频理解服务的并发路数，同时只能撑住 3~4 路。</strong></p>
+<p>不是公司买不起卡。真正的麻烦在于，流式 VLM（Vision-Language Model，视觉语言模型）服务有一个非常“反工程直觉”的执行模式：</p>
+<ul>
+<li>为了“有界上下文”，系统用<strong>滑动窗口</strong>看视频：每 8 秒来一个新窗口，每次把最近 40 秒（80 帧）全部重新送进模型；</li>
+<li>于是<strong>昨天已经编码过的 32 秒画面，今天又原封不动地编码了一遍</strong>；</li>
+<li>窗口内帧与帧之间高度相似（论文实测，即使间隔 8 秒，约 70% 的对应图像块余弦相似度仍在 0.75 以上），<strong>模型一遍遍地在看“几乎没变的画面”</strong>；</li>
+<li>首字延迟（TTFT）里 57%~77% 花在 LLM 的 Prefill（预填充）上，ViT 视觉编码也占 5%~12%。窗口一重叠、并发一上来，吞吐不但不涨，反而在 3~4 路时就饱和甚至下跌。</li>
+</ul>
+<p>来自<strong>新加坡南洋理工大学（NTU）、A*STAR IAIC、佐治亚理工学院</strong>的团队给出了一个非常“系统论文”的答案——<strong>CodecSight</strong>。它最妙的地方不在于发明了多复杂的剪枝算法，而在于<strong>换了一个信息源</strong>：</p>
+<blockquote>
+<p><strong>视频压缩码流早就帮你算好了“哪里动了、哪里没动、哪些帧是完整的”。我们根本不用让大模型自己再算一遍，直接把视频编解码器（Codec）的元数据当作贯穿 ViT 和 LLM 两个阶段的“共享运行时信号”就行。</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>CodecSight: Leveraging Video Codec Signals for Efficient Streaming VLM Inference</em><br>
+<strong>论文编号</strong>：arXiv:2604.06036（v1: 2026-04-07，本笔记依据 v4: 2026-09-15；最新为 v5: 2026-12-09）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2604.06036">https://arxiv.org/abs/2604.06036</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2604.06036v4">https://arxiv.org/html/2604.06036v4</a><br>
+<strong>作者团队</strong>：Yulin Zou, Wenyan Chen, Yan Chen, Anya Rajan, JooYoung Park, Shivaraman Nitin, Luo Tao, Francisco Romero, Dmitrii Ustiugov（NTU Singapore、A*STAR IAIC、Georgia Institute of Technology）<br>
+<strong>开源状态</strong>：论文正文注明“发表后开源代码”；基于 vLLM 实现，主体为 6.1K 行 Python<br>
+<strong>核心领域</strong>：Streaming Video VLM Serving、Codec Metadata、Selective Visual Encoding、KV Cache Reuse、vLLM<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>多路并发能力最高 ×3.3</strong>：在 3 个 VLM、4 个视频数据集上，可持续并发流数从 Full Compute 的 3 / 3 / 2 路提升到 10 / 9 / 6 路；</li>
+<li><strong>首字延迟平均最高 ×5.3</strong>：相对最强基线，平均 TTFT 加速 2.94×~5.28×（平均 3.55×），比 CacheBlend / VLCache 还快 1.73×~2.94×；</li>
+<li><strong>执行算力最高 -93%</strong>：New KV 体积降低 86%~90%，执行 FLOPs 降低 86%~93%；</li>
+<li><strong>质量代价可控</strong>：全任务最大质量下降 4.64 个百分点（UCF-Crime/XD-Violence 只掉 0.07~3.37 p.p.，XD-Violence 三个模型均在 0.21 p.p. 内）；运行时控制开销仅占 TTFT 的 4%~10%；</li>
+<li><strong>零训练、零离线 Profiling、跨模型通用</strong>：不改模型权重、不做数据集校准，同一套剪枝策略适配 LLaVA-OneVision、InternVL3、Qwen3-VL 三种差异很大的视觉布局，H.265 上也能直接复用（用时略降 17.9%，精度 0.865 vs 0.878）。</li>
+</ul>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / 推理平台同学</strong>，先把论文的方法论讲成人话（看视频=读码流，码流自带“变化说明书”），再逐层拆解它到底改了 vLLM 的哪些路径、有哪些工程约束和落地坑。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/23/CodecSight/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/LLM-as-Jev/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/23/LLM-as-Jev/" class="post-title-link" itemprop="url">【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T10:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>8.1k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>29 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>做后端和 AI 应用的团队，经常会遇到一类“看起来很小、实际很烦”的任务：给工单选路由、给文本分意图、给证据判真假、给候选答案打分。这些任务的共同点是——<strong>答案空间是封闭的</strong>，模型只需要从 K 个选项里选一个，并不需要写一段小作文。</p>
+<p>可一旦用通用聊天模型来做，工程上就会出现三个老问题：</p>
+<ul>
+<li><strong>慢且贵</strong>：要自回归生成一段文字，再解析出选项；</li>
+<li><strong>格式脆</strong>：模型可能输出“答案是第二个”“B. 退款”，甚至先写一段分析再给答案，解析规则很容易挂；</li>
+<li><strong>置信度靠猜</strong>：拿不到干净的选项概率分布，低置信度样本不好分流给人工或更强模型。</li>
+</ul>
+<p>TypeSafe AI 的 <strong>Jev</strong> 提出了另一种形态：不生成自由文本，直接返回预定义选项上的<strong>类别概率分布</strong>，论文称之为 “System 1”（快思考）决策模型。但 Jev 的架构和训练方法没有公开，社区只能各自摸索复刻路线。</p>
+<p>这篇论文换了一个非常工程化的提问方式：</p>
+<blockquote>
+<p><strong>既然通用大模型本身就会“做选择题”，我们到底还需不需要训练？现成模型有多强？如果真要微调，怎样才能只提升决策、不把模型原来的生成和对话能力搞坏？</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>LLM-as-Jev: LLMs Are Already Jev-Style Decision Models—When and How to Fine-Tune Them</em><br>
+<strong>论文编号</strong>：arXiv:2610.02076（v1: 2026-10-01，本笔记依据 v3: 2026-10-13）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.02076">https://arxiv.org/abs/2610.02076</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.02076v3">https://arxiv.org/html/2610.02076v3</a><br>
+<strong>作者</strong>：Yinheng Li、Justin Wagle（Microsoft）<br>
+<strong>实验底座</strong>：Qwen3.5-4B、Qwen3-0.6B<br>
+<strong>核心方法</strong>：统一“后缀打分”接口 + 免训练推理配方 + 带 KL 锚的树分解 listwise 微调 + 预算化 Thinking Jev<br>
+<strong>开源状态</strong>：论文未提供官方代码仓库；本文代码为按论文方法整理的工程示意</p>
+</blockquote>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>这篇论文把“从 K 个选项里选一个”改写成“让模型补全 <code>Best answer: [</code> 后面的 <code>k]</code>”。模型不需要重新设计结构、不需要加分类头、不需要改词表，只要把每个候选后缀的 token 概率连乘再归一化，就能得到选项概率分布。实验发现：<strong>冻结的 Qwen3.5-4B 零样本就已经很强，JevBench 81.4%，概率校准也不错；微调只对小模型和特定业务域有明显收益，而且必须加三个 KL 锚，否则模型会出现“答案后面停不下来”的生成失控。</strong> 再加上有预算的思考模式，4B 模型能把 JevBench 准确率推到 94.8%。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把方法论讲成人话，再拆解实现细节和工程落地清单。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/23/LLM-as-Jev/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/JevBench/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/23/JevBench/" class="post-title-link" itemprop="url">【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 09:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T09:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>6.8k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>25 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>在后端系统和 AI 应用里，有大量任务其实并不需要模型“写出一段话”，而是只需要它<strong>从有限选项里选一个</strong>：文本分类、意图识别、内容审核、模型路由、字段归一化、LLM-as-a-Judge 的通过/驳回……这些任务的答案空间是封闭的，用通用大模型当然能做，但贵、慢，而且输出还需要解析和容错。</p>
+<p>于是问题来了：</p>
+<blockquote>
+<p>如果有一个<strong>专门做选择题的模型</strong>，不生成文本、直接返回选项和概率分布，它能不能在工程上替代通用 LLM？哪些任务能，哪些任务不能？</p>
+</blockquote>
+<p>这篇论文就拿 TypeSafe AI 的专用决策模型 <strong>Jev</strong> 当样本，跟 <strong>19 个通用 LLM</strong>（分前沿 / 代表 / 小模型三档）在 <strong>13 个多选题基准</strong>上做了一次系统对比，覆盖知识、推理和多语言三类任务。</p>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Specialized Decision Models vs. General-Purpose LLMs: Benchmarking Jev Across Knowledge, Reasoning, and Multilingual Tasks</em><br>
+<strong>论文编号</strong>：arXiv:2610.11978（v1: 2026-10-08）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.11978">https://arxiv.org/abs/2610.11978</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.11978">https://arxiv.org/html/2610.11978</a><br>
+<strong>作者团队</strong>：Xing Li、Qingcheng Chang、Jinzhong Ning、Changfeng Xu、Shenlong Zhang、Yijia Zhang（大连海事大学），Ling Luo、Hongfei Lin（大连理工大学）<br>
+<strong>研究对象</strong>：Jev（TypeSafe AI 的“System One”专用决策模型）<br>
+<strong>实验规模</strong>：13 个基准 × 20 个模型（Jev + 19 个 LLM），其中 169 个“模型×基准”格子有 104 个用公开分数、65 个作者自测<br>
+<strong>核心结论</strong>：知识类选择题能追平前沿 LLM，多步计算的数学应用题明显掉队</p>
+</blockquote>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>Jev 不写“思考过程”，它拿到题目和选项后<strong>直接给每个选项打一个概率</strong>，选概率最高的那个。作者让它和 19 个通用 LLM 同台做 13 套选择题，发现：<strong>考知识、考常识的选择题，它和前沿模型打得有来有回，甚至在 MMLU-Redux 和 ARC-Challenge 上拿了全场第一</strong>；但一碰到需要列式计算的应用题就露馅——MathQA 比前沿中位数低 17.7 分，输给全部 19 个 LLM，连 7B 小模型都打不过。这说明“答案是有限选项”不等于“任务简单”，<strong>会不会一步步算，是专用决策模型和通用推理模型的分水岭</strong>。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把论文的方法论讲成人话，再逐层拆解它对工程选型、路由架构和评测体系的实际意义。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/23/JevBench/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/22/DiffGround/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/22/DiffGround/" class="post-title-link" itemprop="url">【论文分享】不训练也能精准定位视频片段：零样本框架 DiffGround 如何用“动作提示 + 语义差分”让大模型交出完整时间段</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-22 17:10:00" itemprop="dateCreated datePublished" datetime="2026-12-22T17:10:00+08:00">2026-12-22</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>7.2k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>26 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>在视频问答（VideoQA）落地时，工程师很快会碰到一个尴尬的问题：<strong>模型答对了，但它到底看的是哪一段？</strong></p>
+<p>普通 VQA 只需要输出答案；而 <strong>Video Question Grounding（VideoQG，视频问答定位）</strong> 要求模型同时给出答案对应的视频起止时间区间，例如“男孩拿杯子”发生在 <code>12.3s ~ 18.5s</code>。这相当于搜索引擎不仅给你答案，还要附上可核验的引用出处。</p>
+<p>理论上，最稳妥的办法是标注大量 <code>[开始, 结束]</code> 时间段做监督训练。但时间戳标注又贵又吵：不同标注员对“动作前后留几秒缓冲”的标准都不一样。另一条路是零样本方案，直接拿多模态大模型（MLLM）来看视频答题，可现有零样本方法大多是给 VQA 设计的，<strong>定位</strong>并不是它们的强项。</p>
+<p>来自<strong>德克萨斯大学奥斯汀分校（UT Austin）与 Amazon</strong> 的研究团队提出了 <strong>DiffGround</strong>，走了一条很“工程化”的路线：</p>
+<blockquote>
+<p><strong>不训练任何参数、不标注任何时间戳，只调用 2 次现成的大模型，靠“把问题改写成动作描述 + 用向量检索挑帧 + 把稀疏关键帧吸附回离线切好的语义动作段”，就能在零样本 VideoQG 上超过一批有监督方法。</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>DiffGround: Semantic Difference-Guided Zero-Shot Video Question Grounding</em><br>
+<strong>论文编号</strong>：arXiv:2610.25570（v1: 2026-10-18，<code>cs.CV</code>）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.25570">https://arxiv.org/abs/2610.25570</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.25570v1">https://arxiv.org/html/2610.25570</a><br>
+<strong>作者团队</strong>：Cheng-Han Lee（UT Austin），Amir Salimi、Hsiang-Wei Huang、Che-Chun Su、Min Sun、Cheng-Hao Kuo（Amazon）<br>
+<strong>开源状态</strong>：论文声明计划开源，地址为 <a target="_blank" rel="noopener" href="https://github.com/steven413d/DiffGround">https://github.com/steven413d/DiffGround</a>（整理本文时未见完整代码）<br>
+<strong>核心组件</strong>：Offline Semantic Diff Segmentation、Action Cue Prediction、VLM-guided Keyframe Selection、Online Semantic Diff Refinement<br>
+<strong>核心领域</strong>：Zero-Shot Video Question Grounding、Keyframe Retrieval、Action Segmentation<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>零训练、仅 2 次 MLLM 调用</strong>：用冻结的 <code>GPT-4o</code> + <code>SigLIP2</code>，在 NExT-GQA 上 Acc@GQA 从均匀采样基线的 <strong>30.5% 提升到 35.0%</strong>，mIoP 从 38.9% 提升到 42.7%；</li>
+<li><strong>完整时间段定位明显改善</strong>：加入语义差分细化后，NExT-GQA 的 mIoU 从 <strong>19.9% 回到 25.5%</strong>（与均匀采样基线持平），STAR 的 mIoU 从 <strong>7.7% 提升到 20.1%</strong>；</li>
+<li><strong>离线预处理一次计算、多问题复用</strong>：每个视频的 SigLIP2 特征和动作分段只算一次，在线只做检索和推理；</li>
+<li><strong>综合指标超过对比的零样本与有监督方法</strong>：NExT-GQA 8 帧设置下 Acc@GQA 35.0%、STAR 4 帧设置下 Acc@GQA 33.3%，均为表内最高；</li>
+<li><strong>给出了更严格的 Acc@GQA (IoU@0.3) 指标</strong>：细化后该指标从 24.5% 提升到 32.0%，用来证明“区间撑大”确实更贴近真实动作边界。</li>
+</ul>
+</blockquote>
+<p>本文从<strong>软件开发工程师 / 后端架构师视角</strong>，拆解 DiffGround 的方法论、公式含义、伪代码实现、实验账本，并重点回答两个问题：<strong>这套方法原理到底靠不靠谱？如果想低成本验证，应该从哪一步开始？</strong></p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/22/DiffGround/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -301,449 +765,8 @@
 
 
 
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/misc/2026/12/22/ai-era-parenting-yangbo-rdfz/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/misc/2026/12/22/ai-era-parenting-yangbo-rdfz/" class="post-title-link" itemprop="url">AI时代我们到底应该把孩子培养成什么样的人？——人大附中杨波教授演讲全记录</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-22 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-22T10:00:00+08:00">2026-12-22</time>
-    </span>
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-folder"></i>
-      </span>
-      <span class="post-meta-item-text">分类于</span>
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/%E6%9D%82%E8%AE%B0/" itemprop="url" rel="index"><span itemprop="name">杂记</span></a>
-        </span>
-          ，
-        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-          <a href="/categories/%E6%9D%82%E8%AE%B0/%E6%95%99%E8%82%B2%E8%A7%82%E5%AF%9F/" itemprop="url" rel="index"><span itemprop="name">教育观察</span></a>
-        </span>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>2.6k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>9 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h2 id="🎬-视频直达">🎬 视频直达</h2>
-<iframe width="100%" height="400" src="https://www.youtube.com/embed/oAIBXJVT8rY" title="【全场干货】人民大学教授人大附中核心拆解：AI时代我们到底应该把孩子培养成什么样的人？" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border-radius: 8px; max-width: 100%;"></iframe>
-<blockquote>
-<p><strong>提示</strong>：若无法播放，请点击上方标题跳转 YouTube 原页面观看，或使用科学上网工具。</p>
-</blockquote>
-<blockquote>
-<p><strong>视频来源</strong>：<a target="_blank" rel="noopener" href="https://youtu.be/oAIBXJVT8rY?si=g81try0iOfTvgMHG">【全场干货】人民大学教授人大附中核心拆解：AI时代我们到底应该把孩子培养成什么样的人？</a><br>
-<strong>演讲者</strong>：杨波，中国人民大学信息学院教授、博导，经济信息管理系，管理科学与工程一级学科，AI应用重要研究方向<br>
-<strong>场合</strong>：人大附中与人民大学人工智能治理研究院联合举办的内部家长交流会<br>
-<strong>时长</strong>：约60分钟</p>
-</blockquote>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/misc/2026/12/22/ai-era-parenting-yangbo-rdfz/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/21/Video-CER/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/papers/2026/12/21/Video-CER/" class="post-title-link" itemprop="url">【论文分享】答对了≠找对了证据：零时间戳标注，Video-CER 如何用“反事实证据测试”教会大模型精准定位视频关键片段</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-22 00:40:00" itemprop="dateCreated datePublished" datetime="2026-12-22T00:40:00+08:00">2026-12-22</time>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>7.8k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>28 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>在基于大模型的业务系统（企业 RAG、AIOps 日志排障、长视频分析）中，工程师经常会遇到一个让人极其不安的现象：<strong>“答案蒙对了，但理由是瞎编的，或者你根本不知道它看的是哪一段。”</strong></p>
-<p>视频问答（VideoQA）领域尤其严重：一段两分钟的视频里，真正决定答案的画面可能只有 3 秒钟。大多数视觉语言模型（VLM）要么只吐出一个选项字母，要么给一段没有时间戳的“自由发挥”，线上根本无法核实（Verify）——它很可能是靠语言先验或选项偏见“猜”对了答案。</p>
-<p>而传统解决思路（时序接地 / Temporal Grounding）的代价又非常高昂：必须雇标注员盯着进度条逐帧划出 <code>[开始秒数, 结束秒数]</code>，不仅<strong>成本极高、难以扩展</strong>，而且不同人对“前后要留几秒上下文”标准不一，<strong>边界噪声很大</strong>。</p>
-<p>来自<strong>香港中文大学（CUHK）与德克萨斯大学奥斯汀分校（UT Austin）</strong>的研究团队提出了 <strong>Video-CER</strong>，给出了一条完全不同的破局路径：</p>
-<blockquote>
-<p><strong>不花一分钱标注任何视频时间戳，只靠现成的“问题 + 选择题标准答案”，用一套类似软件测试里“最小复现 + 故障剔除”的自动化反事实规则，就能通过强化学习把大模型训练得既能答对题，又能精准交出时间点铁证。</strong></p>
-</blockquote>
-<blockquote>
-<p><strong>论文题目</strong>：<em>Video-CER: Annotation-Free Grounded Video Understanding via Counterfactual Evidence Rewards</em><br>
-<strong>论文编号</strong>：arXiv:2612.16076（v1: 2026-12-10，<code>cs.CV</code> / <code>cs.AI</code> / <code>cs.CL</code> / <code>cs.LG</code>）<br>
-<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2612.16076">https://arxiv.org/abs/2612.16076</a><br>
-<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2612.16076">https://arxiv.org/html/2612.16076</a><br>
-<strong>作者团队</strong>：Yeyao Tao, Liaoyaqi Wang, Elias Stengel-Eskin, Hong Xu（CUHK、UT Austin）<br>
-<strong>开源状态</strong>：arXiv v1 正文暂未附公开代码仓库链接（附录已给出完整超参数与 Prompt 模板）<br>
-<strong>核心领域</strong>：Grounded VideoQA, Temporal Grounding, Reinforcement Learning (GRPO), Counterfactual Rewards<br>
-<strong>核心战果</strong>：</p>
-<ul>
-<li><strong>零时间戳标注，反杀有监督模型</strong>：仅用 NExT-QA 选择题答案训练 <code>Qwen3-VL-8B-Instruct</code>，在“答对且时间重合度 IoU≥0.5”指标（<code>Acc@IoU≥0.5</code>）上，NExT-GQA 从 <strong>12.6% → 20.2%</strong>（+7.6），ReXTime 从 <strong>24.8% → 32.0%</strong>（+7.2），全面超越使用人工时间戳监督的 <code>Grounded-VideoLLM</code>（12.9% / 16.6%）与 <code>VideoChat-TPO</code>（16.8% / 18.5%）；</li>
-<li><strong>定位与答题双双提升</strong>：无准确率—定位权衡，NExT-GQA 准确率 70.0% → 73.3%，通用视频基准 MVBench 61.1% → 62.1%；</li>
-<li><strong>跨数据集、跨任务、跨底座通用</strong>：只在 NExT-QA 训练，在 ReXTime、ActivityNet-TVG、Charades-STA 上全面涨点；换用 <code>Gemma-4-E4B-it</code> 同样有效；</li>
-<li><strong>人类双盲评测压倒性胜出</strong>：在三个模型<strong>全都答对</strong>的 50 道题（150 份排序）上，人类评审偏好 Video-CER 胜过基座模型 <strong>70.7%</strong>（负 17.3%，平 12.0%），胜过纯准确率 GRPO 基线 <strong>68.7%</strong>。</li>
-</ul>
-</blockquote>
-<p>本文立足于<strong>软件开发工程师 / 后端架构师视角</strong>，跳过繁琐的强化学习公式推导，完整拆解 Video-CER 的方法论、防作弊机制、工程流水线实现细节与实验结论，并给出无需“炼丹”即可直接复用到 RAG、日志排障与 CI/CD 评测体系的三层工程落地指南。</p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/papers/2026/12/21/Video-CER/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/21/CameraVLM/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/papers/2026/12/21/CameraVLM/" class="post-title-link" itemprop="url">【论文分享】大模型连“镜头往左还是往右”都分不清？9B 的 CameraVLM 用相机 Token + 光流 Token 追平 GPT-6 与人类：软件工程视角深度拆解</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-21 19:00:00" itemprop="dateCreated datePublished" datetime="2026-12-21T19:00:00+08:00">2026-12-21</time>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>9.6k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>35 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>能解视觉谜题、能看一小时长视频、还能当具身智能体“眼睛”的视觉语言模型（VLM），问它一句：“这个镜头是往左移还是往右移？”</p>
-<p>大多数开源和商用模型的正确率只有 <strong>五成左右——和抛硬币没区别</strong>；而人类在同一批题上能拿到 86% 左右。</p>
-<p>这不是段子。2026 年 10 月发布的 <strong>CameraVLM</strong> 给出了一个非常“工程化”的解法：不改变基座大模型，而是在 VLM 的输入序列里加入两组状态 Token——<strong>相机 Token</strong> 记录画面外相机怎么动，<strong>光流 Token</strong> 记录画面内的人和背景怎么动——再用一套“两阶段状态–语言对齐”的训练配方，把几何表示和语言推理真正绑在一起。9B 参数，三个运镜基准平均 82.52%，直接超过 48 人真人平均（80.37%）与 GPT-6 Astra（81.59%）。</p>
-<blockquote>
-<p>[!NOTE]<br>
-这是“镜头语言与运镜理解”系列的最新一篇。同赛道前作建议对照阅读：<a href="/papers/2026/12/21/ShotBench-CinematicVLMs/">ShotBench / ShotVL 拆解</a> 与 <a href="/papers/2026/12/21/CineTechBench/">CineTechBench 拆解</a>；另外本文也澄清了它与同厂 <a href="/papers/2026/11/24/WeMM-Video/">WeMM-Video</a> / <a href="/papers/2026/12/17/WeMM-Embedding-Omni/">WeMM-Embedding-Omni</a> 的关系，以及当前的真实开源状态。</p>
-</blockquote>
-<blockquote>
-<p><strong>论文题目</strong>：When Left Is Right? Camera-Motion Understanding beyond Screen<br>
-<strong>作者团队</strong>：Chong Cheng, Ran Zhang, Xinyuan Li, Alan Zhao, Hao Wang, Xi Wang（香港科技大学（广州）、腾讯、LIX, École Polytechnique, IP Paris；一作在腾讯实习期间完成）<br>
-<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.17242">https://arxiv.org/abs/2610.17242</a><br>
-<strong>HTML 格式</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.17242v1">https://arxiv.org/html/2610.17242v1</a><br>
-<strong>项目主页</strong>：<a target="_blank" rel="noopener" href="https://3dagentworld.github.io/CameraVLM/">https://3dagentworld.github.io/CameraVLM/</a><br>
-<strong>开源代码</strong>：<a target="_blank" rel="noopener" href="https://github.com/nicolascc1/CameraVLM">https://github.com/nicolascc1/CameraVLM</a>（截至 2026-12-21 仅 API 示例，权重 coming soon）<br>
-<strong>在线 Demo / API</strong>：<a target="_blank" rel="noopener" href="https://huggingface.co/spaces/NicolasCC/CameraVLM">HuggingFace Space: NicolasCC/CameraVLM</a><br>
-<strong>核心领域</strong>：Vision-Language Model, Camera Motion Understanding, Camera Pose, Point Tracking, Cinematography</p>
-</blockquote>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/papers/2026/12/21/CameraVLM/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/21/CameraBench/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/papers/2026/12/21/CameraBench/" class="post-title-link" itemprop="url">【论文分享】会算几何的看不懂“跟随”，会看语义的分不清左右：NeurIPS 2025 Spotlight CameraBench 的相机运动理解与工程落地全拆解</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-21 18:30:00" itemprop="dateCreated datePublished" datetime="2026-12-21T18:30:00+08:00">2026-12-21</time>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>6.1k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>22 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>我们刷短视频时，一秒就能感觉到“这个镜头在往前推”“这是手持跟拍”“这里绕主体转了半圈”。但对 AI 来说，视频里那个<strong>看不见的摄影师</strong>，恰恰是最难理解的部分之一。</p>
-<p>来自 CMU、UMass Amherst、Adobe 等团队的 <strong>NeurIPS 2025 Spotlight</strong> 工作 <strong>CameraBench</strong>，第一次把“相机怎么动”这件事做成了可量化、可标注、可评测的完整体系，并给出了一个非常有趣的实测结论：</p>
-<blockquote>
-<p><strong>会算几何的 SfM/SLAM 几乎不会判断变焦（Zoom 类 AP 只有 11%），而会看语义的 VLM 连基础的左右方向都经常分不清；用 ~1,400 条高质量标注视频做一次简单的 SFT，就能让 7B 开源模型追平当时最强的几何方法，且 32B/72B 直接反超。</strong></p>
-</blockquote>
-<p>更值得软件工程师关注的是它背后的方法论：<strong>先和领域专家定术语表 → 设计“标签+描述”双轨标注框架 → 人类实验量化标注差距 → 培训考核+双标仲裁 → 契约式两阶段评测</strong>。这套流程可以原样搬到任何垂直领域的 AI 项目里。</p>
-<blockquote>
-<p><strong>论文题目</strong>：Towards Understanding Camera Motions in Any Video<br>
-<strong>作者团队</strong>：Zhiqiu Lin, Siyuan Cen, Daniel Jiang, Jay Karhade, Hewei Wang, Chancharik Mitra 等（CMU / UMass Amherst / USC / Adobe / Harvard / MIT-IBM）<br>
-<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2504.15376">https://arxiv.org/abs/2504.15376</a><br>
-<strong>项目主页</strong>：<a target="_blank" rel="noopener" href="https://linzhiqiu.github.io/papers/camerabench/">https://linzhiqiu.github.io/papers/camerabench/</a><br>
-<strong>开源代码</strong>：<a target="_blank" rel="noopener" href="https://github.com/sy77777en/CameraBench">https://github.com/sy77777en/CameraBench</a> ｜ <a target="_blank" rel="noopener" href="https://github.com/linzhiqiu/t2v_metrics/tree/main/camerabench">评测脚本 t2v_metrics/camerabench</a><br>
-<strong>公开测试集</strong>：<a target="_blank" rel="noopener" href="https://huggingface.co/datasets/syCen/CameraBench">CameraBench（1,071 条，CC-BY-4.0）</a><br>
-<strong>微调模型</strong>：<a target="_blank" rel="noopener" href="https://huggingface.co/chancharikm/qwen2.5-vl-7b-cam-motion">Qwen2.5-VL-7B / 32B / 72B cam-motion</a><br>
-<strong>核心领域</strong>：Camera Motion Understanding, Video-Language Models, Benchmark, Data Annotation, SFT</p>
-</blockquote>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/papers/2026/12/21/CameraBench/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
   <nav class="pagination">
-    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/33/">33</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/2/"><i class="fa fa-angle-right"></i></a>
+    <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><span class="space">&hellip;</span><a class="page-number" href="/page/34/">34</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/2/"><i class="fa fa-angle-right"></i></a>
   </nav>
 
 </div>
@@ -766,14 +789,14 @@
       <i class="fa fa-chart-line"></i>
     </span>
       <span>站点总字数：</span>
-    <span title="站点总字数">821k</span>
+    <span title="站点总字数">854k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
       <span>站点阅读时长 &asymp;</span>
-    <span title="站点阅读时长">49:45</span>
+    <span title="站点阅读时长">51:46</span>
   </span>
 </div>
 <div class="busuanzi-count">

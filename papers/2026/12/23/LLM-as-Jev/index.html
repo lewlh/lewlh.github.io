@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="做后端和 AI 应用的团队，经常会遇到一类“看起来很小、实际很烦”的任务：给工单选路由、给文本分意图、给证据判真假、给候选答案打分。这些任务的共同点是——答案空间是封闭的，模型只需要从 K 个选项里选一个，并不需要写一段小作文。 可一旦用通用聊天模型来做，工程上就会出现三个老问题：  慢且贵：要自回归生成一段文字，再解析出选项； 格式脆：模型可能输出“答案是第二个”“B. 退款”，甚至先写一段分析">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/23/LLM-as-Jev/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="做后端和 AI 应用的团队，经常会遇到一类“看起来很小、实际很烦”的任务：给工单选路由、给文本分意图、给证据判真假、给候选答案打分。这些任务的共同点是——答案空间是封闭的，模型只需要从 K 个选项里选一个，并不需要写一段小作文。 可一旦用通用聊天模型来做，工程上就会出现三个老问题：  慢且贵：要自回归生成一段文字，再解析出选项； 格式脆：模型可能输出“答案是第二个”“B. 退款”，甚至先写一段分析">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-23T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T02:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Jev">
+<meta property="article:tag" content="KL散度">
+<meta property="article:tag" content="LLM">
+<meta property="article:tag" content="决策模型">
+<meta property="article:tag" content="微调">
+<meta property="article:tag" content="概率校准">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/23/LLM-as-Jev/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/23/LLM-as-Jev/","path":"papers/2026/12/23/LLM-as-Jev/","title":"【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">540</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">169</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E6%8A%8A%E9%97%AE%E9%A2%98%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E8%AE%A9%E6%A8%A1%E5%9E%8B%E5%81%9A%E9%80%89%E6%8B%A9%E9%A2%98%E2%80%9D%E5%80%BC%E5%BE%97%E5%8D%95%E7%8B%AC%E7%A0%94%E7%A9%B6"><span class="nav-text">01. 先把问题讲清楚：为什么“让模型做选择题”值得单独研究</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%89%E7%A7%8D%E2%80%9C%E5%86%B3%E7%AD%96%E2%80%9D%E6%8E%A5%E5%8F%A3"><span class="nav-text">1.1 三种“决策”接口</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87%E7%9A%84%E6%A0%B8%E5%BF%83%E4%B8%BB%E5%BC%A0"><span class="nav-text">1.2 这篇论文的核心主张</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%96%B9%E6%B3%95%E6%80%BB%E8%A7%88%EF%BC%9A%E4%B8%80%E4%B8%AA%E7%BB%9F%E4%B8%80%E6%8E%A5%E5%8F%A3%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%85%8D%E6%96%B9"><span class="nav-text">02. 方法总览：一个统一接口，两个配方</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-Prompt-%E6%A8%A1%E6%9D%BF%EF%BC%9A%E6%8A%8A%E2%80%9C%E9%80%89%E6%8B%A9%E2%80%9D%E5%8F%98%E6%88%90%E2%80%9C%E8%A1%A5%E5%85%A8%E5%9B%BA%E5%AE%9A%E5%90%8E%E7%BC%80%E2%80%9D"><span class="nav-text">2.1 Prompt 模板：把“选择”变成“补全固定后缀”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%94%A8-k-%E8%80%8C%E4%B8%8D%E6%98%AF%E5%AD%97%E6%AF%8D%EF%BC%9F"><span class="nav-text">2.2 为什么用 k] 而不是字母？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E6%95%B4%E4%BD%93%E6%B5%81%E7%A8%8B"><span class="nav-text">2.3 整体流程</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E5%85%8D%E8%AE%AD%E7%BB%83%E9%85%8D%E6%96%B9%EF%BC%9A%E4%B8%8D%E6%94%B9%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8C%E6%80%8E%E4%B9%88%E6%8A%8A-LLM-%E5%8F%98%E6%88%90%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B"><span class="nav-text">03. 免训练配方：不改一个参数，怎么把 LLM 变成决策模型</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E6%89%93%E5%88%86%E5%85%AC%E5%BC%8F%EF%BC%88Eq-1%EF%BC%89"><span class="nav-text">3.1 打分公式（Eq.1）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E8%81%94%E5%90%88%E4%B8%8A%E4%B8%8B%E6%96%87%E6%89%93%E5%88%86-vs-%E5%AD%A4%E7%AB%8B%E6%89%93%E5%88%86"><span class="nav-text">3.2 联合上下文打分 vs 孤立打分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E5%B9%B6%E8%A1%8C%E5%90%8E%E7%BC%80%E6%89%93%E5%88%86"><span class="nav-text">3.3 并行后缀打分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-Tokenizer-%E7%9A%84%E5%9D%91%EF%BC%88Appendix-C%EF%BC%89"><span class="nav-text">3.4 Tokenizer 的坑（Appendix C）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-5-%E9%9B%B6%E6%A0%B7%E6%9C%AC%E6%95%88%E6%9E%9C%EF%BC%88Table-1%EF%BC%89"><span class="nav-text">3.5 零样本效果（Table 1）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E5%BE%AE%E8%B0%83%E9%85%8D%E6%96%B9%EF%BC%9A%E6%A0%91%E5%88%86%E8%A7%A3-listwise-loss-%E4%B8%89%E4%B8%AA-KL-%E9%94%9A"><span class="nav-text">04. 微调配方：树分解 listwise loss + 三个 KL 锚</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E5%BE%AE%E8%B0%83%E7%9A%84%E7%9B%AE%E6%A0%87%E4%B8%8D%E6%98%AF%E2%80%9C%E9%87%8D%E6%96%B0%E8%AE%AD%E7%BB%83%E5%88%86%E7%B1%BB%E5%99%A8%E2%80%9D"><span class="nav-text">4.1 微调的目标不是“重新训练分类器”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E6%A0%91%E5%88%86%E8%A7%A3-listwise-loss%EF%BC%88Eq-2%EF%BC%89"><span class="nav-text">4.2 树分解 listwise loss（Eq.2）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%B2%A1%E6%9C%89%E6%AD%A3%E5%88%99%E4%BC%9A%E5%8F%91%E7%94%9F%E4%BB%80%E4%B9%88%EF%BC%9A%E7%94%9F%E6%88%90%E5%A4%B1%E6%8E%A7"><span class="nav-text">4.3 没有正则会发生什么：生成失控</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E4%B8%89%E4%B8%AA-KL-%E9%94%9A%E5%88%86%E5%88%AB%E7%AE%A1%E4%BB%80%E4%B9%88%EF%BC%88Eq-3%EF%BC%89"><span class="nav-text">4.4 三个 KL 锚分别管什么（Eq.3）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E5%B7%A5%E7%A8%8B%E7%9C%81%E7%AE%97%E5%8A%9B%E6%8A%80%E5%B7%A7%EF%BC%9Atop-64-%E6%88%AA%E6%96%AD-%E9%87%87%E6%A0%B7-3-%E4%B8%AA-off-path-%E8%8A%82%E7%82%B9-%E9%A2%84%E7%BC%93%E5%AD%98"><span class="nav-text">4.5 工程省算力技巧：top-64 截断 + 采样 3 个 off-path 节点 + 预缓存</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-6-%E8%AE%AD%E7%BB%83%E6%95%B0%E6%8D%AE%E9%85%8D%E6%AF%94%EF%BC%9A%E4%B8%A4%E4%B8%AA%E7%9C%9F%E5%AE%9E%E8%B8%A9%E8%BF%87%E7%9A%84%E5%9D%91%EF%BC%88Appendix-G%EF%BC%89"><span class="nav-text">4.6 训练数据配比：两个真实踩过的坑（Appendix G）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-Thinking-Jev%EF%BC%9A%E7%BB%99%E6%B5%8B%E8%AF%95%E6%97%B6%E6%8E%A8%E7%90%86%E5%8A%A0%E4%B8%80%E4%B8%AA%E7%A1%AC%E9%A2%84%E7%AE%97"><span class="nav-text">05. Thinking Jev：给测试时推理加一个硬预算</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%AE%9E%E9%AA%8C%E7%BB%93%E8%AE%BA%EF%BC%9A%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E8%AF%A5%E5%BE%AE%E8%B0%83%EF%BC%8C%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%88%AB%E6%B5%AA%E8%B4%B9%E9%92%B1"><span class="nav-text">06. 实验结论：什么时候该微调，什么时候别浪费钱</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%AE%9E%E7%8E%B0%E6%8B%86%E8%A7%A3%EF%BC%9A%E4%BB%8E%E8%AE%BA%E6%96%87%E5%85%AC%E5%BC%8F%E5%88%B0%E5%8F%AF%E8%BF%90%E8%A1%8C%E4%BB%A3%E7%A0%81"><span class="nav-text">07. 实现拆解：从论文公式到可运行代码</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E6%8E%A8%E7%90%86%E4%BE%A7%E6%9C%80%E5%B0%8F%E5%AE%9E%E7%8E%B0"><span class="nav-text">7.1 推理侧最小实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E8%AE%AD%E7%BB%83%E4%BE%A7%E8%A6%81%E5%87%86%E5%A4%87%E4%BB%80%E4%B9%88"><span class="nav-text">7.2 训练侧要准备什么</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E6%80%8E%E4%B9%88%E6%8E%A5%E8%BF%9B%E7%94%9F%E4%BA%A7%E7%B3%BB%E7%BB%9F"><span class="nav-text">08. 软件工程落地：怎么接进生产系统</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E5%85%88%E5%88%A4%E6%96%AD%EF%BC%9A%E4%BD%A0%E7%9A%84%E4%BB%BB%E5%8A%A1%E9%80%82%E4%B8%8D%E9%80%82%E5%90%88%E8%BF%99%E5%A5%97%E6%96%B9%E6%A1%88"><span class="nav-text">8.1 先判断：你的任务适不适合这套方案</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E5%8F%82%E8%80%83%E6%9C%8D%E5%8A%A1%E6%9E%B6%E6%9E%84"><span class="nav-text">8.2 参考服务架构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-API-%E5%A5%91%E7%BA%A6%E5%BB%BA%E8%AE%AE"><span class="nav-text">8.3 API 契约建议</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E6%8E%A8%E7%90%86%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B%E4%B8%8E%E5%9D%91"><span class="nav-text">8.4 推理引擎选型与坑</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-5-%E5%88%86%E7%BA%A7%E8%B7%AF%E7%94%B1%EF%BC%9AFast-Think-Human"><span class="nav-text">8.5 分级路由：Fast &#x2F; Think &#x2F; Human</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-6-%E5%BE%AE%E8%B0%83%E6%B5%81%E6%B0%B4%E7%BA%BF%E8%90%BD%E5%9C%B0%E6%B8%85%E5%8D%95"><span class="nav-text">8.6 微调流水线落地清单</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-7-%E7%9B%91%E6%8E%A7%E6%8C%87%E6%A0%87%EF%BC%9A%E5%88%AB%E5%8F%AA%E7%9C%8B%E5%87%86%E7%A1%AE%E7%8E%87"><span class="nav-text">8.7 监控指标：别只看准确率</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-8-%E6%88%90%E6%9C%AC%E4%B8%8E%E5%BB%B6%E8%BF%9F%E8%B4%A6%E6%9C%AC%EF%BC%88Table-17%EF%BC%89"><span class="nav-text">8.8 成本与延迟账本（Table 17）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E5%86%B7%E9%9D%99%E7%9C%8B%EF%BC%9A%E8%AE%BA%E6%96%87%E7%9A%84%E5%B1%80%E9%99%90%E4%B8%8E%E5%A4%8D%E7%8E%B0%E9%A3%8E%E9%99%A9"><span class="nav-text">09. 冷静看：论文的局限与复现风险</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87"><span class="nav-text">10. 总结：一句话记住这篇论文</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%EF%BC%9A%E6%9C%AF%E8%AF%AD%E5%B0%8F%E6%8A%84"><span class="nav-text">附：术语小抄</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">169</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">540</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/LLM-as-Jev/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T10:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>8.1k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>29 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>做后端和 AI 应用的团队，经常会遇到一类“看起来很小、实际很烦”的任务：给工单选路由、给文本分意图、给证据判真假、给候选答案打分。这些任务的共同点是——<strong>答案空间是封闭的</strong>，模型只需要从 K 个选项里选一个，并不需要写一段小作文。</p>
+<p>可一旦用通用聊天模型来做，工程上就会出现三个老问题：</p>
+<ul>
+<li><strong>慢且贵</strong>：要自回归生成一段文字，再解析出选项；</li>
+<li><strong>格式脆</strong>：模型可能输出“答案是第二个”“B. 退款”，甚至先写一段分析再给答案，解析规则很容易挂；</li>
+<li><strong>置信度靠猜</strong>：拿不到干净的选项概率分布，低置信度样本不好分流给人工或更强模型。</li>
+</ul>
+<p>TypeSafe AI 的 <strong>Jev</strong> 提出了另一种形态：不生成自由文本，直接返回预定义选项上的<strong>类别概率分布</strong>，论文称之为 “System 1”（快思考）决策模型。但 Jev 的架构和训练方法没有公开，社区只能各自摸索复刻路线。</p>
+<p>这篇论文换了一个非常工程化的提问方式：</p>
+<blockquote>
+<p><strong>既然通用大模型本身就会“做选择题”，我们到底还需不需要训练？现成模型有多强？如果真要微调，怎样才能只提升决策、不把模型原来的生成和对话能力搞坏？</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>LLM-as-Jev: LLMs Are Already Jev-Style Decision Models—When and How to Fine-Tune Them</em><br>
+<strong>论文编号</strong>：arXiv:2610.02076（v1: 2026-10-01，本笔记依据 v3: 2026-10-13）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2610.02076" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2610.02076</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" href="https://arxiv.org/html/2610.02076v3" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2610.02076v3</a><br>
+<strong>作者</strong>：Yinheng Li、Justin Wagle（Microsoft）<br>
+<strong>实验底座</strong>：Qwen3.5-4B、Qwen3-0.6B<br>
+<strong>核心方法</strong>：统一“后缀打分”接口 + 免训练推理配方 + 带 KL 锚的树分解 listwise 微调 + 预算化 Thinking Jev<br>
+<strong>开源状态</strong>：论文未提供官方代码仓库；本文代码为按论文方法整理的工程示意</p>
+</blockquote>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>这篇论文把“从 K 个选项里选一个”改写成“让模型补全 <code>Best answer: [</code> 后面的 <code>k]</code>”。模型不需要重新设计结构、不需要加分类头、不需要改词表，只要把每个候选后缀的 token 概率连乘再归一化，就能得到选项概率分布。实验发现：<strong>冻结的 Qwen3.5-4B 零样本就已经很强，JevBench 81.4%，概率校准也不错；微调只对小模型和特定业务域有明显收益，而且必须加三个 KL 锚，否则模型会出现“答案后面停不下来”的生成失控。</strong> 再加上有预算的思考模式，4B 模型能把 JevBench 准确率推到 94.8%。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把方法论讲成人话，再拆解实现细节和工程落地清单。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-先把问题讲清楚：为什么“让模型做选择题”值得单独研究">01. 先把问题讲清楚：为什么“让模型做选择题”值得单独研究</h2>
+<h3 id="1-1-三种“决策”接口">1.1 三种“决策”接口</h3>
+<p>论文沿用 Jev 对决策任务的三分法，并统一到一个公式里：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">任务类型</th>
+<th style="text-align:left">含义</th>
+<th style="text-align:left">例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Choice</strong></td>
+<td style="text-align:left">从 K 个选项里选一个</td>
+<td style="text-align:left">意图分类、工单路由、多选一</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Noul</strong></td>
+<td style="text-align:left">判断一个是/否命题</td>
+<td style="text-align:left">证据校验、内容审核、是否触发规则</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Score</strong></td>
+<td style="text-align:left">在有序等级上打分</td>
+<td style="text-align:left">质量评估、满意度 1~5 分</td>
+</tr>
+</tbody>
+</table>
+<p>不管哪种，都可以写成：</p>
+<ul>
+<li>状态 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span>：输入上下文；</li>
+<li>候选集合 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>o</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>o</mi><mi>K</mi></msub></mrow><annotation encoding="application/x-tex">o_1,\dots,o_K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">o</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">o</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">K</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>：选项列表；</li>
+<li>目标：输出概率分布 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>k</mi><mo>∣</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(k\mid s)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">s</span><span class="mclose">)</span></span></span></span>，选最高概率的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span>，同时保留整个分布。</li>
+</ul>
+<h3 id="1-2-这篇论文的核心主张">1.2 这篇论文的核心主张</h3>
+<p>论文提出 <strong>LLM-as-Jev</strong> 框架，强调三个“不”：</p>
+<ul>
+<li><strong>不改模型结构</strong>：不加分类头、不加特殊 token、不改词表；</li>
+<li><strong>不改 tokenizer</strong>：任何因果语言模型都能直接套；</li>
+<li><strong>不强制训练</strong>：先给免训练配方，再讨论什么时候需要微调。</li>
+</ul>
+<p>作者的核心结论可以浓缩成三句话：</p>
+<ol>
+<li><strong>现成 LLM 已经是有效的决策模型</strong>：4B 冻结模型零样本在 JevBench 上 81.4%，匹配或超过同底座的免训练读出方案；</li>
+<li><strong>微调是“定向收益”不是“万能提升”</strong>：小模型、高基数路由、特定业务域收益大；强模型在通用任务上收益有限；</li>
+<li><strong>微调必须配正则</strong>：只用决策损失会让模型生成行为漂移，KL 锚（默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）是防止“benchmark 分数没掉、实际已经坏掉”的关键。</li>
+</ol>
+<hr>
+<h2 id="02-方法总览：一个统一接口，两个配方">02. 方法总览：一个统一接口，两个配方</h2>
+<h3 id="2-1-Prompt-模板：把“选择”变成“补全固定后缀”">2.1 Prompt 模板：把“选择”变成“补全固定后缀”</h3>
+<p>论文使用的用户消息模板（Appendix A）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">State: &#123;state&#125;</span><br><span class="line">Options:</span><br><span class="line">[1] &#123;option 1&#125;</span><br><span class="line">[2] &#123;option 2&#125;</span><br><span class="line">...</span><br><span class="line">Select one option. Answer only with its bracketed numeric identifier.</span><br></pre></td></tr></table></figure>
+<p>然后走模型默认的 chat template（关闭思考模式），并在 assistant 回复开头固定加上：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">Best answer: [</span><br></pre></td></tr></table></figure>
+<p>这样，“选择第 k 个选项”就变成了补全字符串 <code>k]</code>。</p>
+<p>例如：</p>
+<ul>
+<li>选 1 → 候选后缀 <code>1]</code></li>
+<li>选 12 → 候选后缀 <code>12]</code></li>
+<li>选 151 → 候选后缀 <code>151]</code></li>
+</ul>
+<h3 id="2-2-为什么用-k-而不是字母？">2.2 为什么用 <code>k]</code> 而不是字母？</h3>
+<p>这个设计看起来只是换了个格式，实际解决了三个工程问题：</p>
+<p><strong>① 选项数不再受字母表限制</strong></p>
+<p>传统做法是取 A/B/C/D 的 logits，最多 26 个选项（有的还限制到 16 个）。这里每个候选后缀都以 <code>]</code> 结尾，所以任何一个完整后缀都不可能是另一个后缀的前缀：<code>1]</code> 不是 <code>12]</code> 的前缀。这个“前缀无关（prefix-free）”性质让选项数量可以任意大，Banking77 的 77 类、CLINC150 的 151 类都能直接评。</p>
+<p><strong>② 所有候选可以并行打分</strong></p>
+<p>候选后缀天然形成一棵浅前缀树（trie）。比如 Qwen 的 tokenizer 把数字逐位切分，<code>1]</code> 和 <code>10]</code> 共享第一个 token <code>1</code>，之后才分叉。对 150 个选项，trie 深度也只有 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">⌊</mo><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>10</mn></msub><mi>K</mi><mo stretchy="false">⌋</mo><mo>+</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\lfloor\log_{10}K\rfloor+2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">⌊</span><span class="mop"><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.207em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">10</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="mclose">⌋</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>，一次 prompt prefill 之后只需要 1~3 步短前向，不需要跑 K 次完整推理。</p>
+<p><strong>③ 保留了模型原本的文本生成能力</strong></p>
+<p>模型仍然可以正常输出 <code>[k]</code> 这样的文本答案。论文用这个“文本模式”来检查微调后的模型是否还遵守格式——很多微调事故，benchmark 分数看不出来，但文本模式一测就露馅。</p>
+<h3 id="2-3-整体流程">2.3 整体流程</h3>
+<pre><code class="highlight mermaid">flowchart TD
+    A[&quot;state + K 个 options&quot;] --&gt; B[&quot;统一 Prompt 模板&lt;br/&gt;+ chat template&quot;]
+    B --&gt; C[&quot;拼上固定前缀&lt;br/&gt;Best answer: [&quot;]
+    C --&gt; D[&quot;tokenizer 整体编码&lt;br/&gt;校验 prompt 是完整串的前缀&quot;]
+    D --&gt; E[&quot;构造候选后缀 trie&lt;br/&gt;1] / 2] / ... / K]&quot;]
+    E --&gt; F&#123;&quot;选择模式&quot;&#125;
+    F --&gt;|免训练 / 读出| G[&quot;一次 prefill 缓存 KV&lt;br/&gt;并行算后缀 log-prob → softmax&quot;]
+    F --&gt;|Thinking Jev| H[&quot;预算 N 内生成思考&lt;br/&gt;强制 &lt;/think&gt; 截断&quot;]
+    H --&gt; G
+    F --&gt;|微调训练| I[&quot;树分解 listwise loss&lt;br/&gt;+ 三个 KL 锚&quot;]
+    G --&gt; J[&quot;返回选项概率分布 P(k|x)&quot;]</code></pre>
+<hr>
+<h2 id="03-免训练配方：不改一个参数，怎么把-LLM-变成决策模型">03. 免训练配方：不改一个参数，怎么把 LLM 变成决策模型</h2>
+<h3 id="3-1-打分公式（Eq-1）">3.1 打分公式（Eq.1）</h3>
+<p>对每个候选后缀 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">c_k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（token 序列，比如 <code>12]</code> 可能切成 <code>1</code>、<code>2</code>、<code>]</code> 三个 token），累加它在 prompt 条件下的对数概率：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>s</mi><mi>k</mi></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mi>k</mi></msub></munderover><mi>log</mi><mo>⁡</mo><msub><mi>p</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>c</mi><mrow><mi>k</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo>∣</mo><mi>x</mi><mo separator="true">,</mo><msub><mi>c</mi><mrow><mi>k</mi><mo separator="true">,</mo><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">s_k = \sum_{t=1}^{n_k} \log p_\theta(c_{k,t} \mid x, c_{k,&lt;t})
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.9354em;vertical-align:-1.2671em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6683em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3169em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mpunct mtight">,</span><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></p>
+<p>再对所有候选做 softmax：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mi>exp</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mi>s</mi><mi>k</mi></msub><mo stretchy="false">)</mo></mrow><mrow><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><mi>exp</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mi>s</mi><mi>j</mi></msub><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">P(k \mid x) = \frac{\exp(s_k)}{\sum_{j=1}^{K} \exp(s_j)}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.734em;vertical-align:-1.307em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.1288em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9812em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">K</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">exp</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">exp</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.307em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p><strong>人话解释</strong>：模型给每个候选后缀的每个 token 打概率，整条后缀的概率是各 token 概率连乘（取 log 后变相加），最后在 K 个选项之间归一化。得到的不是“最高分”，而是<strong>一组概率</strong>，可以直接拿来设阈值、做人工分流、做级联路由。</p>
+<h3 id="3-2-联合上下文打分-vs-孤立打分">3.2 联合上下文打分 vs 孤立打分</h3>
+<p>论文强调：所有选项必须放在<strong>同一个 prompt</strong> 里一起打分，而不是每个选项单独问一次“这个对不对”。</p>
+<p>原因是比较类任务需要模型同时看到所有候选，才能做相对判断。论文给的数字：在相同 4B 底座上，孤立打分比联合上下文打分在 JevBench 上低约 5 个百分点（76.2% vs 81.4%）。</p>
+<p>对应到工程上：<strong>不要把“分类”拆成 K 次 yes/no API 调用</strong>，那样既慢又丢上下文。</p>
+<h3 id="3-3-并行后缀打分">3.3 并行后缀打分</h3>
+<p>实现上不是对每个选项都跑一遍完整 prompt。正确姿势是：</p>
+<ol>
+<li>对 prompt 做一次前向，缓存 KV；</li>
+<li>把候选后缀按 trie 组织，共享前缀只算一次；</li>
+<li>批量计算各分支的 token log-prob；</li>
+<li>汇总成每个选项的总分。</li>
+</ol>
+<p>论文里的说法是：即使 150+ 个候选（CLINC150），也只需要一次 prefill 加最多 1~3 步短前向，不需要自回归解码。</p>
+<h3 id="3-4-Tokenizer-的坑（Appendix-C）">3.4 Tokenizer 的坑（Appendix C）</h3>
+<p>这是工程落地最容易踩雷的地方，论文专门用一节讲：</p>
+<p><strong>坑 1：单独 tokenize 后缀会多出 token</strong></p>
+<p>SentencePiece 类 tokenizer（比如 Llama 2 的）把字符串开头当成词的开头。单独 tokenize <code>1]</code> 时，它会加一个 word-start token；但在完整上下文里，<code>1]</code> 跟在 <code>[</code> 后面，不会有这个 token。</p>
+<p><strong>正确做法</strong>：对 <code>prompt + 后缀</code> 做整体 tokenization，再检查 prompt 的 token 序列是不是完整序列的前缀，最后截取后缀部分。</p>
+<p><strong>坑 2：多位数选项的前缀共享</strong></p>
+<p>Qwen 和 Llama 2 逐位切数字，所以 <code>1]</code> 和 <code>10]</code> 共享 token <code>1</code>。这不是 bug，trie 会正确处理；但如果你只取第一个 token 的概率，就会把 <code>1</code> 和 <code>10</code> 混在一起。</p>
+<p><strong>坑 3：tokenizer 合并 prompt 末尾 token</strong></p>
+<p>如果 prompt 的最后一个 token 和后缀开头被 tokenizer 合并，前缀校验就会失败。论文的模板以 <code>[</code> 结尾，避开了绝大多数 tokenizer 的合并情况；实现时仍然建议保留断言。</p>
+<h3 id="3-5-零样本效果（Table-1）">3.5 零样本效果（Table 1）</h3>
+<p>冻结模型直接用这套方法的结果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型 / 系统</th>
+<th style="text-align:right">JevBench 准确率</th>
+<th style="text-align:right">Hard 子集</th>
+<th style="text-align:right">ECE</th>
+<th style="text-align:right">External 宏平均</th>
+<th style="text-align:right">Banking77</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">GPT-5.6 Sol（生成式）</td>
+<td style="text-align:right">94.4</td>
+<td style="text-align:right">88.3</td>
+<td style="text-align:right">–</td>
+<td style="text-align:right">91.5</td>
+<td style="text-align:right">86.0</td>
+</tr>
+<tr>
+<td style="text-align:left">Winnow-12B（微调）</td>
+<td style="text-align:right">86.6</td>
+<td style="text-align:right">74.8</td>
+<td style="text-align:right">.058</td>
+<td style="text-align:right">82.2</td>
+<td style="text-align:right">–</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>4B 免训练（本文）</strong></td>
+<td style="text-align:right"><strong>81.4</strong></td>
+<td style="text-align:right"><strong>64.9</strong></td>
+<td style="text-align:right"><strong>.057</strong></td>
+<td style="text-align:right"><strong>78.6</strong></td>
+<td style="text-align:right"><strong>69.0</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">4B LoRA（本文）</td>
+<td style="text-align:right">84.0</td>
+<td style="text-align:right">68.5</td>
+<td style="text-align:right">.050</td>
+<td style="text-align:right">78.9</td>
+<td style="text-align:right">75.4</td>
+</tr>
+<tr>
+<td style="text-align:left">SemIf（同底座免训练）</td>
+<td style="text-align:right">80.5</td>
+<td style="text-align:right">60.4</td>
+<td style="text-align:right">.061</td>
+<td style="text-align:right">75.4</td>
+<td style="text-align:right">–</td>
+</tr>
+<tr>
+<td style="text-align:left">reflex 4B（同底座微调）</td>
+<td style="text-align:right">79.7</td>
+<td style="text-align:right">59.5</td>
+<td style="text-align:right">.070</td>
+<td style="text-align:right">78.8</td>
+<td style="text-align:right">–</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>0.6B 免训练（本文）</strong></td>
+<td style="text-align:right"><strong>56.7</strong></td>
+<td style="text-align:right"><strong>33.3</strong></td>
+<td style="text-align:right"><strong>.278</strong></td>
+<td style="text-align:right"><strong>57.9</strong></td>
+<td style="text-align:right"><strong>22.2</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">0.6B LoRA（本文）</td>
+<td style="text-align:right">61.0</td>
+<td style="text-align:right">39.6</td>
+<td style="text-align:right">.121</td>
+<td style="text-align:right">58.5</td>
+<td style="text-align:right">59.0</td>
+</tr>
+</tbody>
+</table>
+<p>几个值得注意的点：</p>
+<ul>
+<li>4B 免训练已经打平同底座免训练 SemIf，并略高于同底座微调过的 reflex 4B；</li>
+<li>4B 原始概率的 ECE 是 0.057，不需要后处理温度缩放，校准就已经不错；</li>
+<li>0.6B 零样本校准很差（ECE 0.278），这是小模型后续微调收益大的原因之一；</li>
+<li>多模态也能零样本直接上：Qwen3.5-4B 在 MMBench 82.4%、MMStar 64.6%，把图片 token 拼在 state 前面、选项照常编号即可。</li>
+</ul>
+<hr>
+<h2 id="04-微调配方：树分解-listwise-loss-三个-KL-锚">04. 微调配方：树分解 listwise loss + 三个 KL 锚</h2>
+<p>这一节是论文方法的核心，也是我认为最值得工程团队借鉴的部分。</p>
+<h3 id="4-1-微调的目标不是“重新训练分类器”">4.1 微调的目标不是“重新训练分类器”</h3>
+<p>论文对微调的设计约束是：</p>
+<blockquote>
+<p>只调整候选选项之间的相对偏好，尽量不要改变模型的其他预测行为。</p>
+</blockquote>
+<p>因为微调后的模型仍然要承担通用生成、对话、多模态等职责，不能为了一个路由任务把底座训坏。</p>
+<h3 id="4-2-树分解-listwise-loss（Eq-2）">4.2 树分解 listwise loss（Eq.2）</h3>
+<p>候选后缀构成一棵 trie。在树的每个节点 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> 上，只有一部分 token 是“合法延续”（legal tokens，记为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="script">L</mi><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathcal{L}(v)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathcal">L</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span>）。例如在 <code>Best answer: [</code> 后面，合法的下一 token 是数字分支，而不是任意词。</p>
+<p>定义节点 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> 上的<strong>合法质量</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>m</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>w</mi><mo>∈</mo><mi mathvariant="script">L</mi><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow></munder><msub><mi>p</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>w</mi><mo>∣</mo><mi>x</mi><mo separator="true">,</mo><mi>v</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">m_\theta(v) = \sum_{w \in \mathcal{L}(v)} p_\theta(w \mid x, v)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.566em;vertical-align:-1.516em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.809em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mrel mtight">∈</span><span class="mord mathcal mtight">L</span><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">v</span><span class="mclose mtight">)</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.516em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span></span></p>
+<p>然后在每条分支上做局部归一化，得到某个候选 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 的树概率：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo>∣</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mi>k</mi></msub></munderover><mfrac><mrow><msub><mi>p</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>c</mi><mrow><mi>k</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo>∣</mo><mi>x</mi><mo separator="true">,</mo><msub><mi>c</mi><mrow><mi>k</mi><mo separator="true">,</mo><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo></mrow><mrow><msub><mi>m</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>c</mi><mrow><mi>k</mi><mo separator="true">,</mo><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">q_\theta(k \mid x) = \prod_{t=1}^{n_k} \frac{p_\theta(c_{k,t} \mid x, c_{k,&lt;t})}{m_\theta(c_{k,&lt;t})}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.9354em;vertical-align:-1.2671em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6683em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∏</span></span></span><span style="top:-4.3169em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mpunct mtight">,</span><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mpunct mtight">,</span><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9721em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>训练损失就是标准答案 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">y</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span></span></span> 的负对数似然：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>tree</mtext></msub><mo>=</mo><mo>−</mo><mi>log</mi><mo>⁡</mo><msub><mi>q</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>y</mi><mo>∣</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{tree}} = -\log q_\theta(y \mid x)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">tree</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span></span></p>
+<p><strong>工程上为什么喜欢这个设计？</strong></p>
+<ul>
+<li>它是 listwise 损失：一次前向就优化所有候选之间的相对概率；</li>
+<li>计算只沿<strong>标准答案路径</strong>进行，不需要枚举所有选项，151 类也很便宜；</li>
+<li>推理时仍然用 Eq.1 的未归一化分数，局部归一化只在训练时使用。</li>
+</ul>
+<h3 id="4-3-没有正则会发生什么：生成失控">4.3 没有正则会发生什么：生成失控</h3>
+<p>只优化 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>tree</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{tree}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">tree</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 时，损失函数只关心“合法 token 之间的相对概率”，不关心：</p>
+<ul>
+<li>合法 token 的总概率是不是塌缩了；</li>
+<li>非法 token 之间怎么排序；</li>
+<li>回复开头和答案结束后，模型会不会继续胡言乱语。</li>
+</ul>
+<p>论文的消融实验（Table 11 / Table 14）给出了很直观的后果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置（4B 全参，Reason+Long-12k）</th>
+<th style="text-align:right">JevBench</th>
+<th style="text-align:right">ECE</th>
+<th style="text-align:right">文本模式格式失控（/231）</th>
+<th style="text-align:right">聊天新出现不终止</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">原始模型</td>
+<td style="text-align:right">81.4</td>
+<td style="text-align:right">.057</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">–</td>
+</tr>
+<tr>
+<td style="text-align:left">全参 + 全部锚（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）</td>
+<td style="text-align:right">80.1</td>
+<td style="text-align:right">.070</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">20/20</td>
+</tr>
+<tr>
+<td style="text-align:left">全参 + 无锚（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\lambda=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>）</td>
+<td style="text-align:right">79.7</td>
+<td style="text-align:right">.084</td>
+<td style="text-align:right"><strong>69</strong></td>
+<td style="text-align:right">19/21</td>
+</tr>
+<tr>
+<td style="text-align:left">LoRA + 全部锚（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）</td>
+<td style="text-align:right"><strong>84.0</strong></td>
+<td style="text-align:right"><strong>.050</strong></td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">15/23</td>
+</tr>
+<tr>
+<td style="text-align:left">LoRA + 无锚（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\lambda=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>）</td>
+<td style="text-align:right">82.3</td>
+<td style="text-align:right">.070</td>
+<td style="text-align:right">9</td>
+<td style="text-align:right">16/23</td>
+</tr>
+</tbody>
+</table>
+<p>注意这里最危险的地方：<strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\lambda=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span> 的 benchmark 分数并没有崩</strong>，但 4B 有 69/231 个回答在 <code>]</code> 后面继续写解释或重复选项标签；0.6B 更严重，无锚全参有 176/231 个回答撞到 32 token 上限，聊天里出现大量不终止回复。</p>
+<p>如果只看准确率，这种退化根本发现不了。</p>
+<h3 id="4-4-三个-KL-锚分别管什么（Eq-3）">4.4 三个 KL 锚分别管什么（Eq.3）</h3>
+<p>论文引入三个针对冻结原始模型 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">p_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 的 KL 散度锚：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>anchor</mtext></msub><mo>=</mo><msub><mi mathvariant="script">L</mi><mtext>mass</mtext></msub><mo>+</mo><msub><mi mathvariant="script">L</mi><mtext>out</mtext></msub><mo>+</mo><msub><mi mathvariant="script">L</mi><mtext>pos</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{anchor}} = \mathcal{L}_{\text{mass}} + \mathcal{L}_{\text{out}} + \mathcal{L}_{\text{pos}}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">anchor</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">mass</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">out</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">pos</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">锚</th>
+<th style="text-align:left">约束对象</th>
+<th style="text-align:left">直观作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>mass</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{mass}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">mass</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">trie 节点上“合法 vs 非法”的概率质量</td>
+<td style="text-align:left">防止模型把概率大量分给非法 token</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>out</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{out}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">out</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">非法退出 token 之间的相对分布</td>
+<td style="text-align:left">保留模型“不选答案时原本会怎么接”的行为</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>pos</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{pos}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">pos</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">两个上下文位置（回复开头、<code>]</code> 之后）的完整下一 token 分布</td>
+<td style="text-align:left">防止答案前后出现生成漂移和停不下来</td>
+</tr>
+</tbody>
+</table>
+<p>总损失：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="script">L</mi><mo>=</mo><msub><mi mathvariant="script">L</mi><mtext>tree</mtext></msub><mo>+</mo><mi>λ</mi><msub><mi mathvariant="script">L</mi><mtext>anchor</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L} = \mathcal{L}_{\text{tree}} + \lambda \mathcal{L}_{\text{anchor}}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">tree</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord mathnormal">λ</span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">anchor</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda = 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>。</p>
+<p>论文的锚位消融（Table 14）说明每个锚都不是摆设：</p>
+<ul>
+<li>去掉上下文位置锚：4B 回复开头 KL 散度涨 9.4 倍，文本模式出现 3 个失控回复；</li>
+<li>去掉 off-path 节点锚：未访问分支上非法 token 的 KL 涨 2.9 倍；</li>
+<li>只保留 legal mass 锚：4B 有 16 个回答追加文本，0.6B 有 39 个撞长度上限，效果接近完全没有锚。</li>
+</ul>
+<h3 id="4-5-工程省算力技巧：top-64-截断-采样-3-个-off-path-节点-预缓存">4.5 工程省算力技巧：top-64 截断 + 采样 3 个 off-path 节点 + 预缓存</h3>
+<p>论文的实现细节非常值得抄：</p>
+<ol>
+<li><strong>top-64 截断</strong>：每个锚点只保留原始模型概率最高的 64 个 token 和一个“剩余桶”。在候选 trie 节点上覆盖平均 94.5%~98.9% 的非法概率质量，在上下文位置覆盖 &gt;99.9%；截断误差平均不到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">3</span></span></span></span></span></span></span></span></span></span></span></span> nats。每个分布只占约 0.5 KB，相比完整词表（0.6 MB / 1.0 MB）小了几个数量级。</li>
+<li><strong>每个样本只锚 3 个 off-path 节点</strong>：4 选项题目正好 3 个 off-path 节点，9/12 个训练集可以完全覆盖；151 类意图数据集则随机采样。更多采样收益递减，但每个锚节点都要多一次前缀前向，成本不低。</li>
+<li><strong>训练前预缓存统计量</strong>：用冻结原始模型对每条训练样本算好 legal mass、top-64 非法 token 和剩余质量，训练时直接读缓存，<strong>不需要同时加载第二个参考模型</strong>。</li>
+</ol>
+<h3 id="4-6-训练数据配比：两个真实踩过的坑（Appendix-G）">4.6 训练数据配比：两个真实踩过的坑（Appendix G）</h3>
+<p>论文只用公开、人工标注的数据，不做 teacher 合成标签，并用 13-word n-gram / 6 词整句过滤评测集污染。数据配比经历了三轮迭代，暴露出两个很典型的工程问题：</p>
+<p><strong>坑 1：Intent Trap（意图数据陷阱）</strong></p>
+<p>只训意图分类数据（CLINC150 / MASSIVE / Bitext）时：</p>
+<ul>
+<li>模型在 yes/no 题上出现强烈“yes 偏差”：74 道二元题里“yes”预测从 36 涨到 49（真实 yes 只有 35）；</li>
+<li>对“以上都不是”类兜底选项的概率从 0.056 掉到 0.010；</li>
+<li>过度自信，ECE 从 0.057 升到 0.134；</li>
+<li>JevBench 从 81.4% 掉到 74.9%。</li>
+</ul>
+<p><strong>坑 2：Short-Context Trap（短上下文陷阱）</strong></p>
+<p>加入推理数据修正了 yes 偏差，但只训短文本会让长文档能力退化：37 道长题里正确数从 23 掉到 17。再加入长上下文数据（ContractNLI / MuSiQue / QuALITY，中位输入 2.1k~6.8k token）后，长题正确数恢复到 22，接近原始模型。</p>
+<p>最终常用的混合配置 <code>Reason+Long-12k</code>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">数据类型</th>
+<th style="text-align:left">数据集</th>
+<th style="text-align:left">作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">意图分类</td>
+<td style="text-align:left">CLINC150（151 类）、MASSIVE（60 类）、Bitext（27 类）</td>
+<td style="text-align:left">保留高基数路由能力</td>
+</tr>
+<tr>
+<td style="text-align:left">推理</td>
+<td style="text-align:left">ProofWriter、LogiQA 2.0、CosmosQA、PIQA、αNLI、ReClor</td>
+<td style="text-align:left">平衡二元题、加入“以上都不对”、抑制关键词匹配</td>
+</tr>
+<tr>
+<td style="text-align:left">长上下文</td>
+<td style="text-align:left">ContractNLI、MuSiQue、QuALITY</td>
+<td style="text-align:left">对齐线上长文档分布</td>
+</tr>
+</tbody>
+</table>
+<p>训练超参（Table 2 摘要）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">设置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">可训练参数</td>
+<td style="text-align:left">全参：语言模型 + LM head；LoRA：decoder 线性层，rank 16，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>32</mn></mrow><annotation encoding="application/x-tex">\alpha=32</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">32</span></span></span></span>，dropout 0</td>
+</tr>
+<tr>
+<td style="text-align:left">精度</td>
+<td style="text-align:left">BF16 计算，FP32 优化器状态，FSDP</td>
+</tr>
+<tr>
+<td style="text-align:left">优化器</td>
+<td style="text-align:left">AdamW，weight decay 0.01，梯度裁剪 1.0</td>
+</tr>
+<tr>
+<td style="text-align:left">学习率</td>
+<td style="text-align:left">4B 全参 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2\times10^{-6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span>；0.6B 全参 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span>；LoRA <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td style="text-align:left">调度</td>
+<td style="text-align:left">线性 warmup（10% steps）+ 线性衰减到峰值 10%</td>
+</tr>
+<tr>
+<td style="text-align:left">Batch / 长度</td>
+<td style="text-align:left">全局 batch 32；最大 8192（Reason+Long-12k 用 10240），不截断输入</td>
+</tr>
+<tr>
+<td style="text-align:left">其他</td>
+<td style="text-align:left">选项打乱、gradient checkpointing、最多 1 个 epoch</td>
+</tr>
+<tr>
+<td style="text-align:left">健康检查</td>
+<td style="text-align:left">root legal log-mass 下降超过 0.5 nats 就停止训练</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="05-Thinking-Jev：给测试时推理加一个硬预算">05. Thinking Jev：给测试时推理加一个硬预算</h2>
+<p>原版 Jev 定位是 System 1，不思考。但论文发现零样本错误主要集中在困难的多跳题，微调也补不上，于是把模型原生的思考模式接进来：</p>
+<ol>
+<li>用 <code>enable_thinking=True</code> 的 chat template；</li>
+<li>在用户消息后追加预算提示，例如 <code>Limit: Think briefly before you answer: your thinking is limited to N tokens.</code>；</li>
+<li>贪心解码思考内容，到模型自己的 <code>&lt;/think&gt;</code>、EOT 或 N token 预算为止；</li>
+<li>超预算就强制截断并补 <code>&lt;/think&gt;</code>；</li>
+<li>接上 <code>Best answer: [</code>，再用 Eq.1 给候选后缀打分。</li>
+</ol>
+<p>效果（Table 16 / Table 17，Qwen3.5-4B，JevBench 231 题）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模式</th>
+<th style="text-align:right">预算</th>
+<th style="text-align:right">JevBench 准确率</th>
+<th style="text-align:right">Hard 子集</th>
+<th style="text-align:right">ECE</th>
+<th style="text-align:right">平均思考 token</th>
+<th style="text-align:right">估算成本（$/百万次决策）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">不思考</td>
+<td style="text-align:right">–</td>
+<td style="text-align:right">81.4</td>
+<td style="text-align:right">64.9</td>
+<td style="text-align:right">.057</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">~30</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking</td>
+<td style="text-align:right">128</td>
+<td style="text-align:right">82.7</td>
+<td style="text-align:right">65.8</td>
+<td style="text-align:right">.059</td>
+<td style="text-align:right">128</td>
+<td style="text-align:right">–</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking</td>
+<td style="text-align:right">512</td>
+<td style="text-align:right">84.8</td>
+<td style="text-align:right">68.5</td>
+<td style="text-align:right">.072</td>
+<td style="text-align:right">462</td>
+<td style="text-align:right">~137</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking</td>
+<td style="text-align:right">1,024</td>
+<td style="text-align:right">89.2</td>
+<td style="text-align:right">78.4</td>
+<td style="text-align:right">.042</td>
+<td style="text-align:right">711</td>
+<td style="text-align:right">~194</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking</td>
+<td style="text-align:right">2,048</td>
+<td style="text-align:right">91.8</td>
+<td style="text-align:right">83.8</td>
+<td style="text-align:right">.066</td>
+<td style="text-align:right">1,115</td>
+<td style="text-align:right">~287</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking</td>
+<td style="text-align:right">4,096</td>
+<td style="text-align:right"><strong>94.8</strong></td>
+<td style="text-align:right"><strong>90.1</strong></td>
+<td style="text-align:right">.042</td>
+<td style="text-align:right">1,822</td>
+<td style="text-align:right">~450</td>
+</tr>
+</tbody>
+</table>
+<p>几个关键观察：</p>
+<ul>
+<li>256 token 以内基本没收益，模型刚开始还在复述任务；</li>
+<li>512 之后准确率随预算单调上升，4,096 token 达到 94.8%，追平 GPT-5.6 Sol 的 94.4%，成本约为后者的 1/5.5；</li>
+<li>思考模式本质是“用延迟和成本换难例准确率”，适合作为低置信度兜底，而不是默认路径。</li>
+</ul>
+<p><strong>工程细节（Appendix K）</strong>：论文使用 Transformers 时发现 Qwen3.5 生成后会在模型上留下 rotary position offsets，思考结束后必须恢复，否则缓存打分对不上；另外还要保证思考后的缓存分支分数与全量重算一致（论文检查误差在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">4\times10^{-5}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span></span> 内）。</p>
+<hr>
+<h2 id="06-实验结论：什么时候该微调，什么时候别浪费钱">06. 实验结论：什么时候该微调，什么时候别浪费钱</h2>
+<p>把论文的微调实验（Table 7 / Table 11）压缩成一张决策表：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">场景</th>
+<th style="text-align:left">结论</th>
+<th style="text-align:left">建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">4B 强模型 + 通用任务</td>
+<td style="text-align:left">全参微调在 JevBench 上没有超过原始模型（最好持平 81.4%）；收益集中在训练覆盖的领域，如 Banking77 +4.9~7.7</td>
+<td style="text-align:left"><strong>优先零样本</strong>；需要特定业务域再考虑 LoRA</td>
+</tr>
+<tr>
+<td style="text-align:left">4B + LoRA + KL 锚</td>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 时 JevBench 84.0%，ECE 0.050，是 4B 不思考模式最佳</td>
+<td style="text-align:left"><strong>LoRA 优先于全参</strong>，并保留锚</td>
+</tr>
+<tr>
+<td style="text-align:left">0.6B 小模型</td>
+<td style="text-align:left">微调收益大：Banking77 从 22.2% 提到 60.5%，ECE 从 0.278 降到 0.118</td>
+<td style="text-align:left">小模型值得微调；LoRA 与全参接近</td>
+</tr>
+<tr>
+<td style="text-align:left">高基数路由（几十~上百类）</td>
+<td style="text-align:left">微调收益明显</td>
+<td style="text-align:left">可作为首批微调候选</td>
+</tr>
+<tr>
+<td style="text-align:left">知识型任务（MMLU、TriviaQA）</td>
+<td style="text-align:left">微调基本不动</td>
+<td style="text-align:left">微调教不会世界知识，别浪费算力</td>
+</tr>
+<tr>
+<td style="text-align:left">长上下文业务</td>
+<td style="text-align:left">只训短文本会掉点，加入长上下文数据可恢复</td>
+<td style="text-align:left">训练数据长度必须对齐线上</td>
+</tr>
+<tr>
+<td style="text-align:left">多模态视觉决策</td>
+<td style="text-align:left">4B 微调后 MMBench / MMStar 没有下降，MMBench 还有提升</td>
+<td style="text-align:left">不改视觉编码器也能保住能力</td>
+</tr>
+</tbody>
+</table>
+<p>还有一个容易被忽略的发现：<strong>LoRA 也不能替代 KL 锚</strong>。参数高效只减少可训练参数，不代表行为不漂移；无锚 LoRA 在 4B 上仍有 9/231 个格式失控，0.6B 有 108/231 个撞到长度上限。</p>
+<hr>
+<h2 id="07-实现拆解：从论文公式到可运行代码">07. 实现拆解：从论文公式到可运行代码</h2>
+<h3 id="7-1-推理侧最小实现">7.1 推理侧最小实现</h3>
+<p>下面是一个“能跑通逻辑”的简化版，生产环境应把逐候选续算换成 trie 批量化：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> torch</span><br><span class="line"><span class="keyword">import</span> torch.nn.functional <span class="keyword">as</span> F</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">build_prompt</span>(<span class="params">state: <span class="built_in">str</span>, options: <span class="built_in">list</span>[<span class="built_in">str</span>]</span>) -&gt; <span class="built_in">str</span>:</span><br><span class="line">    lines = [<span class="string">f&quot;State: <span class="subst">&#123;state&#125;</span>&quot;</span>, <span class="string">&quot;Options:&quot;</span>]</span><br><span class="line">    <span class="keyword">for</span> i, opt <span class="keyword">in</span> <span class="built_in">enumerate</span>(options, <span class="number">1</span>):</span><br><span class="line">        lines.append(<span class="string">f&quot;[<span class="subst">&#123;i&#125;</span>] <span class="subst">&#123;opt&#125;</span>&quot;</span>)</span><br><span class="line">    lines.append(</span><br><span class="line">        <span class="string">&quot;Select one option. Answer only with its bracketed numeric identifier.&quot;</span></span><br><span class="line">    )</span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;\n&quot;</span>.join(lines)</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">score_options</span>(<span class="params">model, tokenizer, state, options</span>):</span><br><span class="line">    user_msg = build_prompt(state, options)</span><br><span class="line">    prompt = tokenizer.apply_chat_template(</span><br><span class="line">        [&#123;<span class="string">&quot;role&quot;</span>: <span class="string">&quot;user&quot;</span>, <span class="string">&quot;content&quot;</span>: user_msg&#125;],</span><br><span class="line">        tokenize=<span class="literal">False</span>,</span><br><span class="line">        add_generation_prompt=<span class="literal">True</span>,</span><br><span class="line">        enable_thinking=<span class="literal">False</span>,</span><br><span class="line">    ) + <span class="string">&quot;Best answer: [&quot;</span></span><br><span class="line"></span><br><span class="line">    prompt_ids = tokenizer(prompt, add_special_tokens=<span class="literal">False</span>).input_ids</span><br><span class="line"></span><br><span class="line">    suffixes = []</span><br><span class="line">    <span class="keyword">for</span> k <span class="keyword">in</span> <span class="built_in">range</span>(<span class="number">1</span>, <span class="built_in">len</span>(options) + <span class="number">1</span>):</span><br><span class="line">        full_ids = tokenizer(</span><br><span class="line">            prompt + <span class="string">f&quot;<span class="subst">&#123;k&#125;</span>]&quot;</span>, add_special_tokens=<span class="literal">False</span></span><br><span class="line">        ).input_ids</span><br><span class="line">        <span class="comment"># 关键校验：prompt token 必须是完整串的前缀</span></span><br><span class="line">        <span class="keyword">assert</span> full_ids[: <span class="built_in">len</span>(prompt_ids)] == prompt_ids, (</span><br><span class="line">            <span class="string">f&quot;tokenizer prefix mismatch for option <span class="subst">&#123;k&#125;</span>&quot;</span></span><br><span class="line">        )</span><br><span class="line">        suffixes.append(full_ids[<span class="built_in">len</span>(prompt_ids):])</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 1) 一次 prefill</span></span><br><span class="line">    <span class="keyword">with</span> torch.no_grad():</span><br><span class="line">        out = model(</span><br><span class="line">            input_ids=torch.tensor([prompt_ids], device=model.device),</span><br><span class="line">            use_cache=<span class="literal">True</span>,</span><br><span class="line">        )</span><br><span class="line">        past = out.past_key_values</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 2) 逐候选续算（生产可改为 trie 批量共享前缀）</span></span><br><span class="line">    scores = []</span><br><span class="line">    <span class="keyword">for</span> suffix <span class="keyword">in</span> suffixes:</span><br><span class="line">        logp = <span class="number">0.0</span></span><br><span class="line">        kv = past</span><br><span class="line">        <span class="keyword">for</span> tok <span class="keyword">in</span> suffix:</span><br><span class="line">            <span class="keyword">with</span> torch.no_grad():</span><br><span class="line">                step = model(</span><br><span class="line">                    input_ids=torch.tensor([[tok]], device=model.device),</span><br><span class="line">                    past_key_values=kv,</span><br><span class="line">                    use_cache=<span class="literal">True</span>,</span><br><span class="line">                )</span><br><span class="line">            logits = step.logits[<span class="number">0</span>, -<span class="number">1</span>]</span><br><span class="line">            logp += F.log_softmax(logits, dim=-<span class="number">1</span>)[tok].item()</span><br><span class="line">            kv = step.past_key_values</span><br><span class="line">        scores.append(logp)</span><br><span class="line"></span><br><span class="line">    probs = F.softmax(torch.tensor(scores), dim=<span class="number">0</span>)</span><br><span class="line">    <span class="keyword">return</span> probs</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">decide</span>(<span class="params">state, options, model, tokenizer, threshold=<span class="number">0.8</span></span>):</span><br><span class="line">    probs = score_options(model, tokenizer, state, options)</span><br><span class="line">    idx = <span class="built_in">int</span>(probs.argmax())</span><br><span class="line">    confidence = <span class="built_in">float</span>(probs[idx])</span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;choice&quot;</span>: idx + <span class="number">1</span>,</span><br><span class="line">        <span class="string">&quot;label&quot;</span>: options[idx],</span><br><span class="line">        <span class="string">&quot;confidence&quot;</span>: confidence,</span><br><span class="line">        <span class="string">&quot;distribution&quot;</span>: probs.tolist(),</span><br><span class="line">        <span class="string">&quot;needs_review&quot;</span>: confidence &lt; threshold,</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+<p>几个必须注意的工程点：</p>
+<ul>
+<li><strong>别只取第一个 token 的 logits</strong>：多位数选项必须算完整后缀；</li>
+<li><strong>别单独 tokenize 后缀</strong>：SentencePiece 会多出 word-start token；</li>
+<li><strong>保留前缀断言</strong>：tokenizer 版本或模板变更时能第一时间发现不兼容；</li>
+<li><strong>概率要落库</strong>：不只是最终选项，完整分布对阈值调优、审计、路由都很有价值。</li>
+</ul>
+<h3 id="7-2-训练侧要准备什么">7.2 训练侧要准备什么</h3>
+<p>如果决定微调，训练数据管线需要产出四类东西：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">数据结构</th>
+<th style="text-align:left">内容</th>
+<th style="text-align:left">用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">样本</td>
+<td style="text-align:left"><code>state</code>、<code>options</code>（已打乱）、正确答案编号</td>
+<td style="text-align:left">训练输入</td>
+</tr>
+<tr>
+<td style="text-align:left">候选 trie</td>
+<td style="text-align:left">每个选项的后缀 token 序列、共享前缀、每节点 legal token 集合</td>
+<td style="text-align:left">计算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>tree</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{tree}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">tree</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td style="text-align:left">锚缓存</td>
+<td style="text-align:left">每个锚节点的 legal mass、top-64 非法 token + 剩余质量；两个上下文位置的 top-64 + 剩余质量</td>
+<td style="text-align:left">计算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>anchor</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{anchor}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">anchor</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，训练时无需第二个模型</td>
+</tr>
+<tr>
+<td style="text-align:left">健康检查统计</td>
+<td style="text-align:left">root legal log-mass</td>
+<td style="text-align:left">训练中异常停止</td>
+</tr>
+</tbody>
+</table>
+<p>伪代码骨架：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">compute_tree_loss</span>(<span class="params">model, batch, trie</span>):</span><br><span class="line">    <span class="comment"># 只沿标准答案路径计算局部归一化概率</span></span><br><span class="line">    log_q = <span class="number">0.0</span></span><br><span class="line">    <span class="keyword">for</span> node, gold_token <span class="keyword">in</span> trie.gold_path(batch.answer):</span><br><span class="line">        logits = model_logits_at(node)</span><br><span class="line">        log_probs = F.log_softmax(logits, dim=-<span class="number">1</span>)</span><br><span class="line">        legal_ids = trie.legal_tokens(node)</span><br><span class="line">        log_m = torch.logsumexp(log_probs[legal_ids], dim=-<span class="number">1</span>)</span><br><span class="line">        log_q += log_probs[gold_token] - log_m</span><br><span class="line">    <span class="keyword">return</span> -log_q</span><br><span class="line"></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">compute_anchor_loss</span>(<span class="params">model, batch, anchor_cache, lambda_anchor=<span class="number">1.0</span></span>):</span><br><span class="line">    loss = <span class="number">0.0</span></span><br><span class="line">    <span class="comment"># L_mass: 节点上 legal vs illegal 的二元 KL</span></span><br><span class="line">    <span class="comment"># L_out:  top-64 非法 token + remainder 桶的 KL</span></span><br><span class="line">    <span class="comment"># L_pos:  回复开头与 `]` 之后位置的 top-64 + remainder KL</span></span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">return</span> loss</span><br><span class="line"></span><br><span class="line"></span><br><span class="line">total_loss = tree_loss + lambda_anchor * anchor_loss</span><br></pre></td></tr></table></figure>
+<p>论文还把“健康检查”做成了训练停止条件：root 节点 legal log-mass 相对参考值下降超过 0.5 nats 就停，避免训练跑飞之后才发现。</p>
+<hr>
+<h2 id="08-软件工程落地：怎么接进生产系统">08. 软件工程落地：怎么接进生产系统</h2>
+<h3 id="8-1-先判断：你的任务适不适合这套方案">8.1 先判断：你的任务适不适合这套方案</h3>
+<p>适合：</p>
+<ul>
+<li>答案是封闭选项集合（分类、路由、审核、验证、打分）；</li>
+<li>需要<strong>概率分布</strong>做置信度分流；</li>
+<li>选项数可能很多（几十到几百）；</li>
+<li>希望复用通用 LLM 的语义理解能力，不想为每个任务单独训练分类器。</li>
+</ul>
+<p>不太适合：</p>
+<ul>
+<li>需要模型生成结构化长文本或调用工具（这时文本模式更合适）；</li>
+<li>对延迟极度敏感且无法自托管模型；</li>
+<li>选项会动态无限增长（仍是封闭集合才适用）。</li>
+</ul>
+<h3 id="8-2-参考服务架构">8.2 参考服务架构</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;业务服务&quot;] --&gt; B[&quot;Decision Service /decide&quot;]
+    B --&gt; C[&quot;Prompt Builder&lt;br/&gt;模板版本化&quot;]
+    C --&gt; D[&quot;Trie Builder&lt;br/&gt;后缀 token 化 + 前缀校验&quot;]
+    D --&gt; E[&quot;Inference Adapter&quot;]
+    E --&gt; F[&quot;Fast Path&lt;br/&gt;prefill + 并行后缀打分&quot;]
+    E --&gt; G[&quot;Think Path&lt;br/&gt;预算 N 思考 + 打分&quot;]
+    F --&gt; H[&quot;Post Processor&lt;br/&gt;softmax / 阈值 / 路由&quot;]
+    G --&gt; H
+    H --&gt; I[&quot;返回 choice + distribution&lt;br/&gt;+ confidence + version&quot;]
+    H --&gt; J[&quot;低置信度&lt;br/&gt;转人工 / 升级模型&quot;]
+    B --&gt; K[&quot;日志与监控&lt;br/&gt;准确率 / ECE / 延迟 / 成本&quot;]</code></pre>
+<h3 id="8-3-API-契约建议">8.3 API 契约建议</h3>
+<p>一个可维护的决策接口至少应返回：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;choice&quot;</span><span class="punctuation">:</span> <span class="number">2</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;label&quot;</span><span class="punctuation">:</span> <span class="string">&quot;退款&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;distribution&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">0.02</span><span class="punctuation">,</span> <span class="number">0.91</span><span class="punctuation">,</span> <span class="number">0.05</span><span class="punctuation">,</span> <span class="number">0.02</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;confidence&quot;</span><span class="punctuation">:</span> <span class="number">0.91</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;needs_review&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">false</span></span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;model&quot;</span><span class="punctuation">:</span> <span class="string">&quot;qwen3.5-4b-lora-r1&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;prompt_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;decision-v3&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;latency_ms&quot;</span><span class="punctuation">:</span> <span class="number">42</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;mode&quot;</span><span class="punctuation">:</span> <span class="string">&quot;fast&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p>把 <code>model</code>、<code>prompt_version</code>、<code>mode</code> 写进响应和日志，后面做回归、灰度、审计都会轻松很多。</p>
+<h3 id="8-4-推理引擎选型与坑">8.4 推理引擎选型与坑</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方案</th>
+<th style="text-align:left">适用场景</th>
+<th style="text-align:left">注意点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">HuggingFace Transformers</td>
+<td style="text-align:left">实验、低 QPS、需要完全控制打分流程</td>
+<td style="text-align:left">参考实现 FP32 未优化，4B 中位 194ms；生产需换 BF16/优化引擎</td>
+</tr>
+<tr>
+<td style="text-align:left">vLLM / SGLang 等</td>
+<td style="text-align:left">高并发生产服务</td>
+<td style="text-align:left">需要确认能拿到<strong>指定后缀 token 的精确 logprob</strong>；很多接口只返回 top-k logprobs</td>
+</tr>
+<tr>
+<td style="text-align:left">闭源 API</td>
+<td style="text-align:left">快速验证</td>
+<td style="text-align:left">通常拿不到目标 token 的精确概率，不适合作为精确决策分布方案</td>
+</tr>
+</tbody>
+</table>
+<p>如果引擎只给 top-k logprobs，可以评估：</p>
+<ul>
+<li>目标 token 是否总在 top-k 内（不保证，尤其是低概率候选）；</li>
+<li>或者用自定义 forward / 本地模型补齐打分。</li>
+</ul>
+<p>另外，生产上建议：</p>
+<ul>
+<li>按选项数 / trie 深度分桶做动态 batching；</li>
+<li>同一 <code>state</code> 多次决策可复用 prompt KV；</li>
+<li>选项顺序做随机化或多次平均，缓解位置偏差；</li>
+<li>对文本模式做抽样健康检查，监控格式失控率。</li>
+</ul>
+<h3 id="8-5-分级路由：Fast-Think-Human">8.5 分级路由：Fast / Think / Human</h3>
+<p>论文的成本表给出了很清晰的分层策略：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">层级</th>
+<th style="text-align:left">触发条件</th>
+<th style="text-align:left">实现</th>
+<th style="text-align:left">成本量级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">L1 快速决策</td>
+<td style="text-align:left">默认流量</td>
+<td style="text-align:left">4B 读出，高置信度直接采纳</td>
+<td style="text-align:left">约 $30 / 百万次决策</td>
+</tr>
+<tr>
+<td style="text-align:left">L2 思考兜底</td>
+<td style="text-align:left">置信度低于阈值 / 困难类型</td>
+<td style="text-align:left">Thinking Jev，预算 512~2048</td>
+<td style="text-align:left">约 $137~287 / 百万次决策</td>
+</tr>
+<tr>
+<td style="text-align:left">L3 人工 / 强模型</td>
+<td style="text-align:left">仍低置信度或高风险</td>
+<td style="text-align:left">转人工或调用更强模型</td>
+<td style="text-align:left">按业务</td>
+</tr>
+</tbody>
+</table>
+<p>不要默认所有请求都开 Thinking：论文里 512 token 预算就会让成本涨约 4.6 倍、延迟显著增加；但作为低置信度兜底，它的性价比很高。</p>
+<h3 id="8-6-微调流水线落地清单">8.6 微调流水线落地清单</h3>
+<ul>
+<li>[ ] 先做免训练基线：统一模板 + 概率输出 + 业务集评测；</li>
+<li>[ ] 错误分析：区分“知识不足”与“格式/候选区分不足”；</li>
+<li>[ ] 数据准备：覆盖多格式（二元、多选、打分）、多长度（短文本 + 长文档）、选项打乱；</li>
+<li>[ ] 数据去重：与评测集做 13-word n-gram / 6 词整句过滤；</li>
+<li>[ ] 预计算锚缓存：top-64 + 剩余质量，避免训练时加载参考模型；</li>
+<li>[ ] 优先 LoRA + KL 锚，默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lambda=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>；</li>
+<li>[ ] 训练中启用 legal log-mass 健康检查；</li>
+<li>[ ] 评测不只看业务准确率，还要看 ECE/Brier、文本模式格式合规、聊天不终止率、通用能力回归；</li>
+<li>[ ] 模型卡记录：底座版本、训练数据清单、锚参数、LoRA rank、prompt 模板版本。</li>
+</ul>
+<h3 id="8-7-监控指标：别只看准确率">8.7 监控指标：别只看准确率</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类别</th>
+<th style="text-align:left">指标</th>
+<th style="text-align:left">为什么重要</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">质量</td>
+<td style="text-align:left">Top-1 准确率、分难度/长度/选项数分桶准确率</td>
+<td style="text-align:left">发现局部退化</td>
+</tr>
+<tr>
+<td style="text-align:left">校准</td>
+<td style="text-align:left">ECE（15 bins）、Brier score、置信度分布</td>
+<td style="text-align:left">决定阈值分流是否可靠</td>
+</tr>
+<tr>
+<td style="text-align:left">稳定性</td>
+<td style="text-align:left">文本模式格式失败率、答案后追加文本比例、聊天不终止率</td>
+<td style="text-align:left">捕捉“分数没掉但行为崩了”</td>
+</tr>
+<tr>
+<td style="text-align:left">漂移</td>
+<td style="text-align:left">与原始模型的回复开头/答案后 KL</td>
+<td style="text-align:left">监控微调是否过度</td>
+</tr>
+<tr>
+<td style="text-align:left">系统</td>
+<td style="text-align:left">P50/P95 延迟、每百万次决策成本、解析失败率</td>
+<td style="text-align:left">成本与 SLA</td>
+</tr>
+<tr>
+<td style="text-align:left">业务</td>
+<td style="text-align:left">人工升级率、自动处理率、误判成本</td>
+<td style="text-align:left">最终价值</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-8-成本与延迟账本（Table-17）">8.8 成本与延迟账本（Table 17）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">系统 / 模式</th>
+<th style="text-align:right">JevBench 准确率</th>
+<th style="text-align:right">约 $/百万次决策</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">GPT-5.6 Sol（生成式）</td>
+<td style="text-align:right">94.4</td>
+<td style="text-align:right">2,477</td>
+<td style="text-align:left">按 API 价格估算</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev（官方）</td>
+<td style="text-align:right">86.6</td>
+<td style="text-align:right">27</td>
+<td style="text-align:left">论文引用的官方定价</td>
+</tr>
+<tr>
+<td style="text-align:left">4B 读出（免训练）</td>
+<td style="text-align:right">81.4</td>
+<td style="text-align:right">30</td>
+<td style="text-align:left">输入 653 token，输出近免费</td>
+</tr>
+<tr>
+<td style="text-align:left">4B LoRA</td>
+<td style="text-align:right">84.0</td>
+<td style="text-align:right">30</td>
+<td style="text-align:left">LoRA 合并后不增加推理成本</td>
+</tr>
+<tr>
+<td style="text-align:left">0.6B 读出</td>
+<td style="text-align:right">56.7</td>
+<td style="text-align:right">4</td>
+<td style="text-align:left">最便宜档</td>
+</tr>
+<tr>
+<td style="text-align:left">4B + Thinking 512</td>
+<td style="text-align:right">84.8</td>
+<td style="text-align:right">137</td>
+<td style="text-align:left">思考 token 按输出计价</td>
+</tr>
+<tr>
+<td style="text-align:left">4B + Thinking 1,024</td>
+<td style="text-align:right">89.2</td>
+<td style="text-align:right">194</td>
+<td style="text-align:left"></td>
+</tr>
+<tr>
+<td style="text-align:left">4B + Thinking 4,096</td>
+<td style="text-align:right">94.8</td>
+<td style="text-align:right">450</td>
+<td style="text-align:left">追平 GPT-5.6 Sol 准确率，成本约 1/5.5</td>
+</tr>
+</tbody>
+</table>
+<p>论文参考实现的延迟（单卡 RTX A5500，FP32 未优化）：4B 中位 194ms，0.6B 中位 76ms；同底座 SemIf BF16 为 46ms。生产环境应使用优化后的推理栈重新测延迟和校准。</p>
+<hr>
+<h2 id="09-冷静看：论文的局限与复现风险">09. 冷静看：论文的局限与复现风险</h2>
+<p>这篇论文工程价值很高，但落地前要清楚它的边界：</p>
+<ol>
+<li><strong>模型范围有限</strong>：主要验证 Qwen3.5-4B 和 Qwen3-0.6B，其他模型家族（尤其 tokenizer 差异大的）需要重新验证 tokenizer 前缀性质和校准；</li>
+<li><strong>单随机种子</strong>：作者在附录里明确说每个配置只跑了一个 seed，个别 benchmark 1~2 个点的波动可能是噪声；</li>
+<li><strong>JevBench 是探索性评测</strong>：公开集只有 231 题，且后续数据迭代参考了错误分析，作者自己把它定位为 out-of-distribution 诊断集；</li>
+<li><strong>训练数据以英文公开数据为主</strong>：中文业务落地需要重新构造数据配比和长上下文样本；</li>
+<li><strong>没有官方代码仓库</strong>：论文未提供可复现实现，训练细节（如锚点具体实现、健康检查实现）需要按附录自行还原；</li>
+<li><strong>推理实现未优化</strong>：论文的 FP32 参考实现延迟只能作相对参考，不代表生产性能；</li>
+<li><strong>Thinking 的预算曲线依赖底座</strong>：换模型后最佳预算点需要重新扫；</li>
+<li><strong>概率校准不是一劳永逸</strong>：微调、换模型、换模板都可能改变 ECE，必须持续监控。</li>
+</ol>
+<hr>
+<h2 id="10-总结：一句话记住这篇论文">10. 总结：一句话记住这篇论文</h2>
+<blockquote>
+<p><strong>通用 LLM 本身已经是可用的决策模型：把“选选项”改写成补全 <code>k]</code>，用整段后缀概率做 softmax，就能零训练得到带概率的决策接口；微调只在小模型和特定业务域有明确收益，而且必须用 KL 锚守住模型的生成行为，否则分数看似正常、系统已经悄悄坏掉。</strong></p>
+</blockquote>
+<p>对软件工程师的启示可以浓缩成四句：</p>
+<ol>
+<li><strong>先免训练上线</strong>：统一模板 + 后缀概率 + 置信度阈值，先拿到基线和错误分布；</li>
+<li><strong>微调要定向</strong>：先确认是格式/候选区分问题，再考虑 LoRA + KL 锚，别指望微调补知识；</li>
+<li><strong>数据要对齐</strong>：任务格式多样性和输入长度分布，比单纯堆数据量更重要；</li>
+<li><strong>评测要全面</strong>：准确率、ECE/Brier、文本格式合规、聊天稳定性、成本延迟，一个都不能少。</li>
+</ol>
+<hr>
+<h2 id="附：术语小抄">附：术语小抄</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">英文</th>
+<th style="text-align:left">中文 / 含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Jev-style decision model</td>
+<td style="text-align:left">直接输出选项概率分布、不生成自由文本的决策模型</td>
+</tr>
+<tr>
+<td style="text-align:left">System 1 / System 2</td>
+<td style="text-align:left">快思考 / 慢思考；对应直接读出与测试时推理</td>
+</tr>
+<tr>
+<td style="text-align:left">Training-free readout</td>
+<td style="text-align:left">免训练读出：不改权重，直接从 logits / 后缀概率取答案</td>
+</tr>
+<tr>
+<td style="text-align:left">Candidate suffix</td>
+<td style="text-align:left">候选后缀，如 <code>12]</code> 的 token 序列</td>
+</tr>
+<tr>
+<td style="text-align:left">Prefix-free</td>
+<td style="text-align:left">前缀无关：任何候选后缀都不是另一个的前缀</td>
+</tr>
+<tr>
+<td style="text-align:left">Trie</td>
+<td style="text-align:left">前缀树，用于共享候选后缀的公共前缀</td>
+</tr>
+<tr>
+<td style="text-align:left">Listwise loss</td>
+<td style="text-align:left">列表级损失，同时优化多个候选之间的相对概率</td>
+</tr>
+<tr>
+<td style="text-align:left">Legal mass</td>
+<td style="text-align:left">合法 token 的总概率质量</td>
+</tr>
+<tr>
+<td style="text-align:left">KL anchor</td>
+<td style="text-align:left">KL 锚：约束微调模型不要偏离原始模型太远</td>
+</tr>
+<tr>
+<td style="text-align:left">ECE / Brier score</td>
+<td style="text-align:left">期望校准误差 / 布里尔分数，衡量概率预测是否可信</td>
+</tr>
+<tr>
+<td style="text-align:left">Thinking Jev</td>
+<td style="text-align:left">带 token 预算的测试时推理决策模式</td>
+</tr>
+<tr>
+<td style="text-align:left">LoRA</td>
+<td style="text-align:left">低秩适配器，只训练少量参数的高效微调方法</td>
+</tr>
+</tbody>
+</table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/LLM/" rel="tag"># LLM</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/Jev/" rel="tag"># Jev</a>
+              <a href="/tags/%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B/" rel="tag"># 决策模型</a>
+              <a href="/tags/%E6%A6%82%E7%8E%87%E6%A0%A1%E5%87%86/" rel="tag"># 概率校准</a>
+              <a href="/tags/%E5%BE%AE%E8%B0%83/" rel="tag"># 微调</a>
+              <a href="/tags/KL%E6%95%A3%E5%BA%A6/" rel="tag"># KL散度</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/23/CodecSight/" rel="prev" title="【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧&#x2F;P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍">
+                  <i class="fa fa-angle-left"></i> 【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/23/JevBench/" rel="next" title="【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测">
+                  【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">854k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">51:46</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

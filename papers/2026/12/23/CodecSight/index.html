@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="做视频监控、直播审核或无人值守巡检的团队，迟早会撞上一堵很现实的墙：明明 GPU 还闲着不少，但流式视频理解服务的并发路数，同时只能撑住 3~4 路。 不是公司买不起卡。真正的麻烦在于，流式 VLM（Vision-Language Model，视觉语言模型）服务有一个非常“反工程直觉”的执行模式：  为了“有界上下文”，系统用滑动窗口看视频：每 8 秒来一个新窗口，每次把最近 40 秒（80 帧）">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧&#x2F;P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/23/CodecSight/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="做视频监控、直播审核或无人值守巡检的团队，迟早会撞上一堵很现实的墙：明明 GPU 还闲着不少，但流式视频理解服务的并发路数，同时只能撑住 3~4 路。 不是公司买不起卡。真正的麻烦在于，流式 VLM（Vision-Language Model，视觉语言模型）服务有一个非常“反工程直觉”的执行模式：  为了“有界上下文”，系统用滑动窗口看视频：每 8 秒来一个新窗口，每次把最近 40 秒（80 帧）">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-23T04:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T04:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="CodecSight">
+<meta property="article:tag" content="KV Cache 复用">
+<meta property="article:tag" content="vLLM">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="推理加速">
+<meta property="article:tag" content="流式推理">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/23/CodecSight/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/23/CodecSight/","path":"papers/2026/12/23/CodecSight/","title":"【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">540</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">169</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E6%8A%8A%E5%9C%BA%E6%99%AF%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%9A%E4%BB%80%E4%B9%88%E6%98%AF%E2%80%9C%E6%B5%81%E5%BC%8F-VLM-%E6%8E%A8%E7%90%86%E2%80%9D%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E5%AE%83%E8%BF%99%E4%B9%88%E8%B4%B5%EF%BC%9F"><span class="nav-text">01. 先把场景讲清楚：什么是“流式 VLM 推理”，为什么它这么贵？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%80%E6%9D%A1%E5%85%B8%E5%9E%8B%E7%9A%84%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3%E8%AF%B7%E6%B1%82%E8%A6%81%E7%BB%8F%E8%BF%87%E5%93%AA%E4%B8%89%E6%AE%B5%EF%BC%9F"><span class="nav-text">1.1 一条典型的视频理解请求要经过哪三段？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E8%AE%BA%E6%96%87%E5%AE%9E%E6%B5%8B%EF%BC%9A%E5%90%9E%E5%90%90%E5%9C%A8-3-4-%E8%B7%AF%E5%B0%B1%E6%92%9E%E5%A2%99"><span class="nav-text">1.2 论文实测：吞吐在 3~4 路就撞墙</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E7%8E%B0%E6%9C%89%E6%96%B9%E6%A1%88%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%A4%9F%E7%94%A8%EF%BC%9F%E8%AE%BA%E6%96%87%E7%82%B9%E5%87%BA%E7%9A%84%E4%B8%A4%E4%B8%AA%E2%80%9CL%E2%80%9D"><span class="nav-text">1.3 现有方案为什么不够用？论文点出的两个“L”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%A0%B8%E5%BF%83%E6%B4%9E%E5%AF%9F%EF%BC%9A%E8%A7%86%E9%A2%91%E7%A0%81%E6%B5%81%E9%87%8C%E6%97%A9%E5%B0%B1%E6%9C%89%E2%80%9C%E5%93%AA%E9%87%8C%E5%8F%98%E4%BA%86%E2%80%9D%E7%9A%84%E5%85%8D%E8%B4%B9%E7%AD%94%E6%A1%88"><span class="nav-text">02. 核心洞察：视频码流里早就有“哪里变了”的免费答案</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E4%B8%80%E5%88%86%E9%92%9F%E7%9C%8B%E6%87%82-H-264-H-265-%E7%9A%84%E4%B8%89%E4%B8%AA%E6%A6%82%E5%BF%B5"><span class="nav-text">2.1 一分钟看懂 H.264&#x2F;H.265 的三个概念</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E8%AE%BA%E6%96%87%E7%9A%84%E4%B8%A4%E5%A4%A7%E6%9C%BA%E4%BC%9A%EF%BC%88Opportunity-1-2%EF%BC%89"><span class="nav-text">2.2 论文的两大机会（Opportunity #1 &amp; #2）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%A0%81%E6%B5%81%E4%BF%A1%E5%8F%B7%E8%83%BD%E2%80%9C%E8%B7%A8%E7%AA%97%E5%8F%A3%E4%BF%9D%E6%8C%81%E7%A8%B3%E5%AE%9A%E2%80%9D%EF%BC%9F"><span class="nav-text">2.3 为什么码流信号能“跨窗口保持稳定”？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E7%B3%BB%E7%BB%9F%E6%80%BB%E8%A7%88%EF%BC%9ACodecSight-%E7%9A%84%E5%85%AD%E6%AE%B5%E6%B5%81%E6%B0%B4%E7%BA%BF"><span class="nav-text">03. 系统总览：CodecSight 的六段流水线</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E6%A0%B8%E5%BF%83%E6%9C%BA%E5%88%B6%E4%B8%80%EF%BC%9A%E7%A0%81%E6%B5%81%E5%BC%95%E5%AF%BC%E7%9A%84%E7%A8%80%E7%96%8F%E8%A7%86%E8%A7%89%E7%BC%96%E7%A0%81%EF%BC%88%E5%AF%B9%E5%BA%94%E9%9C%80%E6%B1%82-R1%EF%BC%89"><span class="nav-text">04. 核心机制一：码流引导的稀疏视觉编码（对应需求 R1）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%8A%8A-MV-%E5%BD%93%E2%80%9C%E9%87%8D%E8%A6%81%E6%80%A7%E5%88%86%E6%95%B0%E2%80%9D%EF%BC%9F"><span class="nav-text">4.1 为什么不能直接把 MV 当“重要性分数”？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E4%BF%A1%E5%8F%B7%E6%80%8E%E4%B9%88%E7%AE%97%EF%BC%9AMV-%E4%B8%BA%E4%B8%BB%EF%BC%8C%E6%AE%8B%E5%B7%AE%E5%8F%AF%E9%80%89%E8%A1%A5%E5%88%80"><span class="nav-text">4.2 信号怎么算：MV 为主，残差可选补刀</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E7%A9%BA%E9%97%B4%E6%98%A0%E5%B0%84%EF%BC%9A%E7%BC%96%E7%A0%81%E5%9D%97-%E2%86%92-ViT-Patch-%E7%BD%91%E6%A0%BC"><span class="nav-text">4.3 空间映射：编码块 → ViT Patch 网格</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E4%BF%9D%E7%95%99%E8%A7%84%E5%88%99%EF%BC%9A%E4%B8%89%E6%9D%A1%E5%B9%B6%E9%9B%86"><span class="nav-text">4.4 保留规则：三条并集</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E4%B8%A4%E4%B8%AA%E9%9D%9E%E5%B8%B8%E5%B7%A5%E7%A8%8B%E5%8C%96%E7%9A%84%E2%80%9C%E8%A1%A5%E4%B8%81%E2%80%9D"><span class="nav-text">4.5 两个非常工程化的“补丁”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-6-%E8%BF%99%E4%B8%80%E6%AE%B5%E7%9A%84%E5%85%B3%E9%94%AE%E6%95%B0%E5%AD%97"><span class="nav-text">4.6 这一段的关键数字</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%A0%B8%E5%BF%83%E6%9C%BA%E5%88%B6%E4%BA%8C%EF%BC%9AGOP-%E5%BC%95%E5%AF%BC%E7%9A%84%E9%80%89%E6%8B%A9%E6%80%A7-KV-%E5%88%B7%E6%96%B0%E4%B8%8E%E4%BD%8D%E7%BD%AE%E4%BF%AE%E6%AD%A3%EF%BC%88%E5%AF%B9%E5%BA%94%E9%9C%80%E6%B1%82-R2%EF%BC%89"><span class="nav-text">05. 核心机制二：GOP 引导的选择性 KV 刷新与位置修正（对应需求 R2）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E5%85%88%E7%AE%97%E6%B8%85%E6%A5%9A%E2%80%9C%E9%87%8D%E5%8F%A0%E2%80%9D%E5%88%B0%E5%BA%95%E6%9C%89%E5%A4%9A%E5%B0%91"><span class="nav-text">5.1 先算清楚“重叠”到底有多少</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E7%AD%96%E7%95%A5%EF%BC%9AI-%E5%B8%A7%E5%BD%93%E9%94%9A%E7%82%B9%E5%88%B7%E6%96%B0%EF%BC%8C%E5%85%B6%E4%BD%99%E5%A4%8D%E7%94%A8"><span class="nav-text">5.2 策略：I 帧当锚点刷新，其余复用</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E4%BD%8D%E7%BD%AE%E4%BF%AE%E6%AD%A3%EF%BC%9ARoPE-%E6%80%8E%E4%B9%88%E5%8A%9E%EF%BC%9F"><span class="nav-text">5.3 位置修正：RoPE 怎么办？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-4-%E5%92%8C%E2%80%9C%E4%BC%A0%E7%BB%9F-KV-%E5%A4%8D%E7%94%A8%E2%80%9D%E6%9C%80%E5%A4%A7%E7%9A%84%E4%B8%8D%E5%90%8C%EF%BC%9A%E5%88%B7%E6%96%B0%E6%98%AF%E2%80%9C%E5%8E%9F%E5%9C%B0%E8%81%94%E5%90%88%E6%89%A7%E8%A1%8C%E2%80%9D%E7%9A%84"><span class="nav-text">5.4 和“传统 KV 复用”最大的不同：刷新是“原地联合执行”的</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%A4%9A%E8%B7%AF%E6%B5%81%E8%BF%90%E8%A1%8C%E6%97%B6%EF%BC%9A%E5%B7%A5%E7%A8%8B%E4%B8%8A%E6%80%8E%E4%B9%88%E8%B0%83%E5%BA%A6"><span class="nav-text">06. 多路流运行时：工程上怎么调度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%AE%9E%E7%8E%B0%E8%90%BD%E5%9C%B0%EF%BC%9A6-1K-%E8%A1%8C-Python-%E6%94%B9%E5%9C%A8-vLLM-%E7%9A%84%E5%93%AA%E4%BA%9B%E5%9C%B0%E6%96%B9%EF%BC%9F"><span class="nav-text">07. 实现落地：6.1K 行 Python 改在 vLLM 的哪些地方？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E5%AE%9E%E9%AA%8C%E8%B4%A6%E6%9C%AC%EF%BC%9A%E5%AE%83%E5%88%B0%E5%BA%95%E8%B5%A2%E5%9C%A8%E5%93%AA%E3%80%81%E4%BB%A3%E4%BB%B7%E6%98%AF%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">08. 实验账本：它到底赢在哪、代价是什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E7%BD%AE%EF%BC%88%E6%96%B9%E4%BE%BF%E4%BD%A0%E5%88%A4%E6%96%AD%E7%BB%93%E8%AE%BA%E7%9A%84%E8%BE%B9%E7%95%8C%EF%BC%89"><span class="nav-text">8.1 实验设置（方便你判断结论的边界）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E7%AB%AF%E5%88%B0%E7%AB%AF%E7%BB%93%E6%9E%9C%E9%80%9F%E8%A7%88"><span class="nav-text">8.2 端到端结果速览</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E6%9C%BA%E5%88%B6%E6%B6%88%E8%9E%8D%EF%BC%9A%E4%B8%A4%E4%B8%AA%E6%9C%BA%E5%88%B6%E5%90%84%E8%87%AA%E8%B4%A1%E7%8C%AE%E5%A4%9A%E5%B0%91%EF%BC%9F%EF%BC%88%E5%8D%95%E4%B8%AA-InternVL3-on-UCF-Crime%EF%BC%89"><span class="nav-text">8.3 机制消融：两个机制各自贡献多少？（单个 InternVL3 on UCF-Crime）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E5%8F%82%E6%95%B0%E6%95%8F%E6%84%9F%E5%BA%A6%EF%BC%88%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%89%E4%B8%AA%E2%80%9C%E6%97%8B%E9%92%AE%E2%80%9D%EF%BC%89"><span class="nav-text">8.4 参数敏感度（记住这三个“旋钮”）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-5-%E8%B7%A8%E7%BC%96%E8%A7%A3%E7%A0%81%E5%99%A8%E6%B3%9B%E5%8C%96"><span class="nav-text">8.5 跨编解码器泛化</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92%EF%BC%9A%E5%93%AA%E4%BA%9B%E6%96%B9%E6%B3%95%E8%AE%BA%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%8B%BF%E8%B5%B0%EF%BC%9F"><span class="nav-text">09. 软件工程视角：哪些方法论可以直接拿走？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#9-1-%E2%80%9C%E6%B6%88%E8%B4%B9%E5%B7%B2%E6%9C%89%E7%9A%84%E5%A4%96%E9%83%A8%E5%85%83%E6%95%B0%E6%8D%AE%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%9C%A8%E6%A8%A1%E5%9E%8B%E5%86%85%E9%83%A8%E5%86%8D%E9%80%A0%E4%B8%80%E5%A5%97-expensive-%E8%AF%84%E5%88%86%E2%80%9D"><span class="nav-text">9.1 “消费已有的外部元数据”，而不是“在模型内部再造一套 expensive 评分”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-2-%E8%B7%A8%E9%98%B6%E6%AE%B5%E5%8D%8F%E5%90%8C%EF%BC%9A%E5%86%B3%E7%AD%96%E6%BA%90%E8%A6%81%E2%80%9C%E5%85%B1%E4%BA%AB%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%90%84%E7%AE%97%E5%90%84%E7%9A%84%E2%80%9D"><span class="nav-text">9.2 跨阶段协同：决策源要“共享”，而不是“各算各的”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-3-%E2%80%9C%E5%8E%9F%E5%9C%B0%E8%81%94%E5%90%88%E6%89%A7%E8%A1%8C%E2%80%9D%E5%87%8F%E5%B0%91%E7%B3%BB%E7%BB%9F%E8%83%B6%E6%B0%B4%E5%BC%80%E9%94%80"><span class="nav-text">9.3 “原地联合执行”减少系统胶水开销</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-4-%E2%80%9C%E8%B4%A8%E9%87%8F%E6%97%8B%E9%92%AE%E2%80%9D%E5%88%86%E7%BA%A7%EF%BC%9A%E9%BB%98%E8%AE%A4%E6%BF%80%E8%BF%9B%EF%BC%8C%E5%8F%AF%E9%80%89%E4%BF%9D%E5%AE%88"><span class="nav-text">9.4 “质量旋钮”分级：默认激进，可选保守</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-5-%E4%B8%80%E4%B8%AA%E5%BF%85%E9%A1%BB%E5%AD%A6%E4%BC%9A%E7%9C%8B%E7%9A%84%E2%80%9C%E5%90%9E%E5%90%90%E8%B4%A6%E6%9C%AC%E2%80%9D"><span class="nav-text">9.5 一个必须学会看的“吞吐账本”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%A6%82%E6%9E%9C%E8%A6%81%E8%90%BD%E5%9C%B0%EF%BC%8C%E6%9E%B6%E6%9E%84%E4%B8%8A%E5%BA%94%E8%AF%A5%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%9F"><span class="nav-text">10. 如果要落地，架构上应该长什么样？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#10-1-%E5%8F%82%E8%80%83%E9%83%A8%E7%BD%B2%E6%8B%93%E6%89%91%EF%BC%88%E6%8A%8A-CodecSight-%E8%83%BD%E5%8A%9B%E6%8E%A5%E8%BF%9B%E6%B5%81%E5%BC%8F%E6%8E%A8%E7%90%86%E5%B9%B3%E5%8F%B0%EF%BC%89"><span class="nav-text">10.1 参考部署拓扑（把 CodecSight 能力接进流式推理平台）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-2-%E4%B8%8A%E7%BA%BF%E5%89%8D%E5%BF%85%E9%A1%BB%E7%A1%AE%E8%AE%A4%E7%9A%84%E5%B7%A5%E7%A8%8B%E5%89%8D%E6%8F%90"><span class="nav-text">10.2 上线前必须确认的工程前提</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-3-%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E7%9A%84%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84%EF%BC%88%E4%B8%8D%E5%BF%85%E4%B8%80%E4%B8%8A%E6%9D%A5%E6%94%B9-vLLM%EF%BC%89"><span class="nav-text">10.3 最低成本的验证路径（不必一上来改 vLLM）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-4-%E7%BA%BF%E4%B8%8A%E7%9B%91%E6%8E%A7%E4%B8%8E%E5%9B%9E%E6%BB%9A%E8%AE%BE%E8%AE%A1"><span class="nav-text">10.4 线上监控与回滚设计</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#11-%E5%B1%80%E9%99%90%E3%80%81%E7%96%91%E7%82%B9%E4%B8%8E%E5%A4%8D%E7%8E%B0%E9%A3%8E%E9%99%A9%EF%BC%88%E5%86%B7%E9%9D%99%E7%9C%8B%E8%AE%BA%E6%96%87%EF%BC%89"><span class="nav-text">11. 局限、疑点与复现风险（冷静看论文）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#12-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F-CodecSight"><span class="nav-text">12. 总结：一句话记住 CodecSight</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">169</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">540</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/CodecSight/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧&#x2F;P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 12:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T12:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.8k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>35 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>做视频监控、直播审核或无人值守巡检的团队，迟早会撞上一堵很现实的墙：<strong>明明 GPU 还闲着不少，但流式视频理解服务的并发路数，同时只能撑住 3~4 路。</strong></p>
+<p>不是公司买不起卡。真正的麻烦在于，流式 VLM（Vision-Language Model，视觉语言模型）服务有一个非常“反工程直觉”的执行模式：</p>
+<ul>
+<li>为了“有界上下文”，系统用<strong>滑动窗口</strong>看视频：每 8 秒来一个新窗口，每次把最近 40 秒（80 帧）全部重新送进模型；</li>
+<li>于是<strong>昨天已经编码过的 32 秒画面，今天又原封不动地编码了一遍</strong>；</li>
+<li>窗口内帧与帧之间高度相似（论文实测，即使间隔 8 秒，约 70% 的对应图像块余弦相似度仍在 0.75 以上），<strong>模型一遍遍地在看“几乎没变的画面”</strong>；</li>
+<li>首字延迟（TTFT）里 57%~77% 花在 LLM 的 Prefill（预填充）上，ViT 视觉编码也占 5%~12%。窗口一重叠、并发一上来，吞吐不但不涨，反而在 3~4 路时就饱和甚至下跌。</li>
+</ul>
+<p>来自<strong>新加坡南洋理工大学（NTU）、A*STAR IAIC、佐治亚理工学院</strong>的团队给出了一个非常“系统论文”的答案——<strong>CodecSight</strong>。它最妙的地方不在于发明了多复杂的剪枝算法，而在于<strong>换了一个信息源</strong>：</p>
+<blockquote>
+<p><strong>视频压缩码流早就帮你算好了“哪里动了、哪里没动、哪些帧是完整的”。我们根本不用让大模型自己再算一遍，直接把视频编解码器（Codec）的元数据当作贯穿 ViT 和 LLM 两个阶段的“共享运行时信号”就行。</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>CodecSight: Leveraging Video Codec Signals for Efficient Streaming VLM Inference</em><br>
+<strong>论文编号</strong>：arXiv:2604.06036（v1: 2026-04-07，本笔记依据 v4: 2026-09-15；最新为 v5: 2026-12-09）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2604.06036" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2604.06036</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" href="https://arxiv.org/html/2604.06036v4" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2604.06036v4</a><br>
+<strong>作者团队</strong>：Yulin Zou, Wenyan Chen, Yan Chen, Anya Rajan, JooYoung Park, Shivaraman Nitin, Luo Tao, Francisco Romero, Dmitrii Ustiugov（NTU Singapore、A*STAR IAIC、Georgia Institute of Technology）<br>
+<strong>开源状态</strong>：论文正文注明“发表后开源代码”；基于 vLLM 实现，主体为 6.1K 行 Python<br>
+<strong>核心领域</strong>：Streaming Video VLM Serving、Codec Metadata、Selective Visual Encoding、KV Cache Reuse、vLLM<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>多路并发能力最高 ×3.3</strong>：在 3 个 VLM、4 个视频数据集上，可持续并发流数从 Full Compute 的 3 / 3 / 2 路提升到 10 / 9 / 6 路；</li>
+<li><strong>首字延迟平均最高 ×5.3</strong>：相对最强基线，平均 TTFT 加速 2.94×~5.28×（平均 3.55×），比 CacheBlend / VLCache 还快 1.73×~2.94×；</li>
+<li><strong>执行算力最高 -93%</strong>：New KV 体积降低 86%~90%，执行 FLOPs 降低 86%~93%；</li>
+<li><strong>质量代价可控</strong>：全任务最大质量下降 4.64 个百分点（UCF-Crime/XD-Violence 只掉 0.07~3.37 p.p.，XD-Violence 三个模型均在 0.21 p.p. 内）；运行时控制开销仅占 TTFT 的 4%~10%；</li>
+<li><strong>零训练、零离线 Profiling、跨模型通用</strong>：不改模型权重、不做数据集校准，同一套剪枝策略适配 LLaVA-OneVision、InternVL3、Qwen3-VL 三种差异很大的视觉布局，H.265 上也能直接复用（用时略降 17.9%，精度 0.865 vs 0.878）。</li>
+</ul>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / 推理平台同学</strong>，先把论文的方法论讲成人话（看视频=读码流，码流自带“变化说明书”），再逐层拆解它到底改了 vLLM 的哪些路径、有哪些工程约束和落地坑。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-先把场景讲清楚：什么是“流式-VLM-推理”，为什么它这么贵？">01. 先把场景讲清楚：什么是“流式 VLM 推理”，为什么它这么贵？</h2>
+<h3 id="1-1-一条典型的视频理解请求要经过哪三段？">1.1 一条典型的视频理解请求要经过哪三段？</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;压缩视频流&lt;br/&gt;H.264 / H.265&quot;] --&gt; B[&quot;① 视频解码&lt;br/&gt;Decompress&quot;]
+    B --&gt; C[&quot;② 抽帧 &amp; 预处理&lt;br/&gt;resize / normalize&quot;]
+    C --&gt; D[&quot;③ 视觉编码器 ViT&lt;br/&gt;逐帧变 Patch → 视觉 Token&quot;]
+    D --&gt; E[&quot;④ 投影到 LLM 词表空间&lt;br/&gt;Pixel Shuffle / Pooling 合并&quot;]
+    E --&gt; F[&quot;⑤ LLM Prefill&lt;br/&gt;视觉 Token + 文本问题&quot;]
+    F --&gt; G[&quot;⑥ 生成答案&lt;br/&gt;并缓存 KV State&quot;]</code></pre>
+<p>在“持续看图、随时能问”的场景里，这条链路不是跑一次就完，而是<strong>每来一段新视频就再跑一次</strong>：</p>
+<ul>
+<li>一个 <strong>40 秒滑动窗口</strong> 包含 80 帧（2 FPS）；</li>
+<li>每 <strong>8 秒（16 帧）</strong> 窗口向前滑动一次，生成一个新请求；</li>
+<li>相邻窗口<strong>重叠 80%</strong>；</li>
+<li>每一路流大约每 8 秒产生 1 个推理请求，N 路流就是 <code>0.125 × N req/s</code> 的稳定负载。</li>
+</ul>
+<p>于是问题来了：<strong>同一个 40 秒里的 32 秒内容，在连续的几个请求里会被反复解码、反复 ViT 编码、反复 LLM Prefill。</strong> 如果系统吞吐跑不赢这个到达速率，请求就会积压（backlog），用户的答案“越来越旧”。</p>
+<h3 id="1-2-论文实测：吞吐在-3-4-路就撞墙">1.2 论文实测：吞吐在 3~4 路就撞墙</h3>
+<p>作者在 vLLM 上把最朴素的“全量计算（Full Compute）”跑了一遍：</p>
+<ul>
+<li>LLaVA-OneVision（1×A100 80GB）：在 4 路流时聚合吞吐 &lt; 0.35 req/s；</li>
+<li>InternVL3-14B（1×H100 94GB）：同样在 4 路时 &lt; 0.35 req/s；</li>
+<li>Qwen3-VL-32B（2×H100，TP=2）：更差。</li>
+</ul>
+<p>而 4 路流需要的最低达标吞吐是 0.5 req/s，因此 <strong>“可持续并发流数”只有 3 / 3 / 2 路</strong>。对一个有几百路摄像头的园区来说，这基本等于没法用。</p>
+<p>再看单窗口耗时拆解：总延迟约 2.19~2.98 s，其中 <strong>LLM Prefill 占 57%~77%</strong>，ViT 编码占 5%~12%。以 InternVL3 为例，一张 448×448 的帧拼成 256 个视觉 Token，2 FPS 的 40 秒窗口就是 <strong>20,480 个视觉 Token</strong>，其中 <strong>80% 来自上一个窗口已经算过的帧</strong>。</p>
+<blockquote>
+<p>[!IMPORTANT]<br>
+<strong>工程账本的第一课</strong>：只看“哪个阶段最慢”（LLM Prefill）就去优化它，往往不够。ViT 只占 10%，但它决定了进入 LLM 的视觉 Token <strong>数量</strong>。如果在 ViT 之前就把冗余 patch 剪掉，LLM Prefill 的输入序列会变短、KV 缓存也更小，<strong>收益会跨阶段传递</strong>。反过来，只在 LLM 侧做 KV 复用、不动视觉 Token 数量，省下的也只是“重复 Prefill 的那部分”，视觉侧那 20,480 个 Token 的“地基”还在。</p>
+</blockquote>
+<h3 id="1-3-现有方案为什么不够用？论文点出的两个“L”">1.3 现有方案为什么不够用？论文点出的两个“L”</h3>
+<p>作者把前人的优化归为三类——视觉侧剪枝（Déjà Vu、FastV、FrameFusion）、KV 复用（CacheBlend、VLCache）——并指出两个结构性缺陷：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">维度</th>
+<th style="text-align:left">现有方案</th>
+<th style="text-align:left">问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>L1：决策成本高</strong></td>
+<td style="text-align:left">Déjà Vu 需要训练预测器；VLCache 需要离线 profiling 层敏感度；FastV / FrameFusion 在推理过程中靠 attention 或特征相似度打分</td>
+<td style="text-align:left">要么有离线准备成本，要么“打分花的算力”抵消了一部分剪枝收益，而且和具体模型强绑定</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>L2：跨阶段不协同</strong></td>
+<td style="text-align:left">视觉剪枝看 patch 特征，KV 复用看 LLM 状态，两边<strong>各自为政</strong></td>
+<td style="text-align:left">视觉侧把某帧的 token 剪成 A 集合，下一个窗口的视觉选择可能变成 B 集合；token 序列对不上，缓存里的 KV 就<strong>没法直接复用</strong>。两个优化简单拼一起，1+1 可能远小于 2</td>
+</tr>
+</tbody>
+</table>
+<p>这正是 CodecSight 的切入点：<strong>找一个在模型运行之前就已经存在、且不受“当前窗口/当前问题”影响的信号来源 —— 视频压缩码流本身。</strong></p>
+<hr>
+<h2 id="02-核心洞察：视频码流里早就有“哪里变了”的免费答案">02. 核心洞察：视频码流里早就有“哪里变了”的免费答案</h2>
+<h3 id="2-1-一分钟看懂-H-264-H-265-的三个概念">2.1 一分钟看懂 H.264/H.265 的三个概念</h3>
+<p>普通读者不需要会写解码器，只需记住三个词：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">概念</th>
+<th style="text-align:left">一句话解释</th>
+<th style="text-align:left">类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>I 帧（Intra-coded frame，帧内编码帧）</strong></td>
+<td style="text-align:left">完整独立编码的一张图，不参考其他帧</td>
+<td style="text-align:left">一张完整的高清<strong>底片/关键帧</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>P 帧（Predictive frame，预测帧）</strong></td>
+<td style="text-align:left">大部分区域不存原始像素，而是“参考前面的帧 + 位移向量 + 残差”</td>
+<td style="text-align:left">只画“和上一张相比哪里挪了、哪里变了”的<strong>差异草图</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>GOP（Group of Pictures，图像组）</strong></td>
+<td style="text-align:left">从一个 I 帧开始，到下一个 I 帧之前的一组帧</td>
+<td style="text-align:left">一段“以关键帧打底、后续帧打补丁”的<strong>小章节</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>运动矢量（Motion Vector，MV）</strong></td>
+<td style="text-align:left">编码块（coding block）相对于参考帧中匹配块的位移 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi mathvariant="normal">Δ</mi><mi>x</mi><mo separator="true">,</mo><mi mathvariant="normal">Δ</mi><mi>y</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(\Delta x, \Delta y)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">Δ</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">Δ</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mclose">)</span></span></span></span></td>
+<td style="text-align:left">告诉你在上一帧里“同一个东西跑到哪去了”的<strong>箭头</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>残差（Residual）</strong></td>
+<td style="text-align:left">当前块与“按运动矢量搬过来的预测块”之间的像素差</td>
+<td style="text-align:left">箭头指对了，但颜色/亮度还是有变化的<strong>补差</strong></td>
+</tr>
+</tbody>
+</table>
+<p>关键点在于：<strong>MV 和残差，是编码器为了压缩视频本来就必须算出来的东西</strong>，它们就躺在码流里，跟着硬件解码器（如 NVIDIA NVDEC）的解码路径一起出来，<strong>几乎零边际成本</strong>。</p>
+<h3 id="2-2-论文的两大机会（Opportunity-1-2）">2.2 论文的两大机会（Opportunity #1 &amp; #2）</h3>
+<p>把上面的信号映射到 VLM 推理的两个阶段，恰好一拍即合：</p>
+<p><strong>机会一：块级变化信号 → ViT 之前剪 Patch</strong></p>
+<ul>
+<li>一个 patch 如果对应的编码块 MV 很小（几乎没动），大概率是静态背景，<strong>可以先不送进 ViT</strong>；</li>
+<li>论文在 UCF-Crime 上统计：在 P 帧里，把 MV 阈值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 设为 0.25~4 像素时，中位数有 <strong>52%~85% 的 patch 是“低运动、可参考”的</strong>；</li>
+<li>在 ViT 之前剪掉，不仅省 ViT 计算，还直接减少后面喂给 LLM 的视觉 Token 数量——<strong>一举削两头</strong>。</li>
+</ul>
+<p><strong>机会二：帧类型/GOP 结构 → 跨窗口 KV 选择性刷新</strong></p>
+<ul>
+<li>重叠窗口里，哪些帧的 KV 状态值得<strong>重新算一遍</strong>（在当前窗口的新上下文下）？哪些可以<strong>直接复用</strong>？</li>
+<li>论文的选择很“码流原生”：<strong>I 帧对应的 Token 段当“刷新锚点（anchor）”</strong>——因为 I 帧在视觉侧被完整保留、位置可识别、GOP 边界清晰；</li>
+<li>其余 P 帧的 Token 段，复用上一窗口缓存下来的 KV，只用<strong>位置编码修正</strong>补一下偏移；</li>
+<li>新到达的帧正常 Prefill。</li>
+</ul>
+<blockquote>
+<p>[!TIP]<br>
+<strong>这套思路的“方法论之美”</strong>：它没有在模型内部造新指标，而是<strong>复用系统外部已经存在的、更便宜的元数据</strong>。软件工程里这叫“<strong>把已有的可观测性数据用起来</strong>”——日志、trace、数据库 binlog 都自带业务语义，与其在应用层再加一套昂贵的埋点，不如直接消费它们。</p>
+</blockquote>
+<h3 id="2-3-为什么码流信号能“跨窗口保持稳定”？">2.3 为什么码流信号能“跨窗口保持稳定”？</h3>
+<p>这是论文能成立的一个隐蔽但关键的前提：</p>
+<ul>
+<li>视觉剪枝的决策（保留哪些 patch）只依赖于<strong>源帧的码流元数据</strong>和“本 GOP 内累积的历史”，<strong>不依赖“当前窗口从哪一帧开始”</strong>；</li>
+<li>所以同一帧在相邻两个重叠窗口里，<strong>被保留下来的 token 集合和相对顺序是一致的</strong>；</li>
+<li>有了这个一致性，系统才能给每个缓存状态同时记上 <code>(源帧身份, token 布局)</code>，下一窗口才能“按图索骥”地把缓存对上号。</li>
+</ul>
+<p>对比之下，FastV/FrameFusion 这类靠模型内部注意力/特征相似度剪枝的方案，换个窗口、换个上下文，剪枝结果可能变，<strong>下游 KV 复用就无从谈起</strong>。</p>
+<hr>
+<h2 id="03-系统总览：CodecSight-的六段流水线">03. 系统总览：CodecSight 的六段流水线</h2>
+<pre><code class="highlight mermaid">flowchart TB
+    subgraph S1[&quot;① Codec Processor 码流处理器&quot;]
+        DEC[&quot;硬件解码 NVDEC&lt;br/&gt;每路流只解一次，进按流时间缓冲&quot;]
+        META[&quot;同时提取：&lt;br/&gt;块级 MV / 残差 / 帧类型 / GOP 边界&quot;]
+    end
+    subgraph S2[&quot;② Motion Analyzer 运动分析器&quot;]
+        MAP[&quot;把编码块空间投影到&lt;br/&gt;ViT Patch 网格&quot;]
+        MASK[&quot;生成每帧 Patch 保留掩码&lt;br/&gt;含 GOP 内时间累积 + 布局适配&quot;]
+    end
+    subgraph S3[&quot;③ Token Pruner 令牌裁剪器&quot;]
+        SPARSE[&quot;模型兼容的稀疏 ViT 执行&lt;br/&gt;按投影分组保留完整组&lt;br/&gt;输出更少的视觉 Token&quot;]
+    end
+    subgraph S4[&quot;④ Semantic Inference Engine 语义推理引擎&quot;]
+        ANCHOR[&quot;Anchor Refresher&lt;br/&gt;I 帧 Token 段在当前上下文重算 KV&quot;]
+        POS[&quot;Position Corrector&lt;br/&gt;复用 KV 做 RoPE 位置修正&quot;]
+        NEW[&quot;新到达帧正常 Prefill&quot;]
+    end
+    S1 --&gt; S2 --&gt; S3 --&gt; S4
+    S4 --&gt; JOINT[&quot;联合 Prefill 路径&lt;br/&gt;刷新 Token + 新后缀一次性过 Transformer&lt;br/&gt;KV 原地写入 GPU Block Pool&quot;]
+    JOINT --&gt; OUT[&quot;多路流并发调度&lt;br/&gt;同流保序 / 异流并行&quot;]</code></pre>
+<p>论文用 6 个编号组件描述整个架构，下面按“数据怎么流、每一步改了 vLLM 哪里”来拆。</p>
+<hr>
+<h2 id="04-核心机制一：码流引导的稀疏视觉编码（对应需求-R1）">04. 核心机制一：码流引导的稀疏视觉编码（对应需求 R1）</h2>
+<h3 id="4-1-为什么不能直接把-MV-当“重要性分数”？">4.1 为什么不能直接把 MV 当“重要性分数”？</h3>
+<p>论文自己给了一个很重要的提醒：<strong>“低运动 ≠ 不重要”</strong>。一个静止不动的小物体、一个缓慢出现的异常、一个画面角落刚亮起的指示灯，MV 都可能很小。所以这一阶段要解决两个工程矛盾：</p>
+<ul>
+<li><strong>码流是“编码块”粒度，ViT 是“Patch 网格”粒度</strong>：两者尺寸、对齐、缩放都不一样；</li>
+<li><strong>不同 VLM 的视觉 Token 投影布局不同</strong>：LLaVA 用像素重排（pixel shuffle / pooling），InternVL 用 4× 下采样，Qwen3-VL 又有自己的合并方式；剪枝必须“剪得让模型能跑”。</li>
+</ul>
+<h3 id="4-2-信号怎么算：MV-为主，残差可选补刀">4.2 信号怎么算：MV 为主，残差可选补刀</h3>
+<p>对 P 帧里的编码块 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span>，设运动矢量为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi mathvariant="bold">v</mi><mi>t</mi><mi>m</mi></msubsup><mo>=</mo><mo stretchy="false">(</mo><mi mathvariant="normal">Δ</mi><mi>x</mi><mo separator="true">,</mo><mi mathvariant="normal">Δ</mi><mi>y</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{v}_t^m=(\Delta x,\Delta y)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9114em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.453em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">Δ</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">Δ</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mclose">)</span></span></span></span>，块级运动强度取模长：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>V</mi><mi>t</mi><mi>m</mi></msubsup><mo>=</mo><mi mathvariant="normal">∥</mi><msubsup><mi mathvariant="bold">v</mi><mi>t</mi><mi>m</mi></msubsup><mi mathvariant="normal">∥</mi></mrow><annotation encoding="application/x-tex">V_t^m = \|\mathbf{v}_t^m\|
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9614em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∥</span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mord">∥</span></span></span></span></span></p>
+<p>残差用块内绝对差之和（SAD）度量：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>R</mi><mi>t</mi><mi>m</mi></msubsup><mo>=</mo><munder><mo>∑</mo><mrow><mi>p</mi><mo>∈</mo><msubsup><mi>B</mi><mi>t</mi><mi>m</mi></msubsup></mrow></munder><mrow><mo fence="true">∥</mo><msubsup><mi>B</mi><mi>t</mi><mi>m</mi></msubsup><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo><mo>−</mo><msubsup><mover accent="true"><mi>B</mi><mo>^</mo></mover><mi>t</mi><mi>m</mi></msubsup><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo><mo fence="true">∥</mo></mrow></mrow><annotation encoding="application/x-tex">R_t^m = \sum_{p\in B_t^m} \left\| B_t^m(p) - \hat{B}_t^m(p) \right\|
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9614em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.6477em;vertical-align:-1.4977em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">p</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6523em;"><span style="top:-2.2095em;margin-left:-0.0502em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-2.8448em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2905em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4977em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span><span class="mclose"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span></span></span></span></span></span></p>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>B</mi><mi>t</mi><mi>m</mi></msubsup></mrow><annotation encoding="application/x-tex">B_t^m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9303em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.453em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span></span></span></span> 是当前块，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mover accent="true"><mi>B</mi><mo>^</mo></mover><mi>t</mi><mi>m</mi></msubsup></mrow><annotation encoding="application/x-tex">\hat{B}_t^m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1938em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.453em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span></span></span></span> 是按 MV 从前一帧搬过来的<strong>运动补偿预测块</strong>。</p>
+<blockquote>
+<p>[!NOTE]<br>
+<strong>一个容易看漏的实现细节</strong>：论文用的是 NVIDIA NVDEC + PyNvVideoCodec 解码，但 <strong>NVDEC 并没有直接暴露“残差”接口</strong>。作者的做法是：用解码后的帧 + MV <strong>在 GPU 上自己算一个重建误差代理</strong>——当前块与上一帧按 MV 补偿后的块之间的平均绝对差。这条“残差救援”路径是<strong>可选的</strong>，默认 MV-only 模式完全不用算残差，也就没有这块开销。</p>
+</blockquote>
+<h3 id="4-3-空间映射：编码块-→-ViT-Patch-网格">4.3 空间映射：编码块 → ViT Patch 网格</h3>
+<p>这一步是整个 R1 的“接地”环节：</p>
+<ol>
+<li>根据“源帧分辨率 → 模型输入分辨率（预处理后的尺寸）”的缩放关系，把每个编码块的矩形<strong>投影</strong>到 patch 网格上；</li>
+<li>一个 patch 可能被多个编码块投影覆盖，论文取<strong>覆盖它的所有编码块里最大的 MV 模长</strong>作为该 patch 的运动强度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>V</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">V_t(i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span></span></span></span>；</li>
+<li>开启残差救援时，把残差 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>R</mi><mi>t</mi><mi>m</mi></msubsup></mrow><annotation encoding="application/x-tex">R_t^m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9303em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.453em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span></span></span></span> 也按同样方式映射，得到 patch 级残差 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R_t(i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span></span></span></span>。</li>
+</ol>
+<h3 id="4-4-保留规则：三条并集">4.4 保留规则：三条并集</h3>
+<p>对 P 帧的第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> 个 patch：</p>
+<p><strong>规则 A（运动保留）</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">V</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="double-struck">I</mi><mrow><mo fence="true">[</mo><msub><mi>V</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>≥</mo><msub><mi>τ</mi><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">V</mi></mrow></msub><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">D_t^{\mathrm{MV}}(i)=\mathbb{I}\left[V_t(i)\ge \tau_{\mathrm{MV}}\right]
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1413em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">MV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathbb">I</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">[</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">MV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;">]</span></span></span></span></span></span></p>
+<p>大于等于阈值就保留，否则成为候选删除。</p>
+<p><strong>规则 B（残差救援，可选）</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="double-struck">I</mi><mrow><mo fence="true">[</mo><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">V</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0</mn><mtext>  </mtext><mo>∧</mo><mtext>  </mtext><msub><mi>R</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>≥</mo><msub><mi>τ</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msub><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">D_t^{\mathrm{res}}(i)=\mathbb{I}\left[D_t^{\mathrm{MV}}(i)=0 \;\land\; R_t(i)\ge \tau_{\mathrm{res}}\right]
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">res</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2413em;vertical-align:-0.35em;"></span><span class="mord mathbb">I</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size1">[</span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">MV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord">0</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∧</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">res</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size1">]</span></span></span></span></span></span></span></p>
+<p>只有那些<strong>被运动规则删掉、但残差很大</strong>的 patch 才会被“救回来”。</p>
+<p><strong>规则 C（帧内编码区域保护）</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="double-struck">I</mi><mrow><mo fence="true">[</mo><mtext>patch </mtext><mi>i</mi><mtext> 与帧内编码区域重叠</mtext><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">D_t^{\mathrm{intra}}(i)=\mathbb{I}\left[\text{patch } i \text{ 与帧内编码区域重叠}\right]
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1305em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8805em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">intra</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathbb">I</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">[</span><span class="mord text"><span class="mord">patch </span></span><span class="mord mathnormal">i</span><span class="mord text"><span class="mord"> </span><span class="mord cjk_fallback">与帧内编码区域重叠</span></span><span class="mclose delimcenter" style="top:0em;">]</span></span></span></span></span></span></p>
+<p>P 帧里也可能夹着一些“帧内编码宏块”（没有 MV）。<strong>不能用“没有 MV”就推断“没变化”</strong>，所以这些区域一律保留。</p>
+<p>最终保留掩码为三者并集：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>D</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>=</mo><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">V</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>∨</mo><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo><mo>∨</mo><msubsup><mi>D</mi><mi>t</mi><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">a</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>i</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">D_t(i)=D_t^{\mathrm{MV}}(i)\lor D_t^{\mathrm{res}}(i)\lor D_t^{\mathrm{intra}}(i)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1413em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">MV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∨</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">res</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∨</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1305em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8805em;"><span style="top:-2.453em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">intra</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mclose">)</span></span></span></span></span></p>
+<p><strong>I 帧呢？</strong> I 帧整帧保留——它没有帧间运动矢量，而且它是 GOP 的视觉完整性起点。</p>
+<h3 id="4-5-两个非常工程化的“补丁”">4.5 两个非常工程化的“补丁”</h3>
+<p><strong>(1) GOP 内的时间累积（Temporal Stabilization）</strong></p>
+<p>单帧的 MV 是“瞬时”的。想一想：一个物体在前几帧里已经动过，这一帧它突然“停了一下”，MV 很小，如果只按当前帧的 MV 剪，就会把之前变化过的区域<strong>误剪掉</strong>。论文的做法是“<strong>记忆化</strong>”：</p>
+<ul>
+<li>在同一个 GOP 内，对每个 P 帧的保留掩码做<strong>累积（OR）</strong>：当前帧保留了，或者<strong>自上一个 I 帧以来的任意一个前序 P 帧保留过</strong>，这个位置就继续保留；</li>
+<li>直到下一个 I 帧，累积才<strong>重置</strong>；</li>
+<li>注意：I 帧的“全保留掩码”<strong>不参与</strong>这个累积（否则整个 GOP 都被点亮了，剪枝就失效了）。</li>
+</ul>
+<p><strong>(2) 适配模型的视觉 Token 投影布局</strong></p>
+<p>很多 VLM 会把相邻的若干 ViT patch 合并成 1 个视觉 Token（pooling / pixel shuffle / spatial merge）。CodecSight 把 patch 掩码<strong>沿着这个分组几何</strong>映射：</p>
+<ul>
+<li>只要某个输出 Token 所对应的<strong>任意一个输入 patch 被选中</strong>，这个输出 Token 就保留（保守策略，宁多勿漏）；</li>
+<li>被保留的 Token <strong>维持原始相对顺序</strong>，只把剩下的 Token 送进 LLM。</li>
+</ul>
+<p>论文强调：<strong>剪枝策略本身是跨模型通用的，所有模型差异被隔离在一个轻量的 layout adapter 里</strong>。</p>
+<h3 id="4-6-这一段的关键数字">4.6 这一段的关键数字</h3>
+<ul>
+<li>默认 MV-only、阈值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">V</mi></mrow></msub><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">\tau_{\mathrm{MV}}=0.5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">MV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.5</span></span></span></span>：约保留 <strong>51.5%</strong> 的视觉 Token；</li>
+<li>阈值从 0.25 提到 4，保留比例从 68.7% 降到 24.8%，但 ROC-AUC 从 0.885 掉到 0.850——<strong>0.5 是质量-延迟曲线的“拐点”</strong>；</li>
+<li>选择性编码的在线开销：中位数 <strong>50.1~68.4 ms</strong>，占平均 TTFT 的 5.3%~10.4%（这部分是 patch 选择本身的控制开销）；</li>
+<li>在同等 50% Token 预算下，FastV / FrameFusion 精度略高一点（0.884 / 0.891 vs 0.877），但<strong>归一化 TTFT 是 0.66 / 0.70 vs 0.33</strong>——因为它们在模型<strong>执行中</strong>才拿到打分信号，前面已经做完了很多无用功；CodecSight 在 ViT 之前就动手，因此<strong>快约 2 倍</strong>。</li>
+</ul>
+<hr>
+<h2 id="05-核心机制二：GOP-引导的选择性-KV-刷新与位置修正（对应需求-R2）">05. 核心机制二：GOP 引导的选择性 KV 刷新与位置修正（对应需求 R2）</h2>
+<h3 id="5-1-先算清楚“重叠”到底有多少">5.1 先算清楚“重叠”到底有多少</h3>
+<p>论文举的例子非常直观：I 帧每 4 帧一个，一个 12 帧的窗口向前滑 4 帧：</p>
+<ul>
+<li>新窗口里，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>5</mn></msub><mo>∼</mo><msub><mi>F</mi><mn>12</mn></msub></mrow><annotation encoding="application/x-tex">F_5 \sim F_{12}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">5</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">12</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 这 <strong>8 帧是重叠的</strong>（占 12 帧的 67%）；</li>
+<li>这 8 帧的<strong>视觉 embedding</strong> 完全可以直接复用；</li>
+<li>但它们的 <strong>KV 状态能不能直接复用？</strong> 不能——因为窗口往前挪了，每帧在 LLM 序列里的<strong>绝对位置变了</strong>，它前面的“上下文”也变了（旧窗口里它前面有 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>1</mn></msub><mo>∼</mo><msub><mi>F</mi><mn>4</mn></msub></mrow><annotation encoding="application/x-tex">F_1\sim F_4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，新窗口里没有了）。</li>
+</ul>
+<h3 id="5-2-策略：I-帧当锚点刷新，其余复用">5.2 策略：I 帧当锚点刷新，其余复用</h3>
+<p>CodecSight 用<strong>帧类型 + GOP 边界</strong>来决定“刷新计划”：</p>
+<ul>
+<li><strong>I 帧对应的视觉 Token 段</strong> → 作为 <strong>anchor</strong>，在<strong>当前窗口的上下文下重新计算 KV</strong>（因为 I 帧在视觉侧本来就被完整保留，天然是完整、可对齐的锚点）；</li>
+<li><strong>其余重叠帧的 Token 段</strong> → <strong>直接复用</strong>上一窗口的 KV，但要做<strong>位置修正</strong>；</li>
+<li><strong>新到达帧的 Token</strong> → 正常 Prefill。</li>
+</ul>
+<p>这样，一次新窗口的 LLM Prefill 只需要算：<strong>所有 I 帧锚点的 KV + 新到达帧的 KV</strong>，其余重叠内容只作为“注意力可读取的上下文”存在。</p>
+<h3 id="5-3-位置修正：RoPE-怎么办？">5.3 位置修正：RoPE 怎么办？</h3>
+<p>如果模型用旋转位置编码（RoPE），每个 token 的 key 里“烤进了”它的位置。复用旧 KV 时，位置从 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">p</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{p}_{\mathrm{old}}(j)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathbf">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">old</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span></span></span></span> 变成了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">p</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{p}_{\mathrm{new}}(j)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathbf">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">new</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span></span></span></span>，就需要<strong>把旧位置转回去、再按新位置转回来</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mover accent="true"><mi>K</mi><mo>^</mo></mover><mi>t</mi></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo><mo>=</mo><mi>R</mi><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><msub><mi mathvariant="bold">p</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow><mi>R</mi><mtext> ⁣</mtext><msup><mrow><mo fence="true">(</mo><msub><mi mathvariant="bold">p</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><msub><mi>K</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat{K}_{t}(j)=R\!\left(\mathbf{p}_{\mathrm{new}}(j)\right)R\!\left(\mathbf{p}_{\mathrm{old}}(j)\right)^{-1}K_{t-1}(j)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1968em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.204em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathbf">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">new</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">)</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathbf">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">old</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">)</span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.954em;"><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span></span></span></span></span></p>
+<p>对于标准一维 RoPE，固定频率下两个旋转合并成一次差分旋转 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo stretchy="false">(</mo><mi mathvariant="normal">Δ</mi><mi>p</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R(\Delta p)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mopen">(</span><span class="mord">Δ</span><span class="mord mathnormal">p</span><span class="mclose">)</span></span></span></span>；对 Qwen3-VL 这种带<strong>三维 mRoPE</strong>（时间/高/宽）的模型，作者按模型的位置维度映射来做相应修正（实现里专门写了这套位置处理例程）。</p>
+<p>Value 状态不做旋转，直接复用：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mover accent="true"><mi>V</mi><mo>^</mo></mover><mi>t</mi></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>V</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat{V}_{t}(j)=V_{t-1}(j)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1968em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.25em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">)</span></span></span></span></span></p>
+<blockquote>
+<p>[!IMPORTANT]<br>
+<strong>必须正视的近似性</strong>：位置修正只能修正“<strong>位置编码</strong>”，不能修正“<strong>内容语义</strong>”。旧窗口里这个 token 是“在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>1</mn></msub><mo>∼</mo><msub><mi>F</mi><mn>4</mn></msub></mrow><annotation encoding="application/x-tex">F_1\sim F_4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 之后”算出来的，新窗口里它前面没那 4 帧了——它的 Key/Value 表示其实是在旧上下文下“固化”的。所以 CodecSight 的复用是<strong>近似</strong>的，不是无损等价。论文用 <strong>I 帧锚点刷新</strong> 来“部分纠偏”：把窗口里最关键的完整帧重新在当前上下文里算一遍，让新后缀 token 和旧复用 token 的注意力里至少有“新鲜锚点”。这套策略的效果在消融里验证得不错（见下文第 8 节）。</p>
+</blockquote>
+<h3 id="5-4-和“传统-KV-复用”最大的不同：刷新是“原地联合执行”的">5.4 和“传统 KV 复用”最大的不同：刷新是“原地联合执行”的</h3>
+<p>很多 KV 复用方案（如 CacheBlend）会把“复用的缓存”、“要重算的 token”、“新后缀”拆成不同阶段，涉及额外的 cache 搬运或多次前向。CodecSight 的运行时做了两件很“系统”的事：</p>
+<ol>
+<li><strong>计划与 KV 准备分离</strong>：GOP 锚点选择在 LLM 执行<strong>之前</strong>就确定好，不引入额外的模型侧打分 pass；</li>
+<li><strong>联合 Prefill</strong>：刷新 token 和新后缀 token <strong>走同一次 Transformer 前向</strong>；在每一层里，新算出来的 K/V <strong>直接写进目标 GPU KV Block Pool</strong>，然后做因果注意力——这样注意力读到的是“<strong>复用状态 + 本次新算状态</strong>”的混合体，<strong>省掉一次单独的 refresh forward 和一次额外的 KV 拷贝</strong>。</li>
+</ol>
+<p>此外，调度器维护了<strong>帧感知索引</strong>，把视觉 token 段映射到物理 KV slot 上（能跨 cache block 边界），KV 张量始终留在 vLLM 的 GPU block pool 里。</p>
+<hr>
+<h2 id="06-多路流运行时：工程上怎么调度">06. 多路流运行时：工程上怎么调度</h2>
+<p>流式服务不是单请求，而是 N 路并发的稳定到达流。CodecSight 的运行时策略：</p>
+<ul>
+<li><strong>每路流独立状态</strong>：解码帧缓冲、码流元数据、可复用 KV 状态都按流隔离；</li>
+<li><strong>同流保序</strong>：同一路流的相邻窗口必须按时间顺序处理，才能保证“上一个窗口的 KV 留给下一个窗口复用”；</li>
+<li><strong>异流并行</strong>：不同流之间可以并发调度；</li>
+<li><strong>动态窗口视图</strong>：<strong>一条流只解码一次</strong>，解码后的帧 + 码流元数据进“按流的时间缓冲”；逻辑上的滑动窗口只是<strong>这个缓冲的视图（view）</strong>，重叠帧在解码层就不重复了；</li>
+<li><strong>GPU 常驻预处理</strong>：resize、色彩空间转换、归一化都是批量 GPU 操作，避免不必要的 CPU↔GPU 搬运；</li>
+<li><strong>身份追踪贯穿全链路</strong>：每帧从码流到预处理到视觉 token 再到 KV span，都保留“源帧身份”，这是选择性复用能对得上号的基础。</li>
+</ul>
+<blockquote>
+<p>[!TIP]<br>
+<strong>值得单独拎出来学的架构决策</strong>：把“<strong>解码</strong>”和“<strong>逻辑窗口</strong>”解耦。很多新手实现会把“每个请求”直接当成“一次从头解码”，那解码器本身就成了瓶颈，而且重复解码还会带来 CPU/GPU 拷贝。CodecSight 把它做成“<strong>一次解码、多次切片视图</strong>”，这一步看起来朴素，但非常关键。</p>
+</blockquote>
+<hr>
+<h2 id="07-实现落地：6-1K-行-Python-改在-vLLM-的哪些地方？">07. 实现落地：6.1K 行 Python 改在 vLLM 的哪些地方？</h2>
+<p>论文第 4 节给的实现账本非常具体，方便评估改造成本：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模块</th>
+<th style="text-align:center">代码量</th>
+<th style="text-align:left">依赖/做法</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>码流处理前端</strong></td>
+<td style="text-align:center">~600 行 Python</td>
+<td style="text-align:left">NVIDIA NVDEC（PyNvVideoCodec）</td>
+<td style="text-align:left">支持压缩 H.264 流；解码同时提取块级 MV 与帧/GOP 元数据；残差是可选代理实现（默认不用）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>稀疏视觉编码</strong></td>
+<td style="text-align:center">~3,000 行 Python</td>
+<td style="text-align:left">集成进 vLLM 的 visual-encoder 路径</td>
+<td style="text-align:left">每个 VLM 一个轻量 <strong>model-specific adapter</strong>，把共享剪枝掩码映射到各自的 patch 分组/投影布局，<strong>剪枝策略本身完全共享</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>选择性状态刷新</strong></td>
+<td style="text-align:center">~2,500 行 Python</td>
+<td style="text-align:left">集成进 vLLM 的 <strong>scheduler + worker</strong></td>
+<td style="text-align:left">帧感知索引（跨 cache block 边界把视觉 token span 映射到物理 KV slot）；支持标准 RoPE 与 Qwen3-VL 的三轴 mRoPE 位置处理</td>
+</tr>
+</tbody>
+</table>
+<p>合计约 <strong>6.1K 行 Python</strong>，全在 vLLM 之上，<strong>不改模型权重、不做训练、不做离线 profiling</strong>。这对一个想复现或借鉴的团队来说，意味着两件事：</p>
+<ol>
+<li><strong>算法侧门槛低</strong>：核心规则（阈值、掩码、位置修正、锚点策略）都不依赖隐藏的模型内部结构；</li>
+<li><strong>系统侧门槛高</strong>：真正的工程量在“<strong>把码流元数据一路带到 vLLM 调度器和 KV 物理布局上</strong>”，涉及解码器集成、多流缓冲、token↔KV slot 映射、KV 原地写入、RoPE 位置修正等一整套推理引擎改造。</li>
+</ol>
+<hr>
+<h2 id="08-实验账本：它到底赢在哪、代价是什么？">08. 实验账本：它到底赢在哪、代价是什么？</h2>
+<h3 id="8-1-实验设置（方便你判断结论的边界）">8.1 实验设置（方便你判断结论的边界）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:left">ViT 编码器</th>
+<th style="text-align:left">LLM 主干</th>
+<th style="text-align:left">部署</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">LLaVA-OneVision</td>
+<td style="text-align:left">SigLIP ViT-SO (400M)</td>
+<td style="text-align:left">Qwen2-7B</td>
+<td style="text-align:left">1×A100 80GB</td>
+</tr>
+<tr>
+<td style="text-align:left">InternVL3</td>
+<td style="text-align:left">InternViT (300M)</td>
+<td style="text-align:left">Qwen2.5-14B</td>
+<td style="text-align:left">1×H100 94GB</td>
+</tr>
+<tr>
+<td style="text-align:left">Qwen3-VL</td>
+<td style="text-align:left">Qwen-ViT (600M)</td>
+<td style="text-align:left">Qwen3-32B</td>
+<td style="text-align:left">2×H100 188GB（TP=2）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>数据集</strong>：UCF-Crime、XD-Violence（异常/暴力检测，指标 ROC-AUC）；StreamingBench、OVO-Bench（流式视频问答，指标精确选择准确率）；</li>
+<li><strong>统一协议</strong>：受控重编码为 <strong>8 秒 GOP</strong>，2 FPS 抽帧，<strong>40 秒窗口（80 帧）</strong>，<strong>8 秒步长（16 帧）</strong>；</li>
+<li><strong>默认超参</strong>：MV 阈值 0.5、GOP=16、步长 8 秒；</li>
+<li><strong>基线</strong>：Full Compute（vLLM 全量）、Déjà Vu（帧间视觉复用）、CacheBlend（非前缀缓存复用 + top-k 重算）、VLCache（视觉特征 + KV 联合复用 + 层感知重算）；机制对比还加了 FastV、FrameFusion。</li>
+</ul>
+<h3 id="8-2-端到端结果速览">8.2 端到端结果速览</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">指标</th>
+<th style="text-align:left">结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">平均 TTFT 加速（vs Full Compute）</td>
+<td style="text-align:left">2.94× ~ 5.28×，平均 <strong>3.55×</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">平均 TTFT 加速（vs CacheBlend/VLCache）</td>
+<td style="text-align:left"><strong>1.73× ~ 2.94×</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">可持续并发流数（LLaVA-OV / InternVL3 / Qwen3-VL）</td>
+<td style="text-align:left">Full Compute 3 / 3 / 2 → CodecSight <strong>10 / 9 / 6</strong>（最高 ×3.3）</td>
+</tr>
+<tr>
+<td style="text-align:left">相比最强缓存基线（同顺序）</td>
+<td style="text-align:left">2.5× / 1.5× / 2.0× 更多流</td>
+</tr>
+<tr>
+<td style="text-align:left">New KV 体积（稳态窗口）</td>
+<td style="text-align:left">降至 Full Compute 的 **0.10<sub>0.14**（-86%</sub>-90%）；CacheBlend/VLCache 约 0.20</td>
+</tr>
+<tr>
+<td style="text-align:left">执行 FLOPs</td>
+<td style="text-align:left">降至 **0.07<sub>0.14**（-86%</sub>-93%）；CacheBlend/VLCache 约 0.21~0.23</td>
+</tr>
+<tr>
+<td style="text-align:left">质量（frame-level ROC-AUC 差距）</td>
+<td style="text-align:left">0.07 ~ 3.37 p.p.；XD-Violence 三模型均在 0.21 p.p. 内</td>
+</tr>
+<tr>
+<td style="text-align:left">质量（Video-QA 准确率变化）</td>
+<td style="text-align:left">-4.64 p.p. ~ +0.38 p.p.；LLaVA-OV / InternVL3 在 StreamingBench 内 ≤ 1.43 p.p.，Qwen3-VL 掉得最多</td>
+</tr>
+<tr>
+<td style="text-align:left">运行时控制开销</td>
+<td style="text-align:left">Patch 选择中位数 50.1~68.4 ms（占 TTFT 5.3%~10.4%）；KV 刷新 29.6~46.6 ms（占 4.3%~6.2%）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-3-机制消融：两个机制各自贡献多少？（单个-InternVL3-on-UCF-Crime）">8.3 机制消融：两个机制各自贡献多少？（单个 InternVL3 on UCF-Crime）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置</th>
+<th style="text-align:center">ROC-AUC</th>
+<th style="text-align:center">归一化 TTFT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Full Compute</td>
+<td style="text-align:center">0.894</td>
+<td style="text-align:center">1.00</td>
+</tr>
+<tr>
+<td style="text-align:left">仅 Codec Pruning</td>
+<td style="text-align:center">0.877</td>
+<td style="text-align:center">0.36</td>
+</tr>
+<tr>
+<td style="text-align:left">仅 KV Refresh</td>
+<td style="text-align:center">0.893</td>
+<td style="text-align:center">0.38</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>两者结合</strong></td>
+<td style="text-align:center"><strong>0.878</strong></td>
+<td style="text-align:center"><strong>0.19</strong></td>
+</tr>
+</tbody>
+</table>
+<p>几个非常值得记住的结论：</p>
+<ul>
+<li><strong>KV Refresh 几乎不掉点</strong>（0.893 vs 0.894），但 TTFT 直降到 0.38——<strong>重叠复用本身质量风险极低</strong>；</li>
+<li><strong>质量损失主要来自 Codec Pruning</strong>；两者结合后的质量（0.878）和只剪枝（0.877）基本一致，说明<strong>KV 刷新不会叠加放大剪枝带来的质量损失</strong>；</li>
+<li>两者延迟收益近似叠加（0.19 比单独任何一个再低 47%~50%），是<strong>互补而非重叠</strong>的。</li>
+</ul>
+<p><strong>GOP 锚点 vs 其他刷新策略（同 1/16 重算预算）</strong>：GOP 引导的刷新 0.893 ROC-AUC，略高于 CacheBlend（0.891）、VLCache（0.890）、Random-K（0.891），且归一化 TTFT 最低（0.38 vs 0.55~0.66）——<strong>在同等“重算预算”下，按码流锚点选重算位置既更准，又因为免了额外 cache 物化而更快</strong>。</p>
+<p><strong>残差救援作为“质量旋钮”</strong>（固定 MV=0.5，TTFT 相对 MV-only 归一化）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">残差阈值</th>
+<th style="text-align:center">保留视觉 Token 比例</th>
+<th style="text-align:center">ROC-AUC</th>
+<th style="text-align:center">归一化 TTFT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">关闭（MV-only）</td>
+<td style="text-align:center">51.5%</td>
+<td style="text-align:center">0.878</td>
+<td style="text-align:center">1.00</td>
+</tr>
+<tr>
+<td style="text-align:center">0.2</td>
+<td style="text-align:center">约 +9.4% 被救回</td>
+<td style="text-align:center">0.886</td>
+<td style="text-align:center">1.14</td>
+</tr>
+<tr>
+<td style="text-align:center">0.05</td>
+<td style="text-align:center">63.2%</td>
+<td style="text-align:center">0.888</td>
+<td style="text-align:center">1.18</td>
+</tr>
+</tbody>
+</table>
+<p>结论：<strong>默认关闭残差救援</strong>；对精度敏感的业务可以用它换点精度，但要接受额外 14%~18% 延迟。</p>
+<h3 id="8-4-参数敏感度（记住这三个“旋钮”）">8.4 参数敏感度（记住这三个“旋钮”）</h3>
+<ul>
+<li><strong>MV 阈值</strong>：越大剪得越狠。0.25→4 保留 Token 68.7%→24.8%，TTFT 1.26→0.68，AUC 0.885→0.850。<strong>0.5 是膝点</strong>（保留 51.5%，0.878）。</li>
+<li><strong>步长（stride）</strong>：4s→8s→16s，窗口重叠越少，AUC 0.88→0.879，但归一化 TTFT 1.00→1.40；同时步长还影响请求到达速率（4s 步长让请求量翻倍）。<strong>8 秒是折中</strong>。</li>
+<li><strong>GOP 大小</strong>：4→16 帧，TTFT 1.32→1.0，AUC 仅小降（~0.882→0.878）。小 GOP 锚点更密、质量更好，但 I 帧处理和 anchor 重算更频繁。<strong>16 是默认值</strong>。</li>
+</ul>
+<blockquote>
+<p>[!WARNING]<br>
+<strong>实验条件带来的适用边界</strong>：所有工作负载都被<strong>统一重编码为 8 秒 GOP</strong>。真实摄像头流（尤其是固定长 GOP、或频繁场景切换的流）的 GOP 结构分布会不同，<strong>上线前必须针对自己的码流分布重测</strong>这三个旋钮。</p>
+</blockquote>
+<h3 id="8-5-跨编解码器泛化">8.5 跨编解码器泛化</h3>
+<p>H.265 上不改流水线直接跑：ROC-AUC 0.865（H.264 是 0.878），保留 Token 更少（37.6% vs 51.5%），平均 TTFT 还再降 17.9%。说明<strong>只要编解码器能提供运动信息和帧依赖，这套跨阶段设计是可迁移的</strong>。</p>
+<hr>
+<h2 id="09-软件工程视角：哪些方法论可以直接拿走？">09. 软件工程视角：哪些方法论可以直接拿走？</h2>
+<p>这篇论文对做系统的工程师，最大的价值可能不是“照抄一个 vLLM 补丁”，而是几个可以迁移到别处的设计范式。</p>
+<h3 id="9-1-“消费已有的外部元数据”，而不是“在模型内部再造一套-expensive-评分”">9.1 “消费已有的外部元数据”，而不是“在模型内部再造一套 expensive 评分”</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">传统做法</th>
+<th style="text-align:left">CodecSight 做法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">让模型跑到中间层算注意力分数，再决定剪哪里</td>
+<td style="text-align:left">解码器<strong>本来就要算</strong>的 MV/帧类型，<strong>顺手拿来</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">离线 profiling 每个模型层敏感度，换模型重做</td>
+<td style="text-align:left">无需训练/校准，模型差异隔离在轻量 adapter</td>
+</tr>
+<tr>
+<td style="text-align:left">用特征相似度在线聚类/比对，产生额外算子开销</td>
+<td style="text-align:left">空间投影 + 阈值比较，控制开销仅占 TTFT 的 4%~10%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>可迁移场景</strong>：音视频检索用音频码流的帧能量/静音段；日志分析用已有的 <code>level</code>/<code>trace_id</code>；推荐系统用已有的曝光/点击埋点而不额外训练一个“注意力打分器”。<strong>先问：系统里是不是已经有一个免费、可靠、时间对齐的信号？</strong></p>
+<h3 id="9-2-跨阶段协同：决策源要“共享”，而不是“各算各的”">9.2 跨阶段协同：决策源要“共享”，而不是“各算各的”</h3>
+<ul>
+<li>视觉剪枝的决策如果来自“当前窗口的模型特征”，下一个窗口就会漂移，下游缓存对不上；</li>
+<li>CodecSight 把决策源固定在<strong>与窗口无关的源帧码流</strong>上，从而<strong>同时</strong>服务了“剪枝”和“KV 复用”两个阶段；</li>
+<li>并且把“<strong>选哪些 token</strong>”和“<strong>缓存哪些 token</strong>”用同一个 <code>帧身份 + token 布局</code> 的键绑在一起。</li>
+</ul>
+<p><strong>可迁移场景</strong>：检索系统里的“切片策略”和“缓存键设计”要同源；数据管道里的“分区键”和“增量更新游标”要对齐。<strong>Leading 指标和缓存键如果来自不同上游，复用一定会打架。</strong></p>
+<h3 id="9-3-“原地联合执行”减少系统胶水开销">9.3 “原地联合执行”减少系统胶水开销</h3>
+<ul>
+<li>把“刷新 token”和“新后缀”放进<strong>同一次前向</strong>，K/V 直接写进目标 block pool；</li>
+<li>避免了“先算一部分 → 落盘/拷贝 → 再算另一部分”的额外内存与同步开销。</li>
+</ul>
+<p><strong>可迁移场景</strong>：流式 ETL 的“补数据 + 新数据”合并一批写；增量索引的“重建段落 + 新增文档”合并一次提交。<strong>能一次 flush 的，就别分两趟。</strong></p>
+<h3 id="9-4-“质量旋钮”分级：默认激进，可选保守">9.4 “质量旋钮”分级：默认激进，可选保守</h3>
+<ul>
+<li>默认 MV-only 剪枝（快、省）；</li>
+<li>残差救援是<strong>可选增强</strong>（更准、慢 14%~18%）；</li>
+<li>阈值/GOP/步长都是<strong>显式可调</strong>的参数，并有敏感度曲线可参照。</li>
+</ul>
+<p><strong>可迁移场景</strong>：给业务方提供“档位”而不是固定魔法数——<strong>极速档 / 均衡档 / 质量档</strong>，并用数据给出每档的延迟-质量账本。</p>
+<h3 id="9-5-一个必须学会看的“吞吐账本”">9.5 一个必须学会看的“吞吐账本”</h3>
+<p>论文把“<strong>可持续并发数</strong>”定义为：在 64 秒内，吞吐 ≥ 到达负载的 95%，且无持续积压/失败。这个定义非常值得抄进你的服务容量评估文档：</p>
+<ul>
+<li>不要只看“单请求延迟”；</li>
+<li>要看“<strong>在稳定到达速率下，系统能不能不积压</strong>”；</li>
+<li>用 <code>offered load = 到达速率 × 每个请求平均成本</code> 和“可持续吞吐”对比，而不是拍脑袋说“能撑 N 路”。</li>
+</ul>
+<hr>
+<h2 id="10-如果要落地，架构上应该长什么样？">10. 如果要落地，架构上应该长什么样？</h2>
+<h3 id="10-1-参考部署拓扑（把-CodecSight-能力接进流式推理平台）">10.1 参考部署拓扑（把 CodecSight 能力接进流式推理平台）</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph EDGE[&quot;接入层&quot;]
+        SRC[&quot;摄像头/RTSP 流&lt;br/&gt;或回放文件&quot;] --&gt; ING[&quot;Ingest 网关&lt;br/&gt;按流拆包，H.264 透传&quot;]
+    end
+    subgraph PIPE[&quot;码流预处理服务（可独立部署）&quot;]
+        ING --&gt; DEC[&quot;硬件解码 NVDEC&lt;br/&gt;+ MV/帧类型/GOP 提取&quot;]
+        DEC --&gt; BUF[&quot;按流时间缓冲&lt;br/&gt;解耦解码与逻辑窗口&quot;]
+        BUF --&gt; WIN[&quot;窗口视图生成器&lt;br/&gt;40s 窗 / 8s 步长&quot;]
+    end
+    subgraph SERVE[&quot;vLLM 推理服务（改造点）&quot;]
+        WIN --&gt; VIT[&quot;稀疏视觉编码路径&lt;br/&gt;+ layout adapter&quot;]
+        VIT --&gt; PLAN[&quot;刷新计划生成&lt;br/&gt;I 帧锚点 + 复用 span&quot;]
+        PLAN --&gt; LLM[&quot;联合 Prefill&lt;br/&gt;锚点 KV + 新后缀 + 复用 KV 位置修正&quot;]
+        LLM --&gt; KV[(&quot;GPU KV Block Pool&lt;br/&gt;按流隔离 / 可复用状态&quot;)]
+    end
+    LLM --&gt; OUT[&quot;问答 / 检测结果&quot;]
+    KV -. &quot;同流上一窗口的 KV&quot; .-&gt; PLAN</code></pre>
+<h3 id="10-2-上线前必须确认的工程前提">10.2 上线前必须确认的工程前提</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">前提</th>
+<th style="text-align:left">检查项</th>
+<th style="text-align:left">风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>码流可解出元数据</strong></td>
+<td style="text-align:left">解码器/封装层能不能拿到每帧的帧类型、GOP 边界、块级 MV？</td>
+<td style="text-align:left">很多容器/转码网关会“二次编码”或丢掉码流细节；<strong>如果上游已经转成纯帧序列（无码流），这套方法直接失效</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>编解码器与硬件</strong></td>
+<td style="text-align:left">NVDEC 等硬件解码器对 H.264/H.265 的 MV 暴露方式是否一致？</td>
+<td style="text-align:left">不同驱动/版本/编码档位（例如 B 帧、参考帧结构、切片）下 MV 语义可能不同；<strong>H.265 的 MV 精度和块划分更复杂，需要重测</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>分辨率对齐</strong></td>
+<td style="text-align:left">源帧尺寸、编码块大小、模型预处理后的 patch 网格三者映射是否稳定？</td>
+<td style="text-align:left">缩放/裁剪/填充策略若变，patch 映射要跟着变，否则掩码会错位</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>模型视觉布局</strong></td>
+<td style="text-align:left">你的 VLM 的 patch 合并方式（pooler / pixel shuffle / MLP）是否已知？</td>
+<td style="text-align:left">需要写一个 adapter；<strong>不要用“全局平均”糊弄，否则输出 token 和缓存对不上</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>KV 缓存与位置编码</strong></td>
+<td style="text-align:left">模型用 RoPE / mRoPE？是否支持在 vLLM 里做原地 KV 更新？</td>
+<td style="text-align:left">位置修正写错会直接导致精度雪崩；Qwen3-VL 这类 mRoPE 要按官方映射实现</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>滑动窗口参数</strong></td>
+<td style="text-align:left">窗口长度、步长、GOP 大小与真实业务流是否匹配？</td>
+<td style="text-align:left">论文是 40s/8s/GOP16 的受控协议；<strong>直播/监控流的实际 GOP 分布差异很大，必须 A/B 调参</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="10-3-最低成本的验证路径（不必一上来改-vLLM）">10.3 最低成本的验证路径（不必一上来改 vLLM）</h3>
+<p>如果团队暂时没有余力改推理引擎，可以分阶段验证：</p>
+<ol>
+<li><strong>离线验证“信号是否有效”</strong>：拿自己的测试视频解码，统计 MV 阈值下的“可跳过 patch 比例”，并对照一个轻量的、逐帧全量推理的 VLM 看质量差（判断剪枝是否适合你的内容，例如静态监控 vs 快速运动场景，敏感度差别会很大）；</li>
+<li><strong>“先剪后算”的离线近似</strong>：把被剪 patch 对应的像素区域置零/模糊后，仍用原模型（或视觉编码器）跑一遍，观察输出是否稳定——<strong>这是成本最低的风险体检</strong>；</li>
+<li><strong>灰度接入</strong>：先在预处理侧做“窗口视图复用 + 解码去重”（不碰模型），拿到“解码与拷贝节省”的收益；再逐步引入稀疏编码与 KV 复用；</li>
+<li><strong>对照基线</strong>：至少和 Full Compute、以及现有的一层缓存策略对比；按论文的“可持续并发数”口径做容量压测。</li>
+</ol>
+<h3 id="10-4-线上监控与回滚设计">10.4 线上监控与回滚设计</h3>
+<p>建议把以下指标做成一等公民埋点：</p>
+<ul>
+<li><strong>剪枝侧</strong>：每帧保留 Patch 比例、<code>D^MV</code> / <code>D^res</code> / <code>D^intra</code> 各自命中率、layout adapter 输出 token 数；</li>
+<li><strong>复用侧</strong>：每个窗口的“刷新 token 数 / 总 token 数”、复用命中率、位置修正耗时；</li>
+<li><strong>质量侧</strong>：抽样离线标注集上的任务指标（ROC-AUC / 准确率），以及“剪枝前后答案翻转率”；</li>
+<li><strong>系统侧</strong>：每路流 backlog 深度、TTFT P50/P95、GPU KV block 利用率、控制开销占比；</li>
+<li><strong>回滚开关</strong>：MV 阈值、残差救援、KV 复用、GOP 锚点刷新最好都能<strong>按路/按比例灰度热切换</strong>；出现质量报警时能一键退回 Full Compute 或“仅 KV 复用”模式。</li>
+</ul>
+<hr>
+<h2 id="11-局限、疑点与复现风险（冷静看论文）">11. 局限、疑点与复现风险（冷静看论文）</h2>
+<ol>
+<li><strong>质量代价不是零</strong>：全任务最大掉 4.64 个百分点，发生在 Qwen3-VL 的 StreamingBench / OVO-Bench 上；对<strong>精确 QA 类任务</strong>，4~5 个点的准确率下跌在线上可能是不可接受的。作者自己也把残差救援定位成“质量旋钮”，说明默认配置是偏激进省算力的。</li>
+<li><strong>实验流被统一重编码为 8 秒 GOP</strong>：这既让 I 帧锚点每 8 秒出现一次，也天然和 8 秒步长“对齐”了。<strong>真实世界的码流 GOP 可能是 1 秒、2 秒、甚至 10 秒，且可能有 B 帧/分层 GOP</strong>；论文只验证了 H.264 和 H.265 各一套受控配置，泛化到任意编码参数组合还需要补实验。</li>
+<li><strong>“低运动低重要”的边界</strong>：MV 是编码器的“率失真”决策，不等于“语义重要性”。静止的目标、慢慢积累的异常、画面角落的细微提示，仍可能被剪掉；论文的 GOP 内累积和残差救援是在缓解这一点，但不是根治。</li>
+<li><strong>KV 复用是近似</strong>：位置修正只处理位置编码，不处理上下文变化。论文靠“I 帧锚点刷新”降低了误差，但在模型、窗口、问题分布变化时，近似误差的稳定性尚需更多数据验证。</li>
+<li><strong>码流前提较重</strong>：必须能拿到压缩流并解出 MV/帧类型；如果架构里视频已经被解码、转码、或者以帧数组形式传递，这套方案的“免费信号”就不存在了。此外 NVDEC 不直接暴露残差，残差救援需要自己用 GPU 算代理，成本不低。</li>
+<li><strong>作者代码“发表后开源”</strong>：本笔记所依据的 v4 尚无公开仓库，复现需要对 vLLM 的 scheduler / worker / KV cache 管理比较熟；6.1K 行 Python 听着不多，但改的是推理引擎的深水区。</li>
+<li><strong>多路调度的细节</strong>：论文强调了“同流保序、异流并发”，但没有展开在 GPU 显存压力大时的抢占/驱逐/背压策略；线上做多租户时，这部分仍需自己补。</li>
+</ol>
+<hr>
+<h2 id="12-总结：一句话记住-CodecSight">12. 总结：一句话记住 CodecSight</h2>
+<blockquote>
+<p><strong>视频压缩码流本来就是一台“免费的场记板”，记录着哪一帧是完整的关键帧、哪个块动了、哪个块没动。CodecSight 把这本场记板直接接到 ViT 和 LLM 两个部门——前面按它剪 Patch，后面按它决定哪些 KV 要刷新、哪些能复用——于是省掉了跨阶段重复劳动，还不必训练或离线校准模型。</strong></p>
+</blockquote>
+<p>它给软件工程师的启示，可以浓缩成三句：</p>
+<ol>
+<li><strong>先找系统里已经存在的廉价信号</strong>，再考虑加昂贵的新模型或新埋点；</li>
+<li><strong>跨阶段优化的前提是决策源同源</strong>——让上游选择与下游缓存使用同一套身份/布局键；</li>
+<li><strong>把“吞吐”和“可持续并发”当第一指标</strong>，并用“到达速率 vs 服务速率”的账本定义容量，而不是只盯单请求延迟。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/vLLM/" rel="tag"># vLLM</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/CodecSight/" rel="tag"># CodecSight</a>
+              <a href="/tags/%E6%B5%81%E5%BC%8F%E6%8E%A8%E7%90%86/" rel="tag"># 流式推理</a>
+              <a href="/tags/KV-Cache-%E5%A4%8D%E7%94%A8/" rel="tag"># KV Cache 复用</a>
+              <a href="/tags/%E6%8E%A8%E7%90%86%E5%8A%A0%E9%80%9F/" rel="tag"># 推理加速</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/23/LLM-as-Jev/" rel="next" title="【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调">
+                  【论文分享】不改结构、不加分类头：LLM-as-Jev 如何让现成大模型直接做概率决策，以及什么时候才值得微调 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">854k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">51:46</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
