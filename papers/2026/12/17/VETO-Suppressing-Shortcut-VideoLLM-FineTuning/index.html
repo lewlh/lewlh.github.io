@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="当我们在真实业务中微调一个视频大模型（VideoLLM）时，最常犯的一个隐蔽错误就是：模型在评测集上分数涨得很漂亮，但根本没在看视频——它只是在&quot;读题猜答案&quot;。 本文将深度拆解 KAIST 团队在 arXiv 上发布的新作 《Suppressing the Shortcut Hidden Behind the Gains of VideoLLM Fine-Tuning》（VET">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】把微调&quot;抄捷径&quot;的路堵死：VETO 如何用正交投影压制 VideoLLM 微调背后的文本捷径">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/17/VETO-Suppressing-Shortcut-VideoLLM-FineTuning/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="当我们在真实业务中微调一个视频大模型（VideoLLM）时，最常犯的一个隐蔽错误就是：模型在评测集上分数涨得很漂亮，但根本没在看视频——它只是在&quot;读题猜答案&quot;。 本文将深度拆解 KAIST 团队在 arXiv 上发布的新作 《Suppressing the Shortcut Hidden Behind the Gains of VideoLLM Fine-Tuning》（VET">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-17T02:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-17T02:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="LoRA">
+<meta property="article:tag" content="Shortcut Learning">
+<meta property="article:tag" content="Video LLM">
+<meta property="article:tag" content="微调">
+<meta property="article:tag" content="正交投影">
+<meta property="article:tag" content="视频大模型">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/17/VETO-Suppressing-Shortcut-VideoLLM-FineTuning/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/17/VETO-Suppressing-Shortcut-VideoLLM-FineTuning/","path":"papers/2026/12/17/VETO-Suppressing-Shortcut-VideoLLM-FineTuning/","title":"【论文分享】把微调\"抄捷径\"的路堵死：VETO 如何用正交投影压制 VideoLLM 微调背后的文本捷径"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】把微调"抄捷径"的路堵死：VETO 如何用正交投影压制 VideoLLM 微调背后的文本捷径 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">542</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">170</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%83%8C%E6%99%AF%EF%BC%9AVideoLLM-%E5%BE%AE%E8%B0%83%E6%98%AF%E6%80%8E%E4%B9%88-%E5%AD%A6%E4%BC%9A%E4%BD%9C%E5%BC%8A-%E7%9A%84%EF%BC%9F"><span class="nav-text">01. 一句话背景：VideoLLM 微调是怎么&quot;学会作弊&quot;的？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-SFT-%E6%98%AF-VideoLLM-%E8%83%BD%E5%8A%9B%E8%B7%83%E8%BF%81%E7%9A%84%E6%A0%B8%E5%BF%83%E8%88%9E%E5%8F%B0"><span class="nav-text">1.1 SFT 是 VideoLLM 能力跃迁的核心舞台</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E8%A7%86%E9%A2%91%E9%97%AE%E7%AD%94%EF%BC%88Video-QA%EF%BC%89%E4%B8%BA%E4%BB%80%E4%B9%88%E7%89%B9%E5%88%AB%E5%AE%B9%E6%98%93-%E6%8A%84%E8%BF%91%E9%81%93-%EF%BC%9F"><span class="nav-text">1.2 视频问答（Video QA）为什么特别容易&quot;抄近道&quot;？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E6%9C%AC%E6%96%87%E7%9A%84%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92"><span class="nav-text">1.3 本文的软件工程视角</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%A0%B8%E5%BF%83%E5%8F%91%E7%8E%B0%EF%BC%9A%E6%8D%B7%E5%BE%84%E5%9C%A8%E5%BE%AE%E8%B0%83%E4%B8%AD-%E6%97%A0%E5%A4%84%E4%B8%8D%E5%9C%A8-%EF%BC%8C%E4%B8%94%E6%95%B0%E6%8D%AE%E6%B8%85%E6%B4%97%E6%8B%A6%E4%B8%8D%E4%BD%8F"><span class="nav-text">02. 核心发现：捷径在微调中&quot;无处不在&quot;，且数据清洗拦不住</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E7%9B%B2%E8%BF%87%E6%BB%A4%EF%BC%88Blind-Filtering%EF%BC%89%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%B1%82%E9%9D%A2%E7%9A%84-%E9%98%B2%E4%BD%9C%E5%BC%8A-%E5%B0%9D%E8%AF%95"><span class="nav-text">2.1 盲过滤（Blind Filtering）：数据层面的&quot;防作弊&quot;尝试</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E4%BD%86%E6%8D%B7%E5%BE%84%E8%BF%98%E6%98%AF%E5%BD%A2%E6%88%90%E4%BA%86%EF%BC%81"><span class="nav-text">2.2 但捷径还是形成了！</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E4%B8%BA%E4%BB%80%E4%B9%88%E8%AF%B4%E6%8D%B7%E5%BE%84%E6%98%AF-%E9%97%AE%E9%A2%98-%E8%80%8C%E4%B8%8D%E6%98%AF-%E5%85%88%E9%AA%8C-%EF%BC%9F"><span class="nav-text">2.3 为什么说捷径是&quot;问题&quot;而不是&quot;先验&quot;？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E4%B8%BA%E4%BB%80%E4%B9%88%E6%95%B0%E6%8D%AE%E3%80%81Loss%E3%80%81%E8%A7%A3%E7%A0%81%E6%9C%9F%E5%B9%B2%E9%A2%84%E9%83%BD%E6%95%91%E4%B8%8D%E4%BA%86%EF%BC%9F"><span class="nav-text">03. 为什么数据、Loss、解码期干预都救不了？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-VETO-%E6%96%B9%E6%B3%95%E8%AE%BA%EF%BC%9A%E6%A0%A1%E5%87%86%E5%AD%90%E7%A9%BA%E9%97%B4-%E9%80%90%E6%AD%A5%E9%AA%A4%E6%8A%95%E5%BD%B1"><span class="nav-text">04. VETO 方法论：校准子空间 + 逐步骤投影</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E9%98%B6%E6%AE%B5%E4%B8%80%EF%BC%9A%E5%AE%9A%E4%BD%8D-%E6%96%87%E6%9C%AC%E5%8D%95%E7%8B%AC%E5%8D%A0%E6%8D%AE-%E7%9A%84%E5%AD%90%E7%A9%BA%E9%97%B4%EF%BC%88Calibration%EF%BC%89"><span class="nav-text">4.1 阶段一：定位&quot;文本单独占据&quot;的子空间（Calibration）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E9%98%B6%E6%AE%B5%E4%BA%8C%EF%BC%9A%E6%8A%8A-LoRA-%E6%9B%B4%E6%96%B0%E6%8A%95%E5%BD%B1%E5%88%B0%E6%AD%A3%E4%BA%A4%E8%A1%A5%EF%BC%88Projection%EF%BC%89"><span class="nav-text">4.2 阶段二：把 LoRA 更新投影到正交补（Projection）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E4%B8%A4%E4%B8%AA%E5%85%B3%E9%94%AE%E6%80%A7%E8%B4%A8"><span class="nav-text">4.3 两个关键性质</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E9%82%A3%E8%A7%86%E9%A2%91%E5%91%A2%EF%BC%9F%E2%80%94%E2%80%94%E8%A7%86%E9%A2%91%E4%BF%A1%E6%81%AF%E8%BF%98%E6%9C%89%E8%B7%AF%E5%8F%AF%E8%B5%B0%E5%90%97%EF%BC%9F"><span class="nav-text">4.4 那视频呢？——视频信息还有路可走吗？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E5%AE%9E%E9%AA%8C%E9%AA%8C%E8%AF%81%EF%BC%9A%E7%B2%BE%E5%BA%A6%E4%BF%9D%E4%BD%8F%E4%BA%86%EF%BC%8C%E6%8D%B7%E5%BE%84%E5%8E%8B%E6%8E%89%E4%BA%86%EF%BC%8C%E5%88%86%E5%B8%83%E6%BC%82%E7%A7%BB%E4%B8%8B%E5%8F%8D%E8%80%8C%E6%9B%B4%E5%BC%BA"><span class="nav-text">05. 实验验证：精度保住了，捷径压掉了，分布漂移下反而更强</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E8%AE%AD%E7%BB%83%E5%88%86%E5%B8%83%E5%86%85%EF%BC%88SSv2%EF%BC%89%EF%BC%9A%E5%90%8C%E6%A0%B7%E7%9A%84%E5%A2%9E%E7%9B%8A%EF%BC%8C%E6%9B%B4%E5%B0%8F%E7%9A%84%E6%8D%B7%E5%BE%84"><span class="nav-text">5.1 训练分布内（SSv2）：同样的增益，更小的捷径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E5%88%86%E5%B8%83%E6%BC%82%E7%A7%BB%EF%BC%886-%E4%B8%AA%E6%9C%AA%E8%A7%81%E5%9F%BA%E5%87%86%EF%BC%89%EF%BC%9AVETO-%E5%8F%8D%E8%80%8C%E8%B5%A2%E6%9B%B4%E5%A4%9A"><span class="nav-text">5.2 分布漂移（6 个未见基准）：VETO 反而赢更多</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E6%A8%A1%E5%9E%8B%E5%88%B0%E5%BA%95%E6%8A%8A%E7%AD%94%E6%A1%88-%E6%89%8E%E6%A0%B9-%E5%9C%A8%E5%93%AA%EF%BC%9F%E2%80%94%E2%80%94%E4%B8%A4%E4%B8%AA%E6%8E%A2%E9%92%88%E5%AE%9E%E9%AA%8C"><span class="nav-text">5.3 模型到底把答案&quot;扎根&quot;在哪？——两个探针实验</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E8%AE%AD%E7%BB%83%E6%88%90%E6%9C%AC%E4%B8%8E%E6%8E%A5%E5%85%A5%E6%96%B9%E5%BC%8F"><span class="nav-text">06. 工程落地：训练成本与接入方式</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E6%88%90%E6%9C%AC%E5%87%A0%E4%B9%8E%E4%B8%BA%E9%9B%B6"><span class="nav-text">6.1 成本几乎为零</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E6%8E%A5%E5%85%A5%E6%B8%85%E5%8D%95%EF%BC%88Pseudo-%E5%AE%9E%E7%8E%B0%E9%AA%A8%E6%9E%B6%EF%BC%89"><span class="nav-text">6.2 接入清单（Pseudo-实现骨架）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%8D%A2%E6%95%B0%E6%8D%AE%E9%9B%86-%E6%8D%A2%E4%BB%BB%E5%8A%A1%E6%97%B6%E7%9A%84%E6%B3%A8%E6%84%8F%E7%82%B9"><span class="nav-text">6.3 换数据集&#x2F;换任务时的注意点</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E4%B8%8E%E7%9B%B8%E5%85%B3%E5%B7%A5%E4%BD%9C%E7%9A%84%E5%85%B3%E7%B3%BB%EF%BC%9A%E4%BB%8E-%E5%AE%9A%E4%B9%89%E6%8D%B7%E5%BE%84-%E5%88%B0-%E4%B8%8D%E5%AE%9A%E4%B9%89%E6%8D%B7%E5%BE%84"><span class="nav-text">07. 与相关工作的关系：从&quot;定义捷径&quot;到&quot;不定义捷径&quot;</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E5%B1%80%E9%99%90%E4%B8%8E%E6%9C%AA%E6%9D%A5%E6%96%B9%E5%90%91"><span class="nav-text">08. 局限与未来方向</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E7%BB%93%E8%AF%AD%EF%BC%9A%E7%BB%99%E5%B7%A5%E7%A8%8B%E5%9B%A2%E9%98%9F%E7%9A%84%E4%B8%89%E6%9D%A1%E5%90%AF%E5%8F%91"><span class="nav-text">09. 结语：给工程团队的三条启发</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E5%8F%82%E8%80%83%E9%93%BE%E6%8E%A5"><span class="nav-text">10. 参考链接</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">170</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">542</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/17/VETO-Suppressing-Shortcut-VideoLLM-FineTuning/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】把微调&quot;抄捷径&quot;的路堵死：VETO 如何用正交投影压制 VideoLLM 微调背后的文本捷径 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】把微调"抄捷径"的路堵死：VETO 如何用正交投影压制 VideoLLM 微调背后的文本捷径
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-17 10:30:00" itemprop="dateCreated datePublished" datetime="2026-12-17T10:30:00+08:00">2026-12-17</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>5.4k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>19 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>当我们在真实业务中微调一个视频大模型（VideoLLM）时，最常犯的一个隐蔽错误就是：<strong>模型在评测集上分数涨得很漂亮，但根本没在看视频——它只是在&quot;读题猜答案&quot;。</strong></p>
+<p>本文将深度拆解 KAIST 团队在 arXiv 上发布的新作 <strong>《Suppressing the Shortcut Hidden Behind the Gains of VideoLLM Fine-Tuning》</strong>（VETO），从软件工程视角出发，解析为什么 SFT 微调会&quot;长捷径&quot;、为什么传统数据清洗与 Loss 惩罚都拦不住，以及 VETO 如何用&quot;每一步把梯度投影到捷径子空间正交补&quot;这一招，把捷径在形成之初就堵死。</p>
+<blockquote>
+<p><strong>论文题目</strong>：Suppressing the Shortcut Hidden Behind the Gains of VideoLLM Fine-Tuning<br>
+<strong>作者团队</strong>：Youngwoo Shin、Jongsuk Kim、Junmo Kim（KAIST、PYLER）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.25776" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.25776</a><br>
+<strong>代码</strong>：<a target="_blank" href="https://github.com/Youngwoo-git/VETO" rel="external nofollow noreferrer noopener">https://github.com/Youngwoo-git/VETO</a></p>
+</blockquote>
+<span id="more"></span>
+<hr>
+<h2 id="01-一句话背景：VideoLLM-微调是怎么-学会作弊-的？">01. 一句话背景：VideoLLM 微调是怎么&quot;学会作弊&quot;的？</h2>
+<h3 id="1-1-SFT-是-VideoLLM-能力跃迁的核心舞台">1.1 SFT 是 VideoLLM 能力跃迁的核心舞台</h3>
+<p>监督微调（Supervised Fine-Tuning, SFT）是让视频大模型（VideoLLM）从&quot;会看视频&quot;进化到&quot;能推理视频&quot;的标准阶段。即便是 2026 年流行的基于强化学习（RL）的方法（如 VideoRFT、Video-RTS），也仍然把 SFT 作为其改进的底座。</p>
+<p>问题在于：<strong>SFT 极易学到训练集里的&quot;表层相关性&quot;（superficial correlations），而不是真正去读视频。</strong></p>
+<p>这种表层相关性，论文称之为 <strong>捷径（Shortcut）</strong>——它在训练分布内能预测出正确答案，但在分布之外（分布漂移）就会失效。</p>
+<h3 id="1-2-视频问答（Video-QA）为什么特别容易-抄近道-？">1.2 视频问答（Video QA）为什么特别容易&quot;抄近道&quot;？</h3>
+<p>视频问答有一个天然的脆弱点：<strong>很多问题只看文字就能回答</strong>。</p>
+<ul>
+<li>选项是固定模板生成的（如 SSv2 的动作模板），选项措辞与正确答案之间存在&quot;文本规律性&quot;；</li>
+<li>用户问&quot;把 X 往左推还是往右推？&quot;，模型完全可以从选项的句式与物体搭配上&quot;蒙&quot;出答案，根本不需要看画面里物体到底往哪边动。</li>
+</ul>
+<p>SFT 一旦读到这种文本规律，就会形成一条<strong>绕过视频的捷径</strong>。这条捷径的危害在于：</p>
+<ul>
+<li>在<strong>训练分布内</strong>，捷径与真正读视频的路径<strong>并行存在</strong>，准确率照样上升，问题被完全掩盖；</li>
+<li>在<strong>分布漂移</strong>（换一个数据集、换一种题目写法）时，捷径继续存在却<strong>不再有效</strong>，此时它不仅不提供增益，反而<strong>挤占/替换了本应读视频的那部分能力</strong>。</li>
+</ul>
+<h3 id="1-3-本文的软件工程视角">1.3 本文的软件工程视角</h3>
+<p>从后端/算法工程的角度看，这篇论文其实在回答一个非常&quot;工程化&quot;的问题：</p>
+<blockquote>
+<p><strong>如果一段微调代码的&quot;正确性&quot;无法靠评测集分数验证（因为捷径藏在分数的上涨背后），那我们应该把约束加在哪一层，才能保证模型学到的是&quot;真本事&quot;而不是&quot;答题技巧&quot;？</strong></p>
+</blockquote>
+<p>论文的答案是：<strong>既不加在数据上，也不加在 Loss 上，而是直接加在&quot;梯度更新本身&quot;上——把更新&quot;往捷径方向的分量&quot;每一步都投影掉。</strong> 这正是本文要剖析的核心工程思想。</p>
+<hr>
+<h2 id="02-核心发现：捷径在微调中-无处不在-，且数据清洗拦不住">02. 核心发现：捷径在微调中&quot;无处不在&quot;，且数据清洗拦不住</h2>
+<h3 id="2-1-盲过滤（Blind-Filtering）：数据层面的-防作弊-尝试">2.1 盲过滤（Blind Filtering）：数据层面的&quot;防作弊&quot;尝试</h3>
+<p>作者首先尝试了最直觉的防御手段——<strong>盲过滤</strong>：</p>
+<ol>
+<li>把 SSv2 的动作模板按&quot;同一物体、同一场景、仅时间过程不同&quot;分组为 16 个<strong>家族（family）</strong>（如&quot;把 X 往左推&quot; vs “把 X 往右推”），家族内模板互为<strong>困难负样本</strong>；</li>
+<li>每个视频片段生成一道选择题，正确答案是片段对应模板，干扰项是家族内其他模板；</li>
+<li>对每个题目，用<strong>纯文本输入</strong>（去掉视频）查询 base model 三次（每次打乱选项顺序），只有<strong>三次全对</strong>才判定为&quot;能从文本猜出答案&quot;，予以剔除。</li>
+</ol>
+<p>过滤后，base model 在评测集上的纯文本准确率降到 <strong>19.3%</strong>（低于随机猜的 25.7%）。按理说，训练数据里已经没有&quot;纯文本就能答对&quot;的题了。</p>
+<h3 id="2-2-但捷径还是形成了！">2.2 但捷径还是形成了！</h3>
+<p>关键实验结论（图 2、图 3）显示，捷径的形成<strong>与训练 epoch、数据量、模型骨干都无关</strong>：</p>
+<ul>
+<li><strong>无论训练到第几个 epoch</strong>：从第 1 个 epoch 开始，纯文本准确率就远超随机水平，且持续存在（不是后期过拟合，早停也救不了）；</li>
+<li><strong>无论训练数据多少</strong>：哪怕只有 1k 条数据，捷径已明显出现，数据越多，捷径越强（不是小样本噪声）；</li>
+<li><strong>无论换什么骨干</strong>：7 个 VideoLLM（Qwen2.5-VL 3B/7B/32B、Qwen3-VL-8B、LLaVA-OneVision-7B、Molmo2-O-7B、Gemma4-E2B）全部出现纯文本准确率大幅上涨。</li>
+</ul>
+<p><strong>为什么过滤不掉？</strong> 因为盲过滤只能剔除&quot;base model 能从文本答对的题&quot;，但<strong>剩下的题其文字里依然携带着可被微调学到的规律</strong>。base model 读不出的规律，SFT 却读得出——于是捷径就在微调过程中&quot;重新长出来&quot;。</p>
+<h3 id="2-3-为什么说捷径是-问题-而不是-先验-？">2.3 为什么说捷径是&quot;问题&quot;而不是&quot;先验&quot;？</h3>
+<p>有人会辩护：模型从训练数据中估计先验并把它与视觉证据结合，这不是正常行为吗？</p>
+<p>论文用两个证据反驳：</p>
+<ol>
+<li><strong>捷径读的是训练集规律，不是通用先验</strong>：在 SSv2 上微调后，模型在分布漂移数据集（Perception Test）上纯文本准确率照样上升了 <strong>+17.0 点</strong>——但它从未在这个数据集上训练过。说明 SFT 学到的是一条&quot;只对训练分布有效&quot;的文本规律。</li>
+<li><strong>捷径挤占而非补充视频阅读</strong>：在 SSv2 上，SFT 后&quot;有视频&quot;与&quot;纯文本&quot;准确率差距拉大（模型确实更多读视频了）；但在 Perception Test 上，同一模型的差距<strong>收窄</strong>（全输入 61.1% vs base 61.1%，零增益），而纯文本准确率却大涨——<strong>捷径把原本读视频的那部分能力挤掉了一部分</strong>。</li>
+</ol>
+<p>一句话总结：<strong>捷径是&quot;训练分布内的假神&quot;，换一个环境它就成了累赘。</strong></p>
+<hr>
+<h2 id="03-为什么数据、Loss、解码期干预都救不了？">03. 为什么数据、Loss、解码期干预都救不了？</h2>
+<p>论文在 4.5 节系统对比了三类干预手段，这其实是本文最具工程指导意义的部分：</p>
+<table>
+<thead>
+<tr>
+<th>干预层级</th>
+<th>代表方法</th>
+<th>结果（SSv2，Qwen2.5-VL-7B）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无干预（SFT 基线）</td>
+<td>标准 LoRA SFT</td>
+<td>Acc 89.6%，Text Δ +30.5</td>
+</tr>
+<tr>
+<td><strong>数据层</strong></td>
+<td>每 epoch 重排选项顺序</td>
+<td>Acc 89.4%，Text Δ +30.2（几乎无效）</td>
+</tr>
+<tr>
+<td><strong>Loss 层</strong></td>
+<td>LMH（Learned-Mixin +H）</td>
+<td>Acc 83.4%，Text Δ +13.3（压制一点但代价巨大）</td>
+</tr>
+<tr>
+<td><strong>Loss 层</strong></td>
+<td>mDPO</td>
+<td>Acc 87.0%，Text Δ +26.1（几乎无效且掉点）</td>
+</tr>
+<tr>
+<td><strong>更新层（随机子空间）</strong></td>
+<td>投影到同秩随机子空间正交补</td>
+<td>Acc 89.6%，Text Δ +30.4（无效，说明&quot;去掉多少维&quot;不重要）</td>
+</tr>
+<tr>
+<td><strong>更新层（VETO）</strong></td>
+<td>投影到校准出的捷径子空间正交补</td>
+<td><strong>Acc 89.2%，Text Δ +6.0</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>逐个剖析：</strong></p>
+<ul>
+<li><strong>数据层（重排选项）</strong>：只能消掉&quot;答案位置固定&quot;这一条肉眼可见的规律，但剩下的规律藏在<strong>选项措辞</strong>里。而且，为每个数据集手写&quot;去规律规则&quot;根本无法迁移到下一个数据集。<strong>（需要&quot;定义捷径&quot;才能行动）</strong></li>
+<li><strong>Loss 层（LMH / mDPO）</strong>：LMH 靠一个文本-only 偏置模型削减梯度，确实压了捷径（+13.3），但准确率从 89.6% 跌到 83.4%，<strong>用大量精度换压制</strong>；mDPO 几乎不动捷径。<strong>（约束的是输出，不是写捷径的更新）</strong></li>
+<li><strong>更新层（随机子空间）</strong>：投影掉同样秩的随机方向，什么都不变——<strong>说明关键不是&quot;删掉多少维度&quot;，而是&quot;删掉哪条方向&quot;</strong>。</li>
+<li><strong>更新层（VETO）</strong>：只删掉校准定位的&quot;文本阅读方向&quot;，准确率与 SFT 几乎持平（89.2% vs 89.6%），捷径却从 +30.5 压到 +6.0。</li>
+</ul>
+<blockquote>
+<p><strong>工程启示：</strong> 想根治&quot;学作弊&quot;，就要在<strong>作弊写入的位置</strong>（梯度更新）下手，而不是在<strong>作弊的载体</strong>（数据）或<strong>作弊的表现</strong>（Loss/输出）下手。这与&quot;在错误源头修复而非在症状处打补丁&quot;的软件工程原则完全一致。</p>
+</blockquote>
+<hr>
+<h2 id="04-VETO-方法论：校准子空间-逐步骤投影">04. VETO 方法论：校准子空间 + 逐步骤投影</h2>
+<p>VETO 由两个阶段组成：<strong>定位捷径子空间</strong>（Calibration），和<strong>把更新投影出去</strong>（Projection）。</p>
+<h3 id="4-1-阶段一：定位-文本单独占据-的子空间（Calibration）">4.1 阶段一：定位&quot;文本单独占据&quot;的子空间（Calibration）</h3>
+<p>VETO 的核心直觉非常优雅：</p>
+<blockquote>
+<p><strong>捷径的&quot;通道&quot;就是模型在&quot;只有文本、没有视频&quot;输入下的激活子空间。</strong> 只要让微调更新永远不进入这个子空间，微调就永远学不出&quot;纯文本读答案&quot;的路径。</p>
+</blockquote>
+<p>具体做法（每个被适配的线性模块 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span>、每一层 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>l</mi></mrow><annotation encoding="application/x-tex">l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span></span></span></span> 分别做）：</p>
+<ol>
+<li>准备一个校准集 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">D</mi><mtext>cal</mtext></msub><mo>=</mo><mo stretchy="false">{</mo><msub><mi>q</mi><mi>i</mi></msub><mo stretchy="false">}</mo></mrow><annotation encoding="application/x-tex">\mathcal{D}_{\text{cal}}=\{q_i\}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">cal</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">}</span></span></span></span>（约 400 条，与训练数据同分布、按家族分层采样），<strong>只用文本</strong>（去掉视频）跑一遍 base model 前向，收集每一层每个模块的<strong>输入激活</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>H</mi><mtext>text</mtext><mi>l</mi></msubsup><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><msub><mi>d</mi><mtext>in</mtext></msub><mo>×</mo><msub><mi>n</mi><mtext>text</mtext></msub></mrow></msup></mrow><annotation encoding="application/x-tex">H_{\text{text}}^{l}\in\mathbb{R}^{d_{\text{in}}\times n_{\text{text}}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0961em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-2.453em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.334em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">in</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">×</span><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2963em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span>；</li>
+<li>计算<strong>未中心化的二阶矩矩阵</strong>（uncentered second moment，保留均值方向，因为文本均值方向本身也是捷径的一部分）：<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>C</mi><mi>l</mi></msup><mo>=</mo><mfrac><mn>1</mn><msub><mi>n</mi><mtext>text</mtext></msub></mfrac><msubsup><mi>H</mi><mtext>text</mtext><mi>l</mi></msubsup><mo stretchy="false">(</mo><msubsup><mi>H</mi><mtext>text</mtext><mi>l</mi></msubsup><msup><mo stretchy="false">)</mo><mi mathvariant="normal">⊤</mi></msup></mrow><annotation encoding="application/x-tex">C^l = \frac{1}{n_{\text{text}}} H_{\text{text}}^{l}(H_{\text{text}}^{l})^{\top}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8991em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1574em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text</span></span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.0813em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text</span></span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span></span></span></span></span></p>
+</li>
+<li>对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>C</mi><mi>l</mi></msup></mrow><annotation encoding="application/x-tex">C^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span></span></span></span> 做特征分解 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>C</mi><mi>l</mi></msup><mo>=</mo><msup><mi>U</mi><mi>l</mi></msup><msup><mi mathvariant="normal">Λ</mi><mi>l</mi></msup><mo stretchy="false">(</mo><msup><mi>U</mi><mi>l</mi></msup><msup><mo stretchy="false">)</mo><mi mathvariant="normal">⊤</mi></msup></mrow><annotation encoding="application/x-tex">C^l=U^l\Lambda^l(U^l)^{\top}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0991em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="mord">Λ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span></span></span></span>，取最小的秩 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>r</mi><mi>l</mi></msup></mrow><annotation encoding="application/x-tex">r^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span></span></span></span>，使其<strong>前 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>r</mi><mi>l</mi></msup></mrow><annotation encoding="application/x-tex">r^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span></span></span></span> 个特征值之和占总能量（trace）的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span></span></span></span>（默认 0.95）</strong>：<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>r</mi><mi>l</mi></msup><mo>=</mo><mi>min</mi><mo>⁡</mo><mrow><mo fence="true">{</mo><mi>r</mi><mo>:</mo><munder><mo>∑</mo><mrow><mi>j</mi><mo>≤</mo><mi>r</mi></mrow></munder><msubsup><mi>λ</mi><mi>j</mi><mi>l</mi></msubsup><mo>≥</mo><mi>ρ</mi><mo>⋅</mo><mrow><mi mathvariant="normal">t</mi><mi mathvariant="normal">r</mi></mrow><mo stretchy="false">(</mo><msup><mi>C</mi><mi>l</mi></msup><mo stretchy="false">)</mo><mo fence="true">}</mo></mrow></mrow><annotation encoding="application/x-tex">r^l = \min\left\{r : \sum_{j\le r}\lambda_j^l \ge \rho\cdot\mathrm{tr}(C^l)\right\}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8991em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.1638em;vertical-align:-1.4138em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size4">{</span></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">:</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4138em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3831em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathnormal">ρ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathrm">tr</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size4">}</span></span></span></span></span></span></span></p>
+</li>
+<li>前 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>r</mi><mi>l</mi></msup></mrow><annotation encoding="application/x-tex">r^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span></span></span></span> 个特征向量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>U</mi><mn>1</mn><mi>l</mi></msubsup></mrow><annotation encoding="application/x-tex">U_1^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0972em;vertical-align:-0.2481em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-2.4519em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2481em;"><span></span></span></span></span></span></span></span></span></span> 张成的子空间，就是<strong>捷径子空间</strong>。</li>
+</ol>
+<p>论文还验证了该子空间的<strong>稳定性</strong>（附录 C）：校准集 400 条即达覆盖率的饱和点，换随机种子子空间重叠度高达 0.93——<strong>子空间是骨干模型本身的属性，而不是特定校准样本的属性</strong>。这一点对工程落地极其重要：<strong>一次校准，永久复用</strong>。</p>
+<h3 id="4-2-阶段二：把-LoRA-更新投影到正交补（Projection）">4.2 阶段二：把 LoRA 更新投影到正交补（Projection）</h3>
+<p>微调采用标准 LoRA，更新 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><msup><mi>W</mi><mi>l</mi></msup><mo>=</mo><msup><mi>B</mi><mi>l</mi></msup><msup><mi>A</mi><mi>l</mi></msup></mrow><annotation encoding="application/x-tex">\Delta W^l = B^l A^l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord">Δ</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span></span></span></span>。VETO 的做法是在<strong>每个优化器 step 之后</strong>，对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> 因子做一次右乘投影：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>A</mi><mi>l</mi></msup><mo>←</mo><msup><mi>A</mi><mi>l</mi></msup><mtext> </mtext><msup><mi>P</mi><mi>l</mi></msup><mo separator="true">,</mo><mspace width="2em"/><msup><mi>P</mi><mi>l</mi></msup><mo>=</mo><mi>I</mi><mo>−</mo><msubsup><mi>U</mi><mn>1</mn><mi>l</mi></msubsup><mo stretchy="false">(</mo><msubsup><mi>U</mi><mn>1</mn><mi>l</mi></msubsup><msup><mo stretchy="false">)</mo><mi mathvariant="normal">⊤</mi></msup></mrow><annotation encoding="application/x-tex">A^l \leftarrow A^l\, P^l, \qquad P^l = I - U_1^l (U_1^l)^{\top}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8991em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0935em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1491em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span></span></span></span></span></p>
+<p>即：<strong>把 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> 中落在捷径子空间内的分量清零</strong>。由于投影是幂等的（idempotent），优化器状态不需要动，实测每 epoch 的泄漏量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∥</mi><msup><mi>A</mi><mi>l</mi></msup><msubsup><mi>U</mi><mn>1</mn><mi>l</mi></msubsup><msub><mi mathvariant="normal">∥</mi><mi>F</mi></msub><mi mathvariant="normal">/</mi><mi mathvariant="normal">∥</mi><msup><mi>A</mi><mi>l</mi></msup><msub><mi mathvariant="normal">∥</mi><mi>F</mi></msub></mrow><annotation encoding="application/x-tex">\|A^l U_1^l\|_F/\|A^l\|_F</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0991em;vertical-align:-0.25em;"></span><span class="mord">∥</span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-2.4519em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2481em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord">∥</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">F</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/∥</span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="mord">∥</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">F</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 始终保持数值零。</p>
+<p>由此得到核心不变式：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msup><mi>W</mi><mi>l</mi></msup><mo>+</mo><mi mathvariant="normal">Δ</mi><msup><mi>W</mi><mi>l</mi></msup><msup><mi>P</mi><mi>l</mi></msup><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo><mtext> </mtext><mi mathvariant="bold">u</mi><mo>=</mo><msup><mi>W</mi><mi>l</mi></msup><mi mathvariant="bold">u</mi><mspace width="1em"/><mi mathvariant="normal">∀</mi><mtext> </mtext><mi mathvariant="bold">u</mi><mo>∈</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">n</mi></mrow><mo stretchy="false">(</mo><msubsup><mi>U</mi><mn>1</mn><mi>l</mi></msubsup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\big(W^l + \Delta W^l P^l\big)\,\mathbf{u} = W^l\mathbf{u} \quad \forall\, \mathbf{u}\in\mathrm{span}(U_1^l)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2491em;vertical-align:-0.35em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2491em;vertical-align:-0.35em;"></span><span class="mord">Δ</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9382em;vertical-align:-0.0391em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span></span></span></span></span><span class="mord mathbf">u</span><span class="mspace" style="margin-right:1em;"></span><span class="mord">∀</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1491em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">span</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></p>
+<p>翻译成人话：<strong>对任何落在捷径子空间内的输入方向，微调后的模型输出与 base model 完全一致</strong>——捷径方向从第一步梯度起就&quot;不可达&quot;。</p>
+<h3 id="4-3-两个关键性质">4.3 两个关键性质</h3>
+<ol>
+<li><strong>预防性（preventive）而非纠正性（corrective）</strong>：捷径方向从梯度第一步就不可达，路径根本长不出来。对比实验（表 6）证实：只在初始化投影一次，更新会<strong>漂移回</strong>子空间，捷径照常形成（Text Δ +30.0）；只在训练结束后投影一次，能压捷径（+2.4）但把沿着该方向学到的有用内容也一并丢掉（Acc 掉到 82.4%）。<strong>必须每一步都投影。</strong></li>
+<li><strong>只约束更新，不动 base 先验</strong>：base model 原有的&quot;语言先验/合法推理&quot;原样保留（那是它预训练自带的能力），只压制&quot;微调新加入的文本-only 路径&quot;。所以 VETO 的判据不是&quot;消除 base 先验&quot;，而是<strong>消除 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mi>c</mi><msubsup><mi>c</mi><mtext>text-only</mtext><mtext>SFT</mtext></msubsup><mo>−</mo><mi>a</mi><mi>c</mi><msubsup><mi>c</mi><mtext>text-only</mtext><mtext>base</mtext></msubsup></mrow><annotation encoding="application/x-tex">acc_{\text{text-only}}^{\text{SFT}} - acc_{\text{text-only}}^{\text{base}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2605em;vertical-align:-0.4192em;"></span><span class="mord mathnormal">a</span><span class="mord mathnormal">c</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-2.4169em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text-only</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">SFT</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4192em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2683em;vertical-align:-0.4192em;"></span><span class="mord mathnormal">a</span><span class="mord mathnormal">c</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-2.4169em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">text-only</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">base</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4192em;"><span></span></span></span></span></span></span></span></span></span> 这个微调新增的差</strong>。</li>
+</ol>
+<h3 id="4-4-那视频呢？——视频信息还有路可走吗？">4.4 那视频呢？——视频信息还有路可走吗？</h3>
+<p>一个自然疑问：如果把文本激活子空间全锁死了，微调还能从视频学到东西吗？</p>
+<p>论文用表格 I 回答：校准子空间是从<strong>文本位置激活</strong>（text-position activations）估计的，而<strong>加入视频 token 后</strong>，文本位置激活的一部分能量会<strong>逸出</strong>该子空间——尤其在注意力输出投影（o_proj）处，那里承载了从视频 token 读到的信息。于是：</p>
+<ul>
+<li>文本-only 输入：激活能量几乎全部落在子空间内（≈0.95，被锁死）；</li>
+<li>视频输入：部分激活落在子空间外（逸出部分≈0.2），<strong>这部分就是微调学习视频的合法通道</strong>。</li>
+</ul>
+<p>所以 VETO 的效果是&quot;精准锁死文本通道、保留视频通道&quot;——这也解释了为什么它能做到精度不减而捷径被压。</p>
+<hr>
+<h2 id="05-实验验证：精度保住了，捷径压掉了，分布漂移下反而更强">05. 实验验证：精度保住了，捷径压掉了，分布漂移下反而更强</h2>
+<h3 id="5-1-训练分布内（SSv2）：同样的增益，更小的捷径">5.1 训练分布内（SSv2）：同样的增益，更小的捷径</h3>
+<p>7 个 VideoLLM 上（图 5），VETO 与 SFT 的全输入增益几乎相同，但 VETO 的纯文本增益被大幅压制。Qwen2.5-VL-7B 上：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>全输入 Acc</th>
+<th>纯文本 Acc</th>
+<th>Text Δ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base</td>
+<td>49.1%</td>
+<td>19.3%</td>
+<td>–</td>
+</tr>
+<tr>
+<td>SFT</td>
+<td>89.6%</td>
+<td>49.8%</td>
+<td>+30.5</td>
+</tr>
+<tr>
+<td>VETO</td>
+<td>89.2%</td>
+<td>25.3%</td>
+<td>+6.0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>捷径削掉了 80%，精度只掉 0.4 个点</strong>（在种子波动范围内）。</p>
+<h3 id="5-2-分布漂移（6-个未见基准）：VETO-反而赢更多">5.2 分布漂移（6 个未见基准）：VETO 反而赢更多</h3>
+<p>在 Perception Test、Vinoground、AoTBench、MVBench、TVBench、TempCompass 六个未见基准上（表 2、表 3）：</p>
+<ul>
+<li><strong>SFT</strong>：全输入准确率与 base 持平甚至下降（Perception Test：61.1% vs 61.1%，零增益），但纯文本准确率大涨 +17.0 点——<strong>只带了捷径，没带增益</strong>；</li>
+<li><strong>VETO</strong>：全输入准确率<strong>超过 SFT</strong>（Perception Test：64.3% vs 61.1%），纯文本增益只有 +4.9——<strong>捷径被压，增益反而更大</strong>。</li>
+</ul>
+<p>Perception Test 按子类拆解（表 2）：Physics 63.0（SFT 59.0）、Semantics 78.5（SFT 75.0）、Abstraction 54.3（SFT 52.2）、Memory 45.0（SFT 45.0）——<strong>VETO 在几乎所有子类上都超过 SFT</strong>。</p>
+<blockquote>
+<p><strong>工程启示：</strong> 分布漂移（Distribution Shift）是生产系统的常态——数据分布一变，模型立刻现原形。VETO 在漂移下反而赢得更多，说明&quot;抑制捷径&quot;本身就是在为分布漂移做防御。</p>
+</blockquote>
+<h3 id="5-3-模型到底把答案-扎根-在哪？——两个探针实验">5.3 模型到底把答案&quot;扎根&quot;在哪？——两个探针实验</h3>
+<p>论文用两个探针证明 VETO 模型的自信来自视频而非文本：</p>
+<ol>
+<li><strong>逐层表示偏移探针（图 6）</strong>：纯文本输入下，SFT 的表示随层深越偏越多（浅层→深层累积漂移）；VETO 的表示每层都与 base 几乎重合——<strong>文本计算路径没被微调改动</strong>。</li>
+<li><strong>选项熵探针（表 4）</strong>：以熵（占最大值的百分比）度量模型对答案的确定度：
+<ul>
+<li>SSv2：SFT 纯文本熵 16%、全输入 2%（<strong>没有视频就已&quot;坐实&quot;答案</strong>）；VETO 纯文本熵 68%、全输入 2%（<strong>视频把 66% 的不确定度消掉了</strong>）；</li>
+<li>Perception Test 同样如此（VETO 的 Video Δ=63% vs SFT 的 19%）。</li>
+</ul>
+</li>
+</ol>
+<p><strong>结论：SFT 的自信来自文本、视频只是点缀；VETO 的自信来自视频、文本只是问题陈述。</strong></p>
+<hr>
+<h2 id="06-工程落地：训练成本与接入方式">06. 工程落地：训练成本与接入方式</h2>
+<h3 id="6-1-成本几乎为零">6.1 成本几乎为零</h3>
+<p>VETO 的工程成本非常友好（表 G，单卡 B200）：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>一次性开销</th>
+<th>每 update</th>
+<th>每 epoch</th>
+<th>×SFT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT</td>
+<td>–</td>
+<td>2.24s</td>
+<td>4.40 GPU-h</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td><strong>VETO</strong></td>
+<td><strong>0.03 GPU-h</strong></td>
+<td><strong>2.36s</strong></td>
+<td><strong>4.67 GPU-h</strong></td>
+<td><strong>1.06</strong></td>
+</tr>
+<tr>
+<td>LMH</td>
+<td>17.77 GPU-h</td>
+<td>2.26s</td>
+<td>22.21 GPU-h</td>
+<td>5.05</td>
+</tr>
+<tr>
+<td>mDPO</td>
+<td>5.28 GPU-h</td>
+<td>4.44s</td>
+<td>13.98 GPU-h</td>
+<td>3.18</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>校准只跑一次（400 条纯文本前向，0.03 GPU-h）；</li>
+<li>逐步骤投影只是一个矩阵乘法，每 update 仅多 5% 耗时；</li>
+<li><strong>相比 Loss 类方法（5×、3×），VETO 的成本几乎可以忽略</strong>。</li>
+</ul>
+<h3 id="6-2-接入清单（Pseudo-实现骨架）">6.2 接入清单（Pseudo-实现骨架）</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> torch</span><br><span class="line"><span class="keyword">import</span> torch.nn.functional <span class="keyword">as</span> F</span><br><span class="line"></span><br><span class="line"><span class="comment"># =========================================================================</span></span><br><span class="line"><span class="comment"># 阶段 0：校准（每个骨干跑一次，复用）</span></span><br><span class="line"><span class="comment"># =========================================================================</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">calibrate_shortcut_subspace</span>(<span class="params">model, text_only_prompts, adapted_modules, rho=<span class="number">0.95</span></span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;收集纯文本输入的每层输入激活，估计捷径子空间 U1^l&quot;&quot;&quot;</span></span><br><span class="line">    projectors = &#123;&#125;</span><br><span class="line">    <span class="comment"># 对每个文本 prompt 跑一次前向，hook 住每个被适配线性模块的输入激活</span></span><br><span class="line">    <span class="comment"># 按模块拼成 H_text^l ∈ R^(d_in × n_text)，计算 C^l = H H^T / n_text</span></span><br><span class="line">    <span class="keyword">for</span> name <span class="keyword">in</span> adapted_modules:</span><br><span class="line">        acts = collect_text_only_activations(model, text_only_prompts, name)</span><br><span class="line">        C = acts @ acts.T / acts.shape[<span class="number">1</span>]              <span class="comment"># 未中心化二阶矩</span></span><br><span class="line">        eigvals, eigvecs = torch.linalg.eigh(C)        <span class="comment"># 升序</span></span><br><span class="line">        eigvals, eigvecs = eigvals.flip(<span class="number">0</span>), eigvecs.flip(<span class="number">1</span>)  <span class="comment"># 降序</span></span><br><span class="line">        trace = eigvals.<span class="built_in">sum</span>()</span><br><span class="line">        <span class="comment"># 最小的秩 r，使前 r 个特征值之和 &gt;= rho * trace</span></span><br><span class="line">        cum = torch.cumsum(eigvals, dim=<span class="number">0</span>)</span><br><span class="line">        r = <span class="built_in">int</span>((cum &gt;= rho * trace).nonzero()[<span class="number">0</span>].item()) + <span class="number">1</span></span><br><span class="line">        U1 = eigvecs[:, :r]</span><br><span class="line">        projectors[name] = U1</span><br><span class="line">    <span class="keyword">return</span> projectors   <span class="comment"># U1^l，用于构造 P^l = I - U1 U1^T</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># =========================================================================</span></span><br><span class="line"><span class="comment"># 阶段 1：微调，每个 optimizer step 之后投影 A 因子</span></span><br><span class="line"><span class="comment"># =========================================================================</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">veto_training_step</span>(<span class="params">model, batch, optimizer, projectors</span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;标准 LoRA SFT 训练循环 + 逐步骤投影&quot;&quot;&quot;</span></span><br><span class="line">    loss = compute_sft_loss(model, batch)   <span class="comment"># 完全不变的数据与 Loss</span></span><br><span class="line">    loss.backward()</span><br><span class="line">    optimizer.step()</span><br><span class="line">    optimizer.zero_grad()</span><br><span class="line"></span><br><span class="line">    <span class="comment"># 关键：在每个 step 后，把 A 的捷径分量清零（VETO 的全部增量）</span></span><br><span class="line">    <span class="keyword">for</span> name, adapter <span class="keyword">in</span> model.adapters.items():   <span class="comment"># 每个被适配模块的 LoRA</span></span><br><span class="line">        <span class="keyword">if</span> name <span class="keyword">in</span> projectors:</span><br><span class="line">            U1 = projectors[name]                   <span class="comment"># (d_in, r)</span></span><br><span class="line">            P = torch.eye(U1.shape[<span class="number">0</span>], device=U1.device) - U1 @ U1.T</span><br><span class="line">            <span class="keyword">with</span> torch.no_grad():</span><br><span class="line">                adapter.lora_A.data = adapter.lora_A.data @ P   <span class="comment"># A &lt;- A (I - U1 U1^T)</span></span><br><span class="line">    <span class="keyword">return</span> loss</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p><strong>注意</strong>：这只表达 VETO 的核心骨架。论文还给出了两类细节：盲过滤的数据划分（calibration/train/selection/test 两两不相交），以及投影时机的严格性（必须每 step，不能在初始化或训练后各投影一次）。</p>
+</blockquote>
+<h3 id="6-3-换数据集-换任务时的注意点">6.3 换数据集/换任务时的注意点</h3>
+<p>论文附录 F 在 NExT-QA 与 STAR 上也验证了同样的结论（SFT 的 Text Δ 分别为 +8.1 / +11.6，VETO 仅 +1.3 / +1.3，全输入精度持平），说明<strong>子空间校准对不同数据分布具有一定迁移性</strong>。工程上建议：</p>
+<ul>
+<li>新数据集上仍按自身校准一次（成本极低）；</li>
+<li>如果只是推理部署，直接复用已校准的投影矩阵即可。</li>
+</ul>
+<hr>
+<h2 id="07-与相关工作的关系：从-定义捷径-到-不定义捷径">07. 与相关工作的关系：从&quot;定义捷径&quot;到&quot;不定义捷径&quot;</h2>
+<p>现有对抗捷径（shortcut）的方法大多遵循&quot;<strong>先定义、再移除/惩罚</strong>&quot;的范式：</p>
+<ul>
+<li><strong>数据层</strong>：反事实样本（Chen et al., 2020）、文本描述去偏（Shvetsova et al., 2025）——需要预先知道要移除哪条规律；</li>
+<li><strong>Loss 层</strong>：RUBi、LMH、Counterfactual VQA——用 question-only 模型下权重，或加文本-only 惩罚；</li>
+<li><strong>模型/解码层</strong>：mDPO、对比解码（VCD）——约束输出或解码。</li>
+</ul>
+<p>这些方法共同的软肋（Dancette et al., 2021 亦指出）：<strong>&quot;定义之外&quot;的捷径就不在补救范围之内</strong>。VETO 的差异在于<strong>根本不定义捷径</strong>——它只校准&quot;文本单独读到哪里&quot;，然后把微调更新挡在那些方向之外。捷径连形成的机会都没有，自然也不需要被&quot;定义&quot;。</p>
+<p>VETO 还与一系列&quot;约束更新子空间&quot;的工作有亲缘关系，但定位不同：</p>
+<ul>
+<li>持续学习（null-space 方法、正交适配器、Interference-free LoRA）：用旧任务特征定义子空间，<strong>保护</strong>旧知识；</li>
+<li>模型编辑（AlphaEdit）：把编辑投影到待保留知识的零空间，<strong>保护</strong>知识；</li>
+<li>VETO：用&quot;微调会从文本读到什么&quot;定义子空间，目标是<strong>预防</strong>捷径形成。</li>
+</ul>
+<p>同一个&quot;投影到正交补&quot;的数学工具，从&quot;保护&quot;用途改成了&quot;预防&quot;用途——这是 VETO 的独创性所在。</p>
+<hr>
+<h2 id="08-局限与未来方向">08. 局限与未来方向</h2>
+<p>论文也诚实列出了几个边界（第 7 节）：</p>
+<ol>
+<li><strong>只覆盖选择题问答</strong>：捷径的可测性依赖&quot;纯文本准确率&quot;这个直接指标，开放生成（free-form）场景还没有等价的捷径度量；</li>
+<li><strong>只实例化在 LoRA</strong> 上：投影作用在更新的&quot;输入侧&quot;因子（A），扩展到其他适配器形态是未来方向；</li>
+<li><strong>主实验只在 SSv2 微调</strong>：虽然在 NExT-QA/STAR 上也复现了结论，但更广的数据分布仍需验证。</li>
+</ol>
+<p>从工程视角，我认为还有两个值得跟进的点：</p>
+<ul>
+<li><strong>子空间跨语言/跨领域迁移的量化</strong>：表 I 显示六大未见基准的文本激活能量约 0.78–0.84 落在子空间内（远高于随机子空间的 ~0.07），说明校准有泛化性，但对&quot;更异质的文本分布&quot;能覆盖到什么程度，仍值得量化；</li>
+<li><strong>与 RL 微调（VideoRFT 等）的结合</strong>：VETO 是训练期干预，天然可与 RL 阶段串联——RL 阶段同样可能&quot;学捷径&quot;，VETO 的投影思想或许可以直接迁移。</li>
+</ul>
+<hr>
+<h2 id="09-结语：给工程团队的三条启发">09. 结语：给工程团队的三条启发</h2>
+<ol>
+<li><strong>评测分数上涨≠学到了真本事</strong>：如果业务场景存在分布漂移（新数据、新题法、新格式），SFT 涨的分数里可能藏着一条纯文本捷径，上线即翻车。<strong>建议在验收管线里加入&quot;纯文本/纯视觉盲测&quot;作为回归指标</strong>，就像 VETO 用 text-only accuracy 测捷径一样。</li>
+<li><strong>防作弊要在&quot;写入点&quot;下手</strong>：数据清洗需要&quot;定义捷径&quot;（往往定义不了），Loss 惩罚会牺牲精度，解码期纠正治标不治本。<strong>在优化器 step 后把更新投影出捷径子空间</strong>，是成本最低、定位最准的干预——这正是 VETO 的核心工程贡献。</li>
+<li><strong>一次校准、永久复用的低成本方案</strong>：VETO 校准只要几百条纯文本样本跑一次前向（0.03 GPU-h），训练成本仅 +6%，却能在分布漂移下反超 SFT。对任何在训练 VideoLLM 的团队，都值得作为&quot;微调配方的默认选项&quot;试一遍。</li>
+</ol>
+<hr>
+<h2 id="10-参考链接">10. 参考链接</h2>
+<ul>
+<li><strong>论文原文（arXiv）</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.25776" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.25776</a></li>
+<li><strong>论文 HTML 版</strong>：<a target="_blank" href="https://arxiv.org/html/2611.25776v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2611.25776v1</a></li>
+<li><strong>官方代码</strong>：<a target="_blank" href="https://github.com/Youngwoo-git/VETO" rel="external nofollow noreferrer noopener">https://github.com/Youngwoo-git/VETO</a></li>
+<li><strong>相关阅读</strong>：<a href="/papers/2026/02/18/VLM2Vec-V2/">【论文分享】破除多模态检索的&quot;烟囱式&quot;孤岛：VLM2Vec-V2</a>、<a href="/papers/2026/11/16/UniME-V2/">【论文分享】以数据引擎驱动模型进化：UniME-V2</a></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%A7%86%E9%A2%91%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 视频大模型</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E5%BE%AE%E8%B0%83/" rel="tag"># 微调</a>
+              <a href="/tags/Video-LLM/" rel="tag"># Video LLM</a>
+              <a href="/tags/LoRA/" rel="tag"># LoRA</a>
+              <a href="/tags/Shortcut-Learning/" rel="tag"># Shortcut Learning</a>
+              <a href="/tags/%E6%AD%A3%E4%BA%A4%E6%8A%95%E5%BD%B1/" rel="tag"># 正交投影</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/17/WeMM-Embedding-Omni/" rel="prev" title="【论文分享】0.9B 反超 7B、音画交错与检索决策合流：从软件工程视角深度拆解腾讯全模态向量基座 WeMM-Embedding-Omni">
+                  <i class="fa fa-angle-left"></i> 【论文分享】0.9B 反超 7B、音画交错与检索决策合流：从软件工程视角深度拆解腾讯全模态向量基座 WeMM-Embedding-Omni
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/16/RAPID-CodecDecoding/" rel="next" title="【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速">
+                  【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">860k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">52:06</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
