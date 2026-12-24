@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="做过长视频问答或视频检索的团队，对下面这个场景应该不陌生：离线把几小时甚至几十小时的视频切成块、做字幕、建语义索引；在线时用户问“第 37 分钟那辆侧翻的车是怎么被拖走的”，Agent 先在索引里检索出几个候选事件，再把对应视频片段抽帧送进 VLM（ViT 编码 + LLM Prefill），最后生成答案。 单看一条查询，这套流程很合理；但只要同时来 16~32 条查询，系统的账本就开始失控：">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/24/Pylon/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="做过长视频问答或视频检索的团队，对下面这个场景应该不陌生：离线把几小时甚至几十小时的视频切成块、做字幕、建语义索引；在线时用户问“第 37 分钟那辆侧翻的车是怎么被拖走的”，Agent 先在索引里检索出几个候选事件，再把对应视频片段抽帧送进 VLM（ViT 编码 + LLM Prefill），最后生成答案。 单看一条查询，这套流程很合理；但只要同时来 16~32 条查询，系统的账本就开始失控：">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-01-workflow.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-03-concurrency-bottleneck.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-04-cross-query-locality.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-02-master-figure.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-05-system-overview.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-06-event-unit.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-07-cross-query-sharing.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-08-codec-recovery.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-09-kv-layer-diff.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-11-e2e.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-12-goodput.png">
+<meta property="og:image" content="https://lewlh.github.io/images/202612/pylon-10-ablation.png">
+<meta property="article:published_time" content="2026-12-24T04:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-24T04:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Agentic Video Analytics">
+<meta property="article:tag" content="KV Cache 复用">
+<meta property="article:tag" content="Pylon">
+<meta property="article:tag" content="SGLang">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="推理加速">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="视频编解码">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://lewlh.github.io/images/202612/pylon-01-workflow.png">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/24/Pylon/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/24/Pylon/","path":"papers/2026/12/24/Pylon/","title":"【论文分享】向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">559</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">176</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E6%8A%8A%E7%8E%B0%E5%9C%BA%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%9A%E9%95%BF%E8%A7%86%E9%A2%91%E9%97%AE%E7%AD%94%E5%88%B0%E5%BA%95%E8%B4%B5%E5%9C%A8%E5%93%AA%EF%BC%9F"><span class="nav-text">01. 先把现场讲清楚：长视频问答到底贵在哪？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%A4%E6%AE%B5%E5%BC%8F%E6%B5%81%E6%B0%B4%E7%BA%BF%EF%BC%9A%E7%A6%BB%E7%BA%BF%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E5%9C%A8%E7%BA%BF%E5%85%88%E6%A3%80%E7%B4%A2%E5%86%8D%E5%9B%9E%E7%AD%94"><span class="nav-text">1.1 两段式流水线：离线建索引，在线先检索再回答</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%88%90%E6%9C%AC%E5%A4%A7%E5%A4%B4%EF%BC%9A%E6%8A%8A%E7%94%BB%E9%9D%A2%E2%80%9C%E7%89%A9%E5%8C%96%E2%80%9D%E6%88%90%E6%A8%A1%E5%9E%8B%E7%8A%B6%E6%80%81"><span class="nav-text">1.2 真正的成本大头：把画面“物化”成模型状态</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E6%A0%B8%E5%BF%83%E7%9F%9B%E7%9B%BE%EF%BC%9A%E6%83%B3%E5%85%B1%E4%BA%AB%E3%80%81%E6%83%B3%E5%A4%8D%E7%94%A8%EF%BC%8C%E4%BD%86%E6%98%BE%E5%AD%98%E8%A3%85%E4%B8%8D%E4%B8%8B"><span class="nav-text">1.3 核心矛盾：想共享、想复用，但显存装不下</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E4%B8%89%E4%B8%AA%E5%8F%8D%E7%9B%B4%E8%A7%89%E7%9A%84%E5%AE%9E%E6%B5%8B%E5%8F%91%E7%8E%B0"><span class="nav-text">02. 三个反直觉的实测发现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%B9%B6%E5%8F%91%E4%B8%80%E4%B8%8A%E6%9D%A5%EF%BC%8C%E7%93%B6%E9%A2%88%E4%BB%8E%E2%80%9C%E7%94%9F%E6%88%90%E2%80%9D%E5%8F%98%E6%88%90%E2%80%9C%E7%8A%B6%E6%80%81%E7%89%A9%E5%8C%96%E2%80%9D"><span class="nav-text">2.1 并发一上来，瓶颈从“生成”变成“状态物化”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%98%BE%E5%AD%98%E8%A2%AB%E6%B4%BB%E8%B7%83%E6%9F%A5%E8%AF%A2%E5%8D%A0%E6%BB%A1%EF%BC%8C%E7%95%99%E7%BB%99%E7%BC%93%E5%AD%98%E7%9A%84%E4%BD%99%E9%87%8F%E5%BE%88%E5%B0%8F"><span class="nav-text">2.2 显存被活跃查询占满，留给缓存的余量很小</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E4%B8%8D%E5%90%8C%E7%94%A8%E6%88%B7%E7%9A%84%E9%97%AE%E9%A2%98%E4%B8%8D%E5%90%8C%EF%BC%8C%E4%BD%86%E7%9C%8B%E7%9A%84%E5%BE%80%E5%BE%80%E6%98%AF%E5%90%8C%E4%B8%80%E6%AE%B5%E7%94%BB%E9%9D%A2"><span class="nav-text">2.3 不同用户的问题不同，但看的往往是同一段画面</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E7%8E%B0%E6%9C%89%E6%96%B9%E6%A1%88%E4%B8%BA%E4%BB%80%E4%B9%88%E6%B2%A1%E6%8E%A5%E4%BD%8F%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%9C%BA%E4%BC%9A%EF%BC%9F"><span class="nav-text">2.4 现有方案为什么没接住这两个机会？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E6%A0%B8%E5%BF%83%E6%80%9D%E8%B7%AF%EF%BC%9A%E6%8A%8A%E8%A7%86%E9%A2%91%E7%BC%96%E7%A0%81%E5%99%A8%E7%9A%84%E2%80%9C%E5%BA%95%E7%89%87-%E8%A1%A5%E4%B8%81%E2%80%9D%E5%80%9F%E8%BF%87%E6%9D%A5"><span class="nav-text">03. 核心思路：把视频编码器的“底片 + 补丁”借过来</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E5%85%88%E8%A1%A5%E9%BD%90%E5%85%AD%E4%B8%AA%E8%A7%86%E9%A2%91%E7%BC%96%E7%A0%81%E5%B8%B8%E8%AF%86"><span class="nav-text">3.1 先补齐六个视频编码常识</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%B8%A4%E4%B8%AA%E5%85%B3%E9%94%AE%E6%8A%BD%E8%B1%A1%EF%BC%8C%E7%94%A8%E2%80%9C%E5%BA%95%E7%89%87%E5%92%8C%E8%A1%A5%E4%B8%81%E2%80%9D%E5%B0%B1%E8%83%BD%E7%90%86%E8%A7%A3"><span class="nav-text">3.2 两个关键抽象，用“底片和补丁”就能理解</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E5%85%B3%E9%94%AE%E6%8F%90%E9%86%92%EF%BC%9A%E6%81%A2%E5%A4%8D%E6%98%AF%E2%80%9C%E8%BF%91%E4%BC%BC%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%97%A0%E6%8D%9F%E5%A4%8D%E7%94%A8"><span class="nav-text">3.3 关键提醒：恢复是“近似”，不是无损复用</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-%E5%92%8C%E5%90%8C%E9%97%A8%E5%B7%A5%E4%BD%9C-CodecSight-%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="nav-text">3.4 和同门工作 CodecSight 的关系</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E7%B3%BB%E7%BB%9F%E5%85%A8%E8%B2%8C%EF%BC%9A%E4%B8%89%E4%B8%AA%E7%BB%84%E4%BB%B6%EF%BC%8C%E4%B8%80%E6%9D%A1%E6%9F%A5%E8%AF%A2%E7%9A%84%E5%AE%8C%E6%95%B4%E6%97%85%E7%A8%8B"><span class="nav-text">04. 系统全貌：三个组件，一条查询的完整旅程</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E4%B8%89%E5%A4%A7%E7%BB%84%E4%BB%B6%E5%90%84%E7%AE%A1%E4%BB%80%E4%B9%88"><span class="nav-text">4.1 三大组件各管什么</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E4%B8%80%E6%AC%A1%E6%9F%A5%E8%AF%A2%E7%9A%84%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%EF%BC%88%E6%8A%8A%E5%9B%BE%E4%B8%B2%E8%B5%B7%E6%9D%A5%EF%BC%89"><span class="nav-text">4.2 一次查询的生命周期（把图串起来）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E7%A6%BB%E7%BA%BF%EF%BC%9A%E7%A0%81%E6%B5%81%E5%8E%9F%E7%94%9F%E8%AF%81%E6%8D%AE%E7%BB%84%E7%BB%87"><span class="nav-text">05. 离线：码流原生证据组织</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%9B%B4%E6%8E%A5%E8%A7%A3%E6%9E%90%E7%A0%81%E6%B5%81%EF%BC%8C%E4%B8%8D%E9%87%8D%E5%BB%BA%E7%94%BB%E9%9D%A2"><span class="nav-text">5.1 直接解析码流，不重建画面</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8C%89%E5%85%B3%E9%94%AE%E5%B8%A7%E5%88%87%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E5%9B%BA%E5%AE%9A-3-%E7%A7%92%E5%88%87%EF%BC%9F"><span class="nav-text">5.2 为什么按关键帧切，而不是按固定 3 秒切？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E8%AF%AD%E4%B9%89%E4%BA%8B%E4%BB%B6%E4%B8%8E-Event%E2%80%93Unit-Mapping"><span class="nav-text">5.3 语义事件与 Event–Unit Mapping</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-4-%E7%A6%BB%E7%BA%BF%E9%A2%84%E8%AE%A1%E7%AE%97%E7%9A%84%E4%B8%A4%E4%BB%BD%E2%80%9C%E5%B0%8F%E6%8A%84%E2%80%9D"><span class="nav-text">5.4 离线预计算的两份“小抄”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%9C%A8%E7%BA%BF%EF%BC%88%E4%B8%80%EF%BC%89%EF%BC%9A%E6%8A%8A%E9%87%8D%E5%A4%8D%E7%9A%84%E8%A7%86%E8%A7%89%E7%BC%96%E7%A0%81%E5%90%88%E5%B9%B6%E6%8E%89"><span class="nav-text">06. 在线（一）：把重复的视觉编码合并掉</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%85%88%E6%8C%89%E8%AF%AD%E4%B9%89%E7%9B%B8%E4%BC%BC%E5%BA%A6%E7%BB%99%E6%9F%A5%E8%AF%A2%E5%88%86%E7%BB%84"><span class="nav-text">6.1 先按语义相似度给查询分组</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E6%A3%80%E7%B4%A2%E5%AE%8C%E5%86%8D%E8%A7%A3%E6%9E%90%E5%88%B0%E6%89%A7%E8%A1%8C%E5%8D%95%E5%85%83%EF%BC%8C%E6%8C%89-unit-ID-%E6%89%BE%E9%87%8D%E5%8F%A0"><span class="nav-text">6.2 检索完再解析到执行单元，按 unit ID 找重叠</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%AA%E5%85%B1%E4%BA%AB%E8%A7%86%E8%A7%89%E7%BC%96%E7%A0%81%EF%BC%8C%E4%B8%8D%E5%85%B1%E4%BA%AB-LLM-%E4%B8%8A%E4%B8%8B%E6%96%87%EF%BC%9F"><span class="nav-text">6.3 为什么只共享视觉编码，不共享 LLM 上下文？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E5%9C%A8%E7%BA%BF%EF%BC%88%E4%BA%8C%EF%BC%89%EF%BC%9A%E5%8F%AA%E7%95%99%E5%85%B3%E9%94%AE%E5%B8%A7%E5%BA%95%E7%89%87%EF%BC%8C%E6%8C%89%E9%9C%80%E6%81%A2%E5%A4%8D-P-B-%E5%B8%A7"><span class="nav-text">07. 在线（二）：只留关键帧底片，按需恢复 P&#x2F;B 帧</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E5%85%88%E6%8A%8A%E2%80%9C%E5%91%BD%E4%B8%AD%E4%B8%8E%E5%9B%9E%E9%80%80%E2%80%9D%E7%9A%84%E8%A7%84%E5%88%99%E8%AF%B4%E6%B8%85%E6%A5%9A"><span class="nav-text">7.1 先把“命中与回退”的规则说清楚</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E8%A7%86%E8%A7%89%E7%8A%B6%E6%80%81%E6%81%A2%E5%A4%8D%EF%BC%9A%E8%B7%B3%E8%BF%87-P-B-%E5%B8%A7%E7%9A%84-ViT-%E7%BC%96%E7%A0%81"><span class="nav-text">7.2 视觉状态恢复：跳过 P&#x2F;B 帧的 ViT 编码</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-KV-%E7%8A%B6%E6%80%81%E6%81%A2%E5%A4%8D%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9B%B4%E9%9A%BE%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E2%80%9C%E9%80%90%E5%B1%82%E2%80%9D%EF%BC%9F"><span class="nav-text">7.3 KV 状态恢复：为什么更难，为什么要“逐层”？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-%E9%A2%84%E6%B5%8B%E5%99%A8%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%E3%80%81%E6%80%8E%E4%B9%88%E7%BB%B4%E6%8A%A4%EF%BC%9F"><span class="nav-text">7.4 预测器长什么样、怎么维护？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-5-%E9%80%89%E6%8B%A9%E6%80%A7-Prefill%EF%BC%9A%E6%8A%8A%E6%81%A2%E5%A4%8D%E5%A5%BD%E7%9A%84-KV-%E6%94%BE%E5%9B%9E%E5%8E%9F%E4%BD%8D%EF%BC%8C%E5%8F%AA%E7%AE%97%E7%9C%9F%E6%AD%A3%E7%BC%BA%E7%9A%84%E9%83%A8%E5%88%86"><span class="nav-text">7.5 选择性 Prefill：把恢复好的 KV 放回原位，只算真正缺的部分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-6-%E5%9C%A8%E7%BA%BF%E5%BC%80%E9%94%80%E4%B8%8E%E7%BC%93%E5%AD%98%E8%A1%8C%E4%B8%BA"><span class="nav-text">7.6 在线开销与缓存行为</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E5%AE%9E%E7%8E%B0%E6%8B%86%E8%A7%A3%EF%BC%9A%E4%BF%A1%E5%8F%B7%E6%80%8E%E4%B9%88%E4%B8%80%E8%B7%AF%E5%B8%A6%E8%BF%9B-SGLang"><span class="nav-text">08. 实现拆解：信号怎么一路带进 SGLang</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E4%BB%A3%E7%A0%81%E8%B4%A6%E6%9C%AC"><span class="nav-text">8.1 代码账本</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E6%94%B9%E5%8A%A8%E8%90%BD%E5%9C%A8%E5%93%AA%E4%B8%89%E5%9D%97%E2%80%9C%E6%B7%B1%E6%B0%B4%E5%8C%BA%E2%80%9D%EF%BC%9F"><span class="nav-text">8.2 改动落在哪三块“深水区”？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E9%BB%98%E8%AE%A4%E5%8F%82%E6%95%B0"><span class="nav-text">8.3 默认参数</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E7%A6%BB%E7%BA%BF-%E5%9C%A8%E7%BA%BF%E5%BC%80%E9%94%80%E8%B4%A6%E6%9C%AC"><span class="nav-text">8.4 离线&#x2F;在线开销账本</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E5%AE%9E%E9%AA%8C%E8%B4%A6%E6%9C%AC%EF%BC%9A%E5%93%AA%E9%87%8C%E8%B5%A2%E4%BA%86%E3%80%81%E4%BB%A3%E4%BB%B7%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-text">09. 实验账本：哪里赢了、代价是什么</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#9-1-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E7%BD%AE%EF%BC%88%E5%88%A4%E6%96%AD%E7%BB%93%E8%AE%BA%E8%BE%B9%E7%95%8C%E7%9A%84%E4%BE%9D%E6%8D%AE%EF%BC%89"><span class="nav-text">9.1 实验设置（判断结论边界的依据）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-2-%E7%AB%AF%E5%88%B0%E7%AB%AF%E7%BB%93%E6%9E%9C"><span class="nav-text">9.2 端到端结果</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-3-%E5%A2%9E%E7%9B%8A%E4%BB%8E%E5%93%AA%E6%9D%A5%EF%BC%9A%E8%B5%84%E6%BA%90%E6%B6%88%E8%80%97%E4%B8%8E%E9%80%90%E7%BB%84%E4%BB%B6%E6%B6%88%E8%9E%8D"><span class="nav-text">9.3 增益从哪来：资源消耗与逐组件消融</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-4-%E6%81%A2%E5%A4%8D%E6%96%B9%E6%B3%95%E5%AF%B9%E6%AF%94%E3%80%81%E9%80%90%E5%B1%82%E9%A2%84%E6%B5%8B%E5%99%A8%E4%B8%8E-FullCache"><span class="nav-text">9.4 恢复方法对比、逐层预测器与 FullCache</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-5-%E4%B8%89%E4%B8%AA%E5%80%BC%E5%BE%97%E8%AE%B0%E4%BD%8F%E7%9A%84%E8%B0%83%E5%8F%82%E6%97%8B%E9%92%AE"><span class="nav-text">9.5 三个值得记住的调参旋钮</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-6-%E8%B7%A8%E7%BC%96%E8%A7%A3%E7%A0%81%E5%99%A8%E6%B3%9B%E5%8C%96%EF%BC%9AH-265"><span class="nav-text">9.6 跨编解码器泛化：H.265</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92%EF%BC%9A%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87%E9%87%8C%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%8B%BF%E8%B5%B0%E7%9A%84%E6%96%B9%E6%B3%95%E8%AE%BA"><span class="nav-text">10. 软件工程视角：这篇论文里能直接拿走的方法论</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#10-1-%E5%85%88%E6%8A%8A%E2%80%9C%E9%80%BB%E8%BE%91%E5%8D%95%E5%85%83%E2%80%9D%E5%92%8C%E2%80%9C%E7%89%A9%E7%90%86%E5%8D%95%E5%85%83%E2%80%9D%E6%8B%86%E5%BC%80%EF%BC%8C%E5%86%8D%E8%B0%88%E5%85%B1%E4%BA%AB%E4%B8%8E%E7%BC%93%E5%AD%98"><span class="nav-text">10.1 先把“逻辑单元”和“物理单元”拆开，再谈共享与缓存</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-2-%E6%8A%8A%E2%80%9C%E7%BC%93%E5%AD%98%E2%80%9D%E5%8D%87%E7%BA%A7%E4%B8%BA%E2%80%9C%E9%94%9A%E7%82%B9-%E5%8F%AF%E6%81%A2%E5%A4%8D%E5%A2%9E%E9%87%8F%E2%80%9D"><span class="nav-text">10.2 把“缓存”升级为“锚点 + 可恢复增量”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-3-%E5%85%B1%E4%BA%AB%E8%AE%A1%E7%AE%97%E8%A6%81%E5%9F%BA%E4%BA%8E%E2%80%9C%E6%9F%A5%E8%AF%A2%E6%97%A0%E5%85%B3%E2%80%9D%E7%9A%84%E9%83%A8%E5%88%86%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B8%80%E6%A0%B7%E7%9A%84%E8%BE%93%E5%85%A5%E2%80%9D"><span class="nav-text">10.3 共享计算要基于“查询无关”的部分，而不是“看起来一样的输入”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-4-%E8%BF%91%E4%BC%BC%E8%AE%A1%E7%AE%97%E4%B8%80%E5%AE%9A%E8%A6%81%E9%85%8D%E2%80%9C%E4%BF%AE%E6%AD%A3-%E5%9B%9E%E9%80%80-%E8%B4%A8%E9%87%8F%E9%97%A8%E7%A6%81%E2%80%9D"><span class="nav-text">10.4 近似计算一定要配“修正 + 回退 + 质量门禁”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-5-%E5%85%88%E6%B6%88%E8%B4%B9%E7%B3%BB%E7%BB%9F%E9%87%8C%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E7%9A%84%E7%BB%93%E6%9E%84%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%88%AB%E6%80%A5%E7%9D%80%E9%80%A0%E6%96%B0%E4%BF%A1%E5%8F%B7"><span class="nav-text">10.5 先消费系统里已经存在的结构元数据，别急着造新信号</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-6-%E7%A8%80%E7%96%8F%E6%89%A7%E8%A1%8C%EF%BC%9A%E6%8A%8A%E5%B7%B2%E6%9C%89%E7%9A%84%E7%8A%B6%E6%80%81%E6%94%BE%E5%9B%9E%E5%8E%9F%E4%BD%8D%EF%BC%8C%E5%8F%AA%E7%AE%97%E7%9C%9F%E6%AD%A3%E7%BC%BA%E7%9A%84%E9%83%A8%E5%88%86"><span class="nav-text">10.6 稀疏执行：把已有的状态放回原位，只算真正缺的部分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#10-7-%E4%BA%A4%E4%BB%98%E5%8D%95%E4%BD%8D%E8%A6%81%E8%B4%AF%E7%A9%BF%E4%BB%8E%E7%A6%BB%E7%BA%BF%E5%88%B0%E5%9C%A8%E7%BA%BF%E7%9A%84%E5%85%A8%E9%93%BE%E8%B7%AF%E8%BA%AB%E4%BB%BD"><span class="nav-text">10.7 交付单位要贯穿从离线到在线的全链路身份</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#11-%E5%A6%82%E6%9E%9C%E8%A6%81%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E4%B8%9A%E5%8A%A1%E9%87%8C%E8%90%BD%E5%9C%B0%EF%BC%9A%E5%8F%82%E8%80%83%E8%93%9D%E5%9B%BE"><span class="nav-text">11. 如果要在自己的业务里落地：参考蓝图</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#11-1-%E5%85%88%E5%81%9A%E5%89%8D%E6%8F%90%E6%A3%80%E6%9F%A5%EF%BC%88%E4%B8%8D%E6%BB%A1%E8%B6%B3%E5%B0%B1%E5%88%AB%E7%A1%AC%E4%B8%8A%EF%BC%89"><span class="nav-text">11.1 先做前提检查（不满足就别硬上）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#11-2-%E5%8F%82%E8%80%83%E9%83%A8%E7%BD%B2%E6%9E%B6%E6%9E%84"><span class="nav-text">11.2 参考部署架构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#11-3-%E6%A0%B8%E5%BF%83%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B%E4%B8%8E%E9%94%AE%E8%AE%BE%E8%AE%A1"><span class="nav-text">11.3 核心数据模型与键设计</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#11-4-%E5%88%86%E9%98%B6%E6%AE%B5%E8%90%BD%E5%9C%B0%E8%B7%AF%E7%BA%BF%EF%BC%88%E4%B8%8D%E5%BF%85%E4%B8%80%E4%B8%8A%E6%9D%A5%E6%94%B9-SGLang%EF%BC%89"><span class="nav-text">11.4 分阶段落地路线（不必一上来改 SGLang）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#11-5-%E4%B8%8A%E7%BA%BF%E7%9B%91%E6%8E%A7%E3%80%81%E7%81%B0%E5%BA%A6%E4%B8%8E%E5%9B%9E%E6%BB%9A%E6%B8%85%E5%8D%95"><span class="nav-text">11.5 上线监控、灰度与回滚清单</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#11-6-%E5%AE%B9%E9%87%8F%E4%B8%8E%E6%88%90%E6%9C%AC%E4%BC%B0%E7%AE%97"><span class="nav-text">11.6 容量与成本估算</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#12-%E6%89%B9%E5%88%A4%E6%80%A7%E9%98%85%E8%AF%BB%EF%BC%9A%E5%B1%80%E9%99%90%E3%80%81%E7%96%91%E7%82%B9%E4%B8%8E%E5%A4%8D%E7%8E%B0%E9%A3%8E%E9%99%A9"><span class="nav-text">12. 批判性阅读：局限、疑点与复现风险</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#13-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F-Pylon"><span class="nav-text">13. 总结：一句话记住 Pylon</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#14-%E5%BB%B6%E4%BC%B8%E9%98%85%E8%AF%BB%EF%BC%9A%E6%9C%AC%E5%8D%9A%E5%AE%A2%E7%9B%B8%E5%85%B3%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB"><span class="nav-text">14. 延伸阅读：本博客相关论文分享</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#15-%E5%90%8D%E8%AF%8D%E9%80%9F%E6%9F%A5%E8%A1%A8"><span class="nav-text">15. 名词速查表</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">176</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">559</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/24/Pylon/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-24 12:00:00" itemprop="dateCreated datePublished" datetime="2026-12-24T12:00:00+08:00">2026-12-24</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>18k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>1:04</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>做过长视频问答或视频检索的团队，对下面这个场景应该不陌生：<strong>离线把几小时甚至几十小时的视频切成块、做字幕、建语义索引；在线时用户问“第 37 分钟那辆侧翻的车是怎么被拖走的”，Agent 先在索引里检索出几个候选事件，再把对应视频片段抽帧送进 VLM（ViT 编码 + LLM Prefill），最后生成答案。</strong></p>
+<p>单看一条查询，这套流程很合理；但只要<strong>同时来 16~32 条查询</strong>，系统的账本就开始失控：</p>
+<ul>
+<li>16 路并发时，视觉编码 + LLM Prefill 占了总执行延迟的 <strong>66%</strong>；</li>
+<li>32 路并发时，中间状态（视觉 embedding + KV Cache）要 <strong>140~223 GiB</strong>，直接超过一张 H200 的 140 GiB 显存；</li>
+<li>更反直觉的是：<strong>用户问的问题明明各不相同，但他们检索到的视频片段却高度重叠</strong>——不同问题经常指向同一段新闻画面、同一个监控片段、同一个讲座小节。</li>
+</ul>
+<p>2026 年 12 月，来自<strong>新加坡南洋理工大学（NTU）与佐治亚理工学院</strong>的团队（也正是我们在<a href="/papers/2026/12/23/CodecSight/">《向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍》</a>中拆解过的同门工作核心作者）在 arXiv 上发表了 <strong>Pylon</strong>：</p>
+<blockquote>
+<p><strong>《Pylon: Exploiting Video Codec Structure for Efficient Agentic Video Analytics》</strong>（arXiv:2612.14823，2026-12-09，17 页 / 20 图 / 2 表）</p>
+</blockquote>
+<p>它没有去造更聪明的检索算法，也没有去剪视觉 Token，而是把视频压缩码流里<strong>本来就存在的结构</strong>——I 帧（关键帧）、P/B 帧、运动矢量、残差——借过来做了一套<strong>贯穿“语义检索”和“物理执行”的执行机制</strong>：</p>
+<blockquote>
+<p><strong>关键帧把视频切成一段段“与查询无关的稳定单元”，让并发查询能共享同一次视觉编码；P/B 帧本来就是靠“参考关键帧 + 运动/残差”算出来的，于是系统可以只缓存关键帧的状态，其他帧的状态按需“恢复”出来。</strong></p>
+</blockquote>
+<p>这篇笔记<strong>刻意不展开论文里的公式和矩阵推导</strong>，而是按工程直觉回答四个问题：</p>
+<ol>
+<li>长视频问答到底贵在哪？为什么传统缓存救不了？</li>
+<li>Pylon 的“锚点 + 增量”到底是什么意思？为什么能成立？</li>
+<li>系统分成哪几块？在线每一秒都在发生什么？</li>
+<li>这篇论文有哪些可以直接抄走的工程方法论，真要落地该怎么分期、怎么防坑？</li>
+</ol>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Pylon: Exploiting Video Codec Structure for Efficient Agentic Video Analytics</em><br>
+<strong>论文编号</strong>：arXiv:2612.14823v1（2026-12-09 提交）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2612.14823" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2612.14823</a>（<a target="_blank" href="https://arxiv.org/pdf/2612.14823" rel="external nofollow noreferrer noopener">PDF</a>）<br>
+<strong>作者团队</strong>：Wenyan Chen*、Yulin Zou*（Equal contribution，NTU Singapore）、Francisco Romero（Georgia Institute of Technology）、Dmitrii Ustiugov（NTU Singapore）；通讯作者 Wenyan Chen<br>
+<strong>开源状态</strong>：论文正文<strong>未给出代码/数据发布地址</strong>；实现建立在 SGLang 0.5.12 之上（约 9,000 行 Python + 1,400 行 C），论文还披露实现过程使用了 OpenAI Codex 辅助。想复跑需要自己补工程，属于“系统论文 + 研究原型”。<br>
+<strong>核心领域</strong>：Agentic Video Analytics、Codec-Aware Serving、Cross-Query Computation Sharing、Anchor–Delta State Recovery、Selective Prefill、SGLang<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>延迟</strong>：六组模型×基准组合全部最低延迟，平均 <strong>1.9×</strong>、最高 <strong>3.7×</strong> 加速；</li>
+<li><strong>吞吐与质量</strong>：goodput 几何平均 <strong>+28.5%</strong>（最高 +54.5%）；准确率 4/6 配置最高，六组全部 ≥ AVA，平均 +1.0 pp；</li>
+<li><strong>资源</strong>：回答阶段输入 Token <strong>-50%</strong>、KV-cache footprint <strong>-47%</strong>、Prefill FLOPs <strong>-62%~-66%</strong>（对比 AVA/基线）；</li>
+<li><strong>恢复粒度</strong>：只缓存关键帧 anchor（默认 GPU 缓存 20 GiB，LRU，命中率 95.5%~95.7%），P/B 帧状态全部按需恢复，KV 恢复仅约 <strong>12 ms/帧</strong>，视觉恢复 <strong>0.7~1.3 ms/帧</strong>，总控制开销 &lt;0.1%（Qwen3-VL）~0.8%（InternVL3）；</li>
+<li><strong>泛化性</strong>：同一运行时直接支持 <strong>H.264 / H.265</strong>（H.265 只需重训恢复预测器，精度 61.0% vs H.264 62.7%，中位延迟还低 10.1%）。</li>
+</ul>
+</blockquote>
+<span id="more"></span>
+<hr>
+<h2 id="01-先把现场讲清楚：长视频问答到底贵在哪？">01. 先把现场讲清楚：长视频问答到底贵在哪？</h2>
+<h3 id="1-1-两段式流水线：离线建索引，在线先检索再回答">1.1 两段式流水线：离线建索引，在线先检索再回答</h3>
+<p>长视频分析不是把整段视频直接塞给大模型，而是走一套 <strong>Agentic Video Analytics（智能体视频分析）</strong> 的两阶段流水线（论文 Fig.1）：</p>
+<p><img src="/images/202612/pylon-01-workflow.png" alt="Agentic video analytics 的典型工作流：离线建证据索引，在线先检索证据、再做多模态问答" loading="lazy"></p>
+<p><strong>离线准备</strong></p>
+<ol>
+<li>把长视频按时间切成 chunk（固定 3 秒窗口，或者按场景/镜头切）；</li>
+<li>用 VLM 给每个 chunk 生成文字描述（caption）、向量 embedding、时间戳；</li>
+<li>把语义或时间相关的 chunk 合并成<strong>语义事件（semantic event）</strong>，构成证据索引（AVA 里叫 Event-Knowledge Graph, EKG）。</li>
+</ol>
+<p><strong>在线查询</strong></p>
+<ol>
+<li><strong>证据检索</strong>：Agent 拿用户问题去查索引，多轮 <code>Retrieval → Reason → Refine</code>，定位到几个相关事件；</li>
+<li><strong>多模态回答</strong>：把事件对应回视频时间区间，抽帧、解码，送进 VLM：
+<ul>
+<li><strong>ViT 视觉编码器</strong>先把每一帧变成一串视觉 Token（也就是视觉 embedding）；</li>
+<li>视觉 Token 加上用户问题文本，拼成多模态输入序列；</li>
+<li><strong>LLM Prefill</strong> 把整段序列算成逐层的 KV 状态；</li>
+<li>最后自回归 Decode 生成答案。</li>
+</ul>
+</li>
+</ol>
+<h3 id="1-2-真正的成本大头：把画面“物化”成模型状态">1.2 真正的成本大头：把画面“物化”成模型状态</h3>
+<p>论文把“视觉编码 + LLM Prefill”这段过程统称为 <strong>state materialization（状态物化）</strong>——意思是把选中的视频帧，真正算成两类中间状态：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">中间状态</th>
+<th style="text-align:left">谁生成</th>
+<th style="text-align:left">依赖什么</th>
+<th style="text-align:left">活多久</th>
+<th style="text-align:left">32 并发时占多少显存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>视觉 embedding</strong></td>
+<td style="text-align:left">ViT 视觉编码器</td>
+<td style="text-align:left">只依赖“选了哪些帧、怎么分组”，<strong>与用户问题无关</strong></td>
+<td style="text-align:left">瞬态，Prefill 用完就能释放</td>
+<td style="text-align:left">24~39 GiB</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>KV 状态</strong></td>
+<td style="text-align:left">LLM 逐层注意力</td>
+<td style="text-align:left">不仅依赖帧内容，还依赖<strong>前面已经输入了什么、Token 处在什么位置</strong></td>
+<td style="text-align:left">整个解码阶段都要留着</td>
+<td style="text-align:left">116~184 GiB</td>
+</tr>
+</tbody>
+</table>
+<p>这两个状态的差别非常关键，Pylon 后面的设计几乎都在围绕它做文章：</p>
+<ul>
+<li><strong>视觉 embedding 与问题无关</strong>：两个人同时问同一段视频，只要抽的是同一批帧、按同样方式分组，视觉编码结果就完全一样——可以共享；</li>
+<li><strong>KV 状态与上下文绑定</strong>：前面的输入、Token 位置、甚至问题文本都会影响 KV，不能直接拿别人的 KV 来用——只能留“可以恢复的锚点”，在当前查询的上下文里重新恢复它。</li>
+</ul>
+<p>作者在单张 H200 上 profile 了 Qwen3-VL-8B 随并发数增大的延迟与显存变化（论文 Fig.3）：</p>
+<p><img src="/images/202612/pylon-03-concurrency-bottleneck.png" alt="并发下两个瓶颈：(a) 视觉编码+Prefill 的延迟占比随 batch 迅速上升；(b) KV 状态与视觉 embedding 的显存占用线性膨胀" loading="lazy"></p>
+<p>几个值得抄进容量评估文档的数字：</p>
+<ul>
+<li><strong>batch=1</strong> 时，LLM Decode 占 80% 延迟，看起来“瓶颈在生成”；</li>
+<li><strong>batch=8 / 16</strong> 时，视觉编码 + Prefill 合计升到 <strong>51% / 66%</strong>；状态物化的绝对耗时从 <strong>4.2 秒涨到 44.6 秒（10.7×）</strong>，而 Decode 只从 16.7 秒涨到 23.0 秒（1.4×）；</li>
+<li>batch=16 时，<strong>光 LLM Prefill 就占 52%</strong>——因为检索出来的帧会展开成一大串视觉 Token；</li>
+<li>显存方面，batch=8 时两类状态合计 35~56 GiB；batch=32 时要 <strong>140~223 GiB</strong>，LVBench 上光 KV Cache 就超过 H200 的 140 GiB（还没算模型权重）。</li>
+</ul>
+<blockquote>
+<p>[!IMPORTANT]<br>
+<strong>工程账本第一课</strong>：单请求压测看到的瓶颈（Decode）和并发服务时的瓶颈（Prefill + 视觉编码 + 显存）完全不是一回事。做容量规划要用<strong>目标并发档位</strong>去测，不能拿 batch=1 的 profile 拍脑袋。</p>
+</blockquote>
+<h3 id="1-3-核心矛盾：想共享、想复用，但显存装不下">1.3 核心矛盾：想共享、想复用，但显存装不下</h3>
+<p>论文要解决的矛盾可以浓缩成两句话：</p>
+<ol>
+<li>不同查询其实在看<strong>重叠的视频片段</strong>，视觉编码和 Prefill 完全可以共享；</li>
+<li>但共享和复用需要把中间状态缓存住，而<strong>活跃查询本身已经把显存吃满了</strong>——缓存全部帧级状态会和在线请求抢显存；放不下就只能驱逐、卸载或重算，又会把省下来的时间吐回去。</li>
+</ol>
+<p>所以 Pylon 要找的是一种**“单位视觉工作”**：它既能让多个查询共享计算，又能用很低的存储成本跨请求恢复。视频编码器恰好提供了这个现成概念。</p>
+<hr>
+<h2 id="02-三个反直觉的实测发现">02. 三个反直觉的实测发现</h2>
+<h3 id="2-1-并发一上来，瓶颈从“生成”变成“状态物化”">2.1 并发一上来，瓶颈从“生成”变成“状态物化”</h3>
+<p>见上一节 Fig.3。这也是为什么 Pylon 没有去卷投机解码、KV 量化这些常规推理加速，而是把火力集中在 ViT 编码和 LLM Prefill。</p>
+<h3 id="2-2-显存被活跃查询占满，留给缓存的余量很小">2.2 显存被活跃查询占满，留给缓存的余量很小</h3>
+<p>视觉 embedding 是瞬态的，KV 状态要一直留到解码结束。长视频证据的视觉 Token 本来就多，并发一上来 KV Cache 线性膨胀——<strong>传统“把每帧状态都缓存起来”的做法没有生存空间。</strong></p>
+<h3 id="2-3-不同用户的问题不同，但看的往往是同一段画面">2.3 不同用户的问题不同，但看的往往是同一段画面</h3>
+<p>作者按 AVA 的方式把视频切成 3 秒 chunk，回放三个长视频基准上的查询，统计每个 chunk 被多少条查询访问（论文 Fig.4）：</p>
+<p><img src="/images/202612/pylon-04-cross-query-locality.png" alt="跨查询证据局部性：(a) 大量 chunk 被多条查询重复访问；(b) 重复访问的时间间隔跨度从秒到百秒以上" loading="lazy"></p>
+<ul>
+<li>VideoMME / LVBench / InfiniBench 上，分别有 <strong>34.8% / 62.9% / 68.7%</strong> 被访问的 chunk 被<strong>至少两条不同查询</strong>检索到；</li>
+<li>InfiniBench 上 <strong>27.4%</strong> 的 chunk 被 <strong>5 条以上查询</strong>访问；</li>
+<li>重复访问的时间间隔跨度很宽：LVBench / InfiniBench 上 43% / 73% 的连续跨查询访问，间隔超过 <strong>100 秒</strong>。</li>
+</ul>
+<p>于是机会自然分成两类：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">时间尺度</th>
+<th style="text-align:left">机会</th>
+<th style="text-align:left">Pylon 的对应做法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">几秒内同时到达</td>
+<td style="text-align:left"><strong>并发查询共享同一次视觉编码</strong></td>
+<td style="text-align:left">查询分组 + 事件到执行单元的映射，共享单元只编码一次</td>
+</tr>
+<tr>
+<td style="text-align:left">几十到几百秒后才来</td>
+<td style="text-align:left"><strong>跨请求复用中间状态</strong>，但不能把每帧都缓存</td>
+<td style="text-align:left">只存关键帧 anchor，P/B 帧状态按需恢复</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-4-现有方案为什么没接住这两个机会？">2.4 现有方案为什么没接住这两个机会？</h3>
+<p><strong>问题一：证据组织和物理执行脱节。</strong></p>
+<ul>
+<li>语义事件为了“完整、连贯”，常把多个 chunk 合并成一个事件（比如 AVA）；</li>
+<li>但合并之后，不同查询如果各自再决定抽哪些帧、怎么分组，<strong>同一段画面在不同查询里得到的视觉输入可能就不一样</strong>（抽帧偏移半秒、分组不同），下游没法直接共享视觉编码。</li>
+</ul>
+<p><strong>问题二：状态复用依赖“把物化好的状态留着”。</strong></p>
+<ul>
+<li>CacheBlend / VLCache / Kamera 这类方案会缓存视觉 embedding 或 KV，靠选择性重算或重新填充来复用；</li>
+<li>但只要还是<strong>按帧级</strong>把大量状态留在 GPU 上，就会和活跃查询抢显存；</li>
+<li>放到 CPU/磁盘或驱逐，就要承担加载带宽或重算成本。</li>
+</ul>
+<p>Pylon 的切入点就是这两条：<strong>用码流结构定义“与查询无关的执行单元”，再用码流依赖关系做“稀疏锚点 + 按需恢复”</strong>。</p>
+<hr>
+<h2 id="03-核心思路：把视频编码器的“底片-补丁”借过来">03. 核心思路：把视频编码器的“底片 + 补丁”借过来</h2>
+<h3 id="3-1-先补齐六个视频编码常识">3.1 先补齐六个视频编码常识</h3>
+<p>不需要会写解码器，把下面几个词和系统设计对上号就够了：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">概念</th>
+<th style="text-align:left">一句话解释</th>
+<th style="text-align:left">在 Pylon 里扮演什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>I 帧 / 关键帧</strong></td>
+<td style="text-align:left">独立编码的完整画面，不参考其他帧</td>
+<td style="text-align:left"><strong>Anchor（锚点）</strong>：执行单元的起点，也是状态缓存的“底片”</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>P 帧</strong></td>
+<td style="text-align:left">参考前面的帧，只记录“往哪搬 + 补多少”</td>
+<td style="text-align:left"><strong>Delta（增量）</strong>：状态不单独缓存，需要时从锚点恢复</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>B 帧</strong></td>
+<td style="text-align:left">参考前后多个帧做双向预测</td>
+<td style="text-align:left">同上，而且参考链可能多跳、多参考</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>GOP（图像组）</strong></td>
+<td style="text-align:left">从一个 I 帧到下一个 I 帧之前的一组帧</td>
+<td style="text-align:left">执行单元的物理边界</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>运动矢量 MV</strong></td>
+<td style="text-align:left">当前画面块相对参考帧匹配块的位移</td>
+<td style="text-align:left">告诉系统“锚点上的信息该搬到目标帧的哪个位置”</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>残差</strong></td>
+<td style="text-align:left">按运动矢量搬过来的预测块与真实画面的差值</td>
+<td style="text-align:left">告诉系统“搬完之后还差多少”，作为修正线索</td>
+</tr>
+</tbody>
+</table>
+<p>论文只处理 <strong>closed GOP（封闭 GOP）</strong>：预测依赖不跨 GOP 边界，所以每一组帧都能只靠本组的关键帧恢复。现代编码器在最大 GOP 时长限制内，通常会在<strong>场景切换处自动插入关键帧</strong>，所以关键帧边界天然对齐画面变化——不需要自己再做镜头检测，也不需要重新编码。</p>
+<h3 id="3-2-两个关键抽象，用“底片和补丁”就能理解">3.2 两个关键抽象，用“底片和补丁”就能理解</h3>
+<p><img src="/images/202612/pylon-02-master-figure.png" alt="Pylon 总览：上半部分是码流原生的证据组织（语义事件 → 执行单元 → Event–Unit Mapping），下半部分是在线运行时的共享视觉执行与按需状态物化" loading="lazy"></p>
+<p><strong>抽象一：把“检索粒度”和“执行粒度”拆成两层</strong></p>
+<ul>
+<li><strong>执行单元（Execution Unit）</strong>：从某个关键帧开始，到下一个关键帧之前（按显示顺序）的所有帧，最后一组延伸到视频结尾。每个单元只属于它的起始关键帧，用“源视频 + 起始关键帧”唯一标识；它还规定了一套<strong>固定的、与查询无关的</strong>抽帧和时间分组方式。</li>
+<li><strong>语义事件（Semantic Event）</strong>：在相邻执行单元之上做字幕、按语义相似度合并得到，可以跨多个执行单元，用来保住“完整活动”的语义。</li>
+<li><strong>Event–Unit Mapping</strong>：一张映射表，记录每个语义事件按顺序由哪些执行单元组成。</li>
+</ul>
+<p>这样，<strong>不同查询即使检索到的事件组合不同，只要它们包含同一个底层执行单元，这个单元的视觉输入就一定完全一致</strong>，可以只编码一次。</p>
+<p><strong>抽象二：把“缓存全部状态”改造成“只留关键帧 + 按需恢复”</strong></p>
+<ul>
+<li>只缓存关键帧对应的<strong>视觉状态</strong>和<strong>KV 状态</strong>作为 anchor；</li>
+<li>P/B 帧的状态<strong>不缓存</strong>，需要时从锚点出发，用“码流运动关系搬运 + 轻量神经网络修正”现场恢复；</li>
+<li>恢复出来的视觉状态可以直接跳过这些帧的 ViT 编码；</li>
+<li>恢复出来的 KV 状态还可以配合<strong>选择性 Prefill</strong>，跳过对应视觉 Token 的 LLM Prefill。</li>
+</ul>
+<h3 id="3-3-关键提醒：恢复是“近似”，不是无损复用">3.3 关键提醒：恢复是“近似”，不是无损复用</h3>
+<p>这点一定要先讲清楚，否则很容易误解成“码流里已经藏了大模型的状态”。</p>
+<ul>
+<li>ViT 和 LLM 对画面做的是复杂的非线性变换，码流里的运动矢量和残差只是<strong>像素域</strong>的预测关系，推不出 Transformer 里的 hidden state 或 K/V；</li>
+<li>所以 Pylon 把码流信息当成<strong>先验线索</strong>：先把锚点的状态按运动关系“搬”到目标帧的 Token 位置，再用一个<strong>很小的神经网络</strong>修正搬运补不上的差异；</li>
+<li>它是有损近似：论文消融里，单看“锚点 + 增量恢复”这一步，会带来 <strong>0.6~0.7 个百分点</strong>的准确率损失；但前面的码流原生证据组织又赚回了 2.3~9.0 个百分点，所以整体账本还是赚的。</li>
+</ul>
+<p>打个比方：<strong>关键帧状态是一张高清底片，码流运动/残差是“该往哪挪、哪里改了一点”的草稿；Pylon 用草稿把底片快速裁成下一帧的样子，再用一个小修图师（MLP）补几笔——快是快，但不是原始相机重新拍一张。</strong></p>
+<h3 id="3-4-和同门工作-CodecSight-的关系">3.4 和同门工作 CodecSight 的关系</h3>
+<p>Pylon 的作者与我们在<a href="/papers/2026/12/23/CodecSight/">前一篇笔记</a>里拆解过的 CodecSight（arXiv:2604.06036）高度重叠，两篇都从“视频码流是免费的结构化元数据”出发，但场景和用法不同：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">维度</th>
+<th style="text-align:left">CodecSight</th>
+<th style="text-align:left">Pylon</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">场景</td>
+<td style="text-align:left"><strong>单路流式视频</strong>滑动窗口推理（40s 窗 / 8s 步长）</td>
+<td style="text-align:left"><strong>共享长视频库上的多路并发查询</strong>（Agentic Video Analytics）</td>
+</tr>
+<tr>
+<td style="text-align:left">码流结构怎么用</td>
+<td style="text-align:left">用运动矢量阈值在 ViT 前剪掉不动的 patch；I 帧当刷新锚点重算重叠窗口 KV</td>
+<td style="text-align:left">关键帧边界切执行单元 → 并发查询共享视觉编码；运动/残差 → 按需恢复 P/B 帧视觉与 KV 状态</td>
+</tr>
+<tr>
+<td style="text-align:left">是否需要训练</td>
+<td style="text-align:left">免训练、免离线 profiling</td>
+<td style="text-align:left"><strong>需要离线校准/训练每层 MLP 预测器</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">状态复用方式</td>
+<td style="text-align:left">滑动窗口内复用上一窗口 KV + 位置修正 + I 帧锚点刷新</td>
+<td style="text-align:left">只缓存关键帧 anchor；P/B 帧靠码流增量恢复</td>
+</tr>
+<tr>
+<td style="text-align:left">核心抽象</td>
+<td style="text-align:left">“码流信号做跨阶段共享决策”</td>
+<td style="text-align:left">“<strong>Anchor–Delta 执行抽象</strong> 桥接语义检索与物理执行”</td>
+</tr>
+<tr>
+<td style="text-align:left">引擎</td>
+<td style="text-align:left">vLLM</td>
+<td style="text-align:left">SGLang</td>
+</tr>
+</tbody>
+</table>
+<p>两篇合起来是一套很完整的叙事：<strong>视频码流不只是解压缩的中间产物，而是推理服务可以直接消费的“结构索引”和“差分压缩格式”。</strong> 如果更关心“单路流式滑动窗口 + 免训练剪枝/刷新”，可以先读 <a href="/papers/2026/12/23/CodecSight/">CodecSight 那篇</a>；如果更关心“多路并发共享长视频库 + 状态按需恢复”，就是本文 Pylon。</p>
+<hr>
+<h2 id="04-系统全貌：三个组件，一条查询的完整旅程">04. 系统全貌：三个组件，一条查询的完整旅程</h2>
+<h3 id="4-1-三大组件各管什么">4.1 三大组件各管什么</h3>
+<p><img src="/images/202612/pylon-05-system-overview.png" alt="Pylon 系统架构：离线 Codec-Native Evidence Organizer，在线 Cross-Query Coordinator 与 State Materializer" loading="lazy"></p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">离线/在线</th>
+<th style="text-align:left">核心职责</th>
+<th style="text-align:left">关键产出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>① Codec-Native Evidence Organizer</strong></td>
+<td style="text-align:left">离线</td>
+<td style="text-align:left">解析码流、切执行单元、做字幕并合并成语义事件</td>
+<td style="text-align:left">证据索引、Event–Unit Mapping、码流元数据、预计算“搬运关系表/变化体征”</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>② Cross-Query Coordinator</strong></td>
+<td style="text-align:left">在线</td>
+<td style="text-align:left">把语义相近的查询分组；组内检索后找共享执行单元，共享视觉编码</td>
+<td style="text-align:left">共享视觉编码结果，每个查询独立的 LLM 上下文</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>③ State Materializer</strong></td>
+<td style="text-align:left">在线</td>
+<td style="text-align:left">维护有容量上限的 anchor 缓存；命中就复用/恢复，没命中就回退全量执行</td>
+<td style="text-align:left">视觉状态、KV 状态、按需恢复与缓存写回</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-2-一次查询的生命周期（把图串起来）">4.2 一次查询的生命周期（把图串起来）</h3>
+<pre><code class="highlight mermaid">sequenceDiagram
+    autonumber
+    participant U as 用户/Agent
+    participant C as Cross-Query Coordinator
+    participant R as 证据检索
+    participant M as Event-Unit Mapping
+    participant S as State Materializer (ViT+LLM)
+    participant A as Anchor Cache (GPU, LRU)
+
+    U-&gt;&gt;C: 提交查询
+    C-&gt;&gt;C: 文本 embedding；与 pending 查询按语义相似度分组（≤8 条 / 10s 窗口）
+    par 组内每个查询各自检索
+        C-&gt;&gt;R: 查询检索语义事件
+        R--&gt;&gt;C: 返回 Top-k 事件
+    end
+    C-&gt;&gt;M: 事件解析成执行单元
+    C-&gt;&gt;C: 找出组内共享单元，合并编码请求
+    loop 每个要物化的执行单元
+        C-&gt;&gt;A: 查关键帧 anchor（视觉 / KV）
+        alt KV anchor 命中且码流元数据有效
+            A--&gt;&gt;S: 锚点 KV + 码流小抄
+            S-&gt;&gt;S: 搬运 + 逐层修正，恢复 P/B 帧 KV
+            S-&gt;&gt;S: 选择性 Prefill：只算缺 KV 的 Token 段
+        else 只有视觉 anchor 或可恢复视觉状态
+            A--&gt;&gt;S: 视觉 anchor
+            S-&gt;&gt;S: 恢复 P/B 帧视觉状态（跳过 ViT）
+            S-&gt;&gt;S: 正常 LLM Prefill
+        else 没命中或没有码流元数据
+            S-&gt;&gt;S: 回退全量 ViT 编码 + 全量 Prefill
+        end
+        S-&gt;&gt;A: 如果本次算了新的关键帧状态，写回缓存（LRU）
+    end
+    S-&gt;&gt;S: 每个查询独立拼上下文、独立 Decode
+    S--&gt;&gt;U: 返回答案</code></pre>
+<p>其实这张图想说明的事很简单：<strong>检索照常做，钱花在后面的“算状态”；Pylon 在这段路上加了两道省钱的关卡——共享已经算过的视觉编码，以及从关键帧状态下现场恢复其他帧的状态。</strong></p>
+<hr>
+<h2 id="05-离线：码流原生证据组织">05. 离线：码流原生证据组织</h2>
+<h3 id="5-1-直接解析码流，不重建画面">5.1 直接解析码流，不重建画面</h3>
+<p>Pylon 对 H.264 的实现是：<strong>定制 FFmpeg 的 <code>libavcodec</code> 解码器</strong>，在解析压缩码流时直接抽取四类信息：</p>
+<ul>
+<li>帧类型（I/P/B）；</li>
+<li>参考依赖（哪一帧参考了哪一帧）；</li>
+<li>运动矢量；</li>
+<li>变换残差。</li>
+</ul>
+<p>并且<strong>不做像素重建、不做环路滤波</strong>。因为它只关心结构关系，不需要真的把画面解出来，所以离线开销很低：64 核 CPU 上每个 GOP 只要 0.4~7.8 毫秒，折合每视频小时 0.6~12 秒。</p>
+<p>这也带出一个硬前提：<strong>它依赖手里有原始压缩码流，并且 GOP 结构可控。</strong> 如果你的数据管道早就把视频转成“解码后的帧数组”，或者二次转码改了完全不同的编码参数，这套“免费信号”就不存在了。</p>
+<h3 id="5-2-为什么按关键帧切，而不是按固定-3-秒切？">5.2 为什么按关键帧切，而不是按固定 3 秒切？</h3>
+<p>论文直接按连续关键帧边界切执行单元：从当前关键帧开始，到下一个关键帧之前（按显示顺序），最后一段到视频结尾。每个关键帧只属于它自己开头的那段，每段用“源视频 + 起始关键帧”唯一标识。</p>
+<p>这解决两个问题：</p>
+<ol>
+<li><strong>状态恢复别跨边界</strong>：固定时长切块可能把 P/B 帧和它的参考关键帧切到两个 chunk 里，恢复链就断了；按关键帧切，每段天然以 I 帧为根（closed GOP）。</li>
+<li><strong>共享粒度别太粗</strong>：把好几个 GOP 合成一个单元虽然更省事，但会把无关画面卷进来、粒度变粗、共享机会变少；按单个关键帧区间切刚刚好。</li>
+</ol>
+<p>更重要的是：每个执行单元都定义了<strong>固定的、与查询无关的抽帧和时间分组方案</strong>。这是“不同查询对同一单元得到完全相同视觉输入”的硬保证。</p>
+<h3 id="5-3-语义事件与-Event–Unit-Mapping">5.3 语义事件与 Event–Unit Mapping</h3>
+<p>关键帧边界是“物理/视觉”的，但可能把连续活动切碎（一个动作跨了两个 GOP）。为了保住检索质量，Pylon 在单元之上再做一层语义组织：</p>
+<ol>
+<li>用字幕 VLM 给每个单元写描述；</li>
+<li>相邻单元按 <strong>BERTScore 相似度</strong>判断是否语义相关，相关就合并成事件；</li>
+<li>用 VLM 给事件写摘要、抽实体关系，构建 EKG（沿用 AVA 的证据索引形态）；</li>
+<li><strong>关键区别</strong>：合并事件时保留执行单元身份，记下这张 Event–Unit Mapping 表。</li>
+</ol>
+<p><img src="/images/202612/pylon-06-event-unit.png" alt="语义事件与执行单元的两层映射：事件负责“查到”，执行单元负责“怎么算”" loading="lazy"></p>
+<p>可以直接类比数据库/编译器里的<strong>逻辑计划 vs 物理计划</strong>：</p>
+<ul>
+<li>语义事件是逻辑层：面向用户查询，允许跨块，追求语义完整；</li>
+<li>执行单元是物理层：面向计算，稳定、唯一、可共享、可缓存；</li>
+<li>Event–Unit Mapping 就是逻辑到物理的映射表。</li>
+</ul>
+<p>有了这张表，在线查询不管检索到事件 A 还是事件 B，只要它们都包含同一个执行单元，系统就能认出“这是同一份视觉工作”。</p>
+<h3 id="5-4-离线预计算的两份“小抄”">5.4 离线预计算的两份“小抄”</h3>
+<p>论文里最“算法”的一段其实是两个预计算产物，用工程语言讲就是给每个依赖帧准备两份小抄：</p>
+<p><strong>小抄一：搬运关系表（论文里记作 W_d）</strong></p>
+<ul>
+<li>码流里的运动矢量是<strong>像素块（编码块）<strong>级别的，而 VLM 的状态是按</strong>视觉 Token 网格</strong>组织的，粒度对不上；</li>
+<li>离线时先把模型的视觉 Token 网格叠到目标帧上，把落在每个 Token 区域里的编码块的运动矢量聚合起来，得到“帧 A 的哪些 Token 贡献给帧 B 的每个 Token”的一张稀疏关系表；</li>
+<li>而且参考链可能是多跳的（P 帧参考 P 帧，再参考关键帧），B 帧还可能多参考。离线时按解码顺序把整条链<strong>折叠成“关键帧 → 目标帧”的一步直达关系</strong>；</li>
+<li>用生活化的比喻：一趟车原本要换乘好几次（关键帧 → P1 → P2 → 目标帧），离线时把换乘路线压成一张“从起点直达终点”的时刻表。在线只查一次表、做一次稀疏加权搬运，就能把关键帧的 Token 状态搬到目标帧的位置。</li>
+</ul>
+<p>具体公式论文里有，但做工程只需要记住：<strong>在线不重新推运动关系，只消费离线算好的稀疏搬运表。</strong></p>
+<p><strong>小抄二：变化体征包（论文里记作 Z_d）</strong></p>
+<p>光靠搬运补不出新出现的内容，也补不出模型非线性变换的差异。所以离线再为每个目标 Token 聚合一个特征包，包含：</p>
+<ul>
+<li>残差能量（变化有多大）；</li>
+<li>运动幅值（搬了多远）；</li>
+<li>编码块的预测类型（帧内/帧间、前向/双向等）；</li>
+<li>帧类型。</li>
+</ul>
+<p>在线时，它和搬运后的状态一起喂给一个小 MLP，用来估计“还差多少、该怎么修”。</p>
+<blockquote>
+<p>[!TIP]<br>
+<strong>工程上最美的一点</strong>：码流只提供了像素域的预测关系，Pylon 把它翻译成<strong>模型 Token 网格上的“搬运关系表 + 变化体征”</strong>——相当于把编解码器知识做成了一份标准化、与查询无关的<strong>预计算中间表示（IR）</strong>。在线服务只消费这份 IR，不用再碰码流细节。</p>
+</blockquote>
+<p>注意这两份小抄是<strong>按模型布局离线算的</strong>：同一段视频换一个 VLM、改分辨率/裁剪方式，视觉 Token 网格就变了，搬运表和特征包都要按新布局重算。这也是后面缓存键要带版本号的原因。</p>
+<hr>
+<h2 id="06-在线（一）：把重复的视觉编码合并掉">06. 在线（一）：把重复的视觉编码合并掉</h2>
+<h3 id="6-1-先按语义相似度给查询分组">6.1 先按语义相似度给查询分组</h3>
+<p>问题是：<strong>检索之前并不知道哪些查询会落在同一段视频上</strong>。如果完全按到达顺序服务，可能错过共享机会。Pylon 的做法是：</p>
+<ul>
+<li>给每条查询算一个文本 embedding；</li>
+<li>用<strong>余弦相似度</strong>衡量查询之间的语义相似度，作为“证据可能重叠”的代理指标；</li>
+<li>协调器选一条还没分组的查询，把它和最相似的 pending 查询凑成一组，受<strong>组大小</strong>和<strong>等待时间</strong>上限约束；</li>
+<li>默认：<strong>最多 8 条一组、最多等 10 秒</strong>。</li>
+</ul>
+<p>分组后如果组内查询最终没检索到任何共同执行单元，就各自独立执行，不强行共享。</p>
+<p>论文对比了三种分组策略（每组最多 8 条，看“组内至少 10% 执行单元被复用”的组占比）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">分组策略</th>
+<th style="text-align:center">VideoMME</th>
+<th style="text-align:center">LVBench</th>
+<th style="text-align:center">InfiniBench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>余弦相似度（默认）</strong></td>
+<td style="text-align:center"><strong>57%</strong></td>
+<td style="text-align:center"><strong>10%</strong></td>
+<td style="text-align:center"><strong>58%</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">BERTScore</td>
+<td style="text-align:center">21%</td>
+<td style="text-align:center">3%</td>
+<td style="text-align:center">29%</td>
+</tr>
+<tr>
+<td style="text-align:left">随机分组</td>
+<td style="text-align:center">12%</td>
+<td style="text-align:center">0%</td>
+<td style="text-align:center">6%</td>
+</tr>
+</tbody>
+</table>
+<p>结论很直观：<strong>语义相近的问题确实更容易落在同一批证据上</strong>；余弦相似度比 BERTScore 效果还好，而且更便宜（分组中位开销不到 10 毫秒/组）。</p>
+<h3 id="6-2-检索完再解析到执行单元，按-unit-ID-找重叠">6.2 检索完再解析到执行单元，按 unit ID 找重叠</h3>
+<p>组内每条查询<strong>独立</strong>做证据检索，拿到自己的事件序列。然后协调器通过 Event–Unit Mapping 把事件展开成执行单元，按单元身份匹配重叠：</p>
+<p><img src="/images/202612/pylon-07-cross-query-sharing.png" alt="执行单元重叠识别与共享视觉执行：Q1 的 E1 和 Q2 的 E2 都包含 U2，U2 只做一次 ViT 编码，分别喂给两个查询" loading="lazy"></p>
+<p>图中例子：</p>
+<ul>
+<li>查询 Q1 检索到事件 E1，由执行单元 (U1, U2) 组成；</li>
+<li>查询 Q2 检索到事件 E2，由 (U2, U3, U4) 组成；</li>
+<li>两者共享 U2：<strong>只做一次 ViT 编码得到 V2</strong>，分别交给两个查询；</li>
+<li>每个查询按自己的证据顺序组装输入：Q1 是 <code>[V1, V2]</code>，Q2 是 <code>[V2, V3, V4]</code>。</li>
+</ul>
+<h3 id="6-3-为什么只共享视觉编码，不共享-LLM-上下文？">6.3 为什么只共享视觉编码，不共享 LLM 上下文？</h3>
+<p>因为<strong>视觉 embedding 与问题无关</strong>（同一模型配置下，同一执行单元的视觉输入固定），而 <strong>KV 状态与上下文、Token 位置、问题文本都绑定</strong>。所以：</p>
+<ul>
+<li>视觉编码可以跨查询共享，且不改变任何查询的答案（论文消融里单独的“共享执行”组件精度完全不变）；</li>
+<li>每个查询仍然维护<strong>独立的 LLM 上下文与 KV 状态</strong>，互不干扰。</li>
+</ul>
+<p>这也解释了为什么论文把“视觉状态复用”和“KV 状态恢复”拆成两条路径——后者要更精细的“锚点 + 按需恢复”，不能直接硬共享。</p>
+<blockquote>
+<p>[!IMPORTANT]<br>
+<strong>可迁移的架构原则</strong>：共享计算的前提是<strong>输入确实相同 + 输出可证明与请求上下文无关</strong>。Pylon 只共享“查询无关的 ViT 输出”，不共享“查询相关的 LLM 上下文”。很多团队做缓存时把“同一段视频 chunk”直接当成“同一份 KV”来复用，就会踩上下文漂移的坑。</p>
+</blockquote>
+<hr>
+<h2 id="07-在线（二）：只留关键帧底片，按需恢复-P-B-帧">07. 在线（二）：只留关键帧底片，按需恢复 P/B 帧</h2>
+<p>这一节是论文最核心、也最值得架构师细读的部分。</p>
+<p><img src="/images/202612/pylon-08-codec-recovery.png" alt="Anchor–Delta 状态物化：离线构造 Token 对齐的搬运关系与变化体征；在线分别走视觉恢复、KV 恢复、选择性 Prefill 三条路径" loading="lazy"></p>
+<h3 id="7-1-先把“命中与回退”的规则说清楚">7.1 先把“命中与回退”的规则说清楚</h3>
+<p>系统同时维护两类 anchor，都按关键帧身份索引：</p>
+<ul>
+<li><strong>视觉 anchor</strong>：关键帧的视觉表示（对 Qwen3-VL 这种会把多层视觉输出都送给 LLM 的模型，是多个输出的状态）；</li>
+<li><strong>KV anchor</strong>：关键帧的原始 K/V 状态。</li>
+</ul>
+<p>当一个查询需要一个执行单元时：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    A[&quot;需要执行单元 U（锚点关键帧 a）&quot;] --&gt; B&#123;&quot;缓存里有 KV anchor 且码流元数据有效？&quot;&#125;
+    B -- 是 --&gt; C[&quot;复用锚点 KV + 恢复 P/B 帧 KV + 选择性 Prefill&lt;br/&gt;（跳过 ViT 编码，也跳过对应视觉 Token 的 Prefill）&quot;]
+    B -- 否 --&gt; D&#123;&quot;有可用视觉 anchor / 能恢复视觉状态？&quot;&#125;
+    D -- 是 --&gt; E[&quot;复用或恢复视觉状态&lt;br/&gt;（跳过 P/B 帧 ViT 编码）&quot;]
+    E --&gt; F[&quot;正常 LLM Prefill&quot;]
+    D -- 否 --&gt; G&#123;&quot;码流预测元数据可用？&quot;&#125;
+    G -- 是 --&gt; H[&quot;全量计算视觉与 KV，并缓存新的关键帧 anchor&quot;]
+    G -- 否 --&gt; I[&quot;回退完整执行（Full Execution）&quot;]
+    C --&gt; J[&quot;结果进入各自查询的独立上下文&quot;]
+    F --&gt; J
+    H --&gt; J
+    I --&gt; J</code></pre>
+<p>管理规则非常朴素：</p>
+<ul>
+<li><strong>GPU 显存有上限</strong>：给视觉 + KV anchor 预留固定容量（默认 20 GiB），按 <strong>LRU</strong> 驱逐；被驱逐的关键帧需要时重新算；</li>
+<li><strong>只缓存关键帧状态</strong>：P/B 帧状态按需物化，<strong>永远不进 anchor 缓存</strong>；</li>
+<li><strong>请求局部状态用完即释放</strong>：视觉表示在 Prefill 完成后释放；KV 状态在解码期间留在原生 paged KV cache 里；</li>
+<li>新算出的关键帧状态会写回缓存，供后续请求复用。</li>
+</ul>
+<h3 id="7-2-视觉状态恢复：跳过-P-B-帧的-ViT-编码">7.2 视觉状态恢复：跳过 P/B 帧的 ViT 编码</h3>
+<p>思路很直观：拿关键帧的视觉状态当底片，<strong>先搬再修</strong>。</p>
+<ol>
+<li><strong>搬</strong>：用离线算好的搬运关系表，把关键帧每个视觉 Token 的状态，按码流运动关系加权汇总到目标帧的对应 Token 位置上；</li>
+<li><strong>修</strong>：把搬运后的状态、关键帧状态（还会用到空间池化后的锚点特征）和码流变化体征一起喂给一个小 MLP，让它预测一个修正量，加回去。</li>
+</ol>
+<p>几个工程细节：</p>
+<ul>
+<li>对 Qwen3-VL 这类把<strong>最终 embedding 和中间 ViT 特征</strong>都送给 LLM 的模型，<strong>每种视觉输出单独一个预测器</strong>，因为它们的分布不一样；</li>
+<li>恢复出的表示保持模型期望的 Token 布局，<strong>不减少视觉 Token 覆盖度</strong>，因此可以和现有的 visual-token pruning 叠加使用；</li>
+<li>视觉状态与问题无关，恢复结果可以被并发查询共享。</li>
+</ul>
+<h3 id="7-3-KV-状态恢复：为什么更难，为什么要“逐层”？">7.3 KV 状态恢复：为什么更难，为什么要“逐层”？</h3>
+<p>视觉恢复只省了 ViT 编码；恢复出的视觉表示还得过一遍 LLM Prefill 才能得到 KV。要连 Prefill 一起省，Pylon 把同样的“搬迁 + 修正”思路扩展到逐层 KV 状态。</p>
+<p>难点有两个：</p>
+<ol>
+<li><strong>KV 依赖前文和位置</strong>：不同查询即使看同一段视频，前面上下文不同、Token 位置不同，KV 也会漂移；CacheBlend、VLCache、Kamera 等工作都反复验证过这一点。</li>
+<li><strong>不同解码层对误差的敏感度不一样</strong>：论文实测同一段视频 chunk 被不同查询访问时，做完位置对齐后，K 和 V 的差异在不同层之间、以及 K 与 V 之间都长得不一样（论文 Fig.10）：</li>
+</ol>
+<p><img src="/images/202612/pylon-09-kv-layer-diff.png" alt="同一视频 chunk 被不同查询访问时的逐层 K/V 相对差异：层与层之间、K 与 V 之间差异都很大" loading="lazy"></p>
+<p>于是 Pylon 做了三件事：</p>
+<ul>
+<li><strong>缓存的是“原始 Key”</strong>：存的是做 Key Normalization 和位置编码（RoPE）之前的 Key。这样恢复完后，可以按<strong>当前查询的目标位置</strong>重新施加位置编码；</li>
+<li><strong>每层一个预测器</strong>：不是所有层共用一个 MLP，而是每一层有自己的小修正网络；</li>
+<li><strong>恢复完再按当前位置补齐位置编码</strong>：把恢复出的状态拆成 Key 和 Value，Key 统一做模型相关的归一化和当前序列位置上的 RoPE；Value 不需要位置变换。</li>
+</ul>
+<p>“逐层预测器”值不值？论文的消融很直接（Qwen3-VL）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">基准</th>
+<th style="text-align:center">共享一个预测器准确率</th>
+<th style="text-align:center">逐层预测器准确率</th>
+<th style="text-align:center">归一化延迟（共享 / 逐层）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">VideoMME</td>
+<td style="text-align:center">58.3%</td>
+<td style="text-align:center"><strong>62.7%</strong></td>
+<td style="text-align:center">1.01 / 1.00</td>
+</tr>
+<tr>
+<td style="text-align:left">LVBench</td>
+<td style="text-align:center">43.9%</td>
+<td style="text-align:center"><strong>51.6%</strong></td>
+<td style="text-align:center">0.98 / 1.00</td>
+</tr>
+<tr>
+<td style="text-align:left">InfiniBench</td>
+<td style="text-align:center">43.0%</td>
+<td style="text-align:center"><strong>44.0%</strong></td>
+<td style="text-align:center">1.00 / 1.00</td>
+</tr>
+</tbody>
+</table>
+<p><strong>逐层预测器把准确率拉回 1~7.7 个百分点，而延迟差在 2% 以内</strong>——因为每层本来就要做一次预测调用，换成“每层独立参数”只是参数量多了点，调用次数没变。</p>
+<h3 id="7-4-预测器长什么样、怎么维护？">7.4 预测器长什么样、怎么维护？</h3>
+<ul>
+<li><strong>结构</strong>：视觉侧每种输出一个预测器；KV 侧每个解码层一个预测器；特征先做 rank-32 的 PCA 投影降维，再接一个 hidden size 为 512 的小 MLP；</li>
+<li><strong>初始化</strong>：每个模型家族只用评测基准的训练子集（30% 查询）初始化一套预测器，之后跨不同工作负载/服务配置复用；</li>
+<li><strong>运行方式</strong>：推理在 GPU 上做；预测器的<strong>异步更新放在 CPU 上</strong>，不占在线关键路径；</li>
+<li><strong>为什么选 MLP</strong>：作者对比了 MLP、Ridge 回归、随机森林、SVR、Voting Ensemble、AdaBoost.R2，在相同输入特征和恢复目标下，<strong>MLP 在最大训练集规模时对视觉、K、V 的预测误差都最低</strong>（论文 Fig.18）；</li>
+<li><strong>回退样本也是训练数据</strong>：离线校准时的样本、在线回退到全量执行时产生的样本，都能用来初始化或更新预测器。系统遇到“没把握”的情况就走全量执行，顺手攒训练数据。</li>
+</ul>
+<h3 id="7-5-选择性-Prefill：把恢复好的-KV-放回原位，只算真正缺的部分">7.5 选择性 Prefill：把恢复好的 KV 放回原位，只算真正缺的部分</h3>
+<p>就算 KV 已经恢复了，如果还按常规 Prefill 把整段输入 Token 都过一遍 Transformer，大部分计算就白恢复了。Pylon 改造了 SGLang 的 Prefill 路径，用直觉描述就是：</p>
+<ol>
+<li>找出所有<strong>每一层都有现成 KV</strong> 的视觉 Token（复用的关键帧 Token + 恢复出来的 P/B 帧 Token）；</li>
+<li>这些 Token <strong>不参与 Prefill 计算</strong>；</li>
+<li>剩下的活跃 Token 按原始位置切成几段连续区间；</li>
+<li>在每一层里，把现成 KV <strong>注入 paged KV cache 的对应位置槽位</strong>；只对活跃区间算注意力和 FFN；注意力保持原始因果结构，所以活跃 Token 能正常“看到”前面既有算出来的、也有注入进来的 KV；</li>
+<li><strong>最后一个 prompt Token 必须保留计算</strong>，因为要拿它的输出 logits 来生成第一个回答 Token；</li>
+<li>之后的 Decode 完全走原生引擎，不改变生成逻辑。</li>
+</ol>
+<p>可以用一句话理解：<strong>复用的 KV 不是“跳过上下文”，而是把状态放回它原本的座位，只让真正缺座位的 Token 去算。</strong> 这也是为什么离线必须按模型的 Token 网格对齐——放错座位，注意力就会读错东西。</p>
+<h3 id="7-6-在线开销与缓存行为">7.6 在线开销与缓存行为</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">论文实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">查询分组</td>
+<td style="text-align:left">中位开销 <strong>&lt;10 ms / 组</strong>（两个 VLM 家族）</td>
+</tr>
+<tr>
+<td style="text-align:left">视觉状态恢复</td>
+<td style="text-align:left"><strong>0.7~1.3 ms / 帧</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">KV 状态恢复</td>
+<td style="text-align:left"><strong>约 12 ms / 帧</strong>（逐层重建）</td>
+</tr>
+<tr>
+<td style="text-align:left">分组 + 恢复合计占端到端延迟</td>
+<td style="text-align:left">Qwen3-VL <strong>&lt;0.1%</strong>；InternVL3 约 <strong>0.8%</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">Anchor 缓存命中率</td>
+<td style="text-align:left">5~25 GiB 容量下 <strong>95.5%~95.7%</strong>（含查询内与跨查询访问）</td>
+</tr>
+<tr>
+<td style="text-align:left">缓存容量敏感度</td>
+<td style="text-align:left">20→5 GiB 触发 1,232 次驱逐，只多 <strong>2.8%</strong> 关键帧编码；≥15 GiB 时零驱逐；延迟 1.02→0.99（5→25 GiB）</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!TIP]<br>
+<strong>容量规划的启发</strong>：因为只缓存关键帧 anchor 而不是全部帧，20 GiB 就能覆盖绝大多数工作集；哪怕把缓存压到 5 GiB，驱逐的也只是“能重新算出来的关键帧”，额外代价是 2.8% 的关键帧重编码，而不是整个系统雪崩——<strong>“可重建的缓存”比“必须保住的缓存”好运营得多</strong>。</p>
+</blockquote>
+<hr>
+<h2 id="08-实现拆解：信号怎么一路带进-SGLang">08. 实现拆解：信号怎么一路带进 SGLang</h2>
+<h3 id="8-1-代码账本">8.1 代码账本</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">部分</th>
+<th style="text-align:left">规模/做法</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">整体</td>
+<td style="text-align:left">基于 <strong>SGLang</strong>，约 <strong>9,000 行 Python + 1,400 行 C</strong></td>
+<td style="text-align:left">测试环境：SGLang 0.5.12 / CUDA 13.0 / driver 580.178.04</td>
+</tr>
+<tr>
+<td style="text-align:left">码流元数据提取</td>
+<td style="text-align:left">定制 FFmpeg <code>libavcodec</code> 解码器</td>
+<td style="text-align:left">直接解析 H.264 帧类型、参考依赖、运动矢量、残差；<strong>不做像素重建、不做环路滤波</strong>；后来扩展到 H.265</td>
+</tr>
+<tr>
+<td style="text-align:left">选择性 Prefill 与 KV 注入</td>
+<td style="text-align:left">修改 SGLang 调度/执行路径 + paged KV Cache</td>
+<td style="text-align:left">把可复用/恢复的 KV 注入原位置槽位；活跃 Token 段用 <strong>FlashAttention-3</strong> 计算注意力</td>
+</tr>
+<tr>
+<td style="text-align:left">状态恢复预测器</td>
+<td style="text-align:left">每种视觉输出一个 + 每个解码层一个 MLP；rank-32 PCA + hidden 512</td>
+<td style="text-align:left">每个模型家族一套；GPU 推理、CPU 异步更新</td>
+</tr>
+<tr>
+<td style="text-align:left">模型适配</td>
+<td style="text-align:left">按模型特定的视觉 Token 布局和状态维度适配</td>
+<td style="text-align:left">例如 Qwen3-VL 的多视觉输出、mRoPE 三维位置处理</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-2-改动落在哪三块“深水区”？">8.2 改动落在哪三块“深水区”？</h3>
+<ol>
+<li><strong>视觉编码前向</strong>：按执行单元固定抽帧/分组，共享单元的视觉结果只算一次并分发；接入视觉状态恢复（跳过 P/B 帧 ViT）；</li>
+<li><strong>KV Cache 管理</strong>：把 anchor（关键帧）和请求局部状态隔离；按关键帧身份索引、20 GiB 配额 + LRU；支持往 paged KV cache 的指定槽位注入原始 K/V，并按当前查询位置重做 RoPE；</li>
+<li><strong>Prefill 调度与注意力</strong>：识别“每层都有 KV”的 Token 并从 Prefill 集合剔除；剩余活跃 Token 按位置切连续段；每层做带注入 KV 的因果注意力；确保最后一个 prompt Token 仍被计算。</li>
+</ol>
+<p><strong>复现成本最高的就是这里</strong>：论文的规则本身清晰（阈值、搬运表、MLP），真正的工程量在“把码流元数据一路带到推理引擎调度器和 KV 物理布局上”，再处理跨块缓存、位置编码、并发调度这些细节。</p>
+<h3 id="8-3-默认参数">8.3 默认参数</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">参数</th>
+<th style="text-align:center">默认值</th>
+<th style="text-align:left">作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">最大 GOP 时长</td>
+<td style="text-align:center"><strong>3 s</strong></td>
+<td style="text-align:left">决定执行单元粒度和锚点距离；论文实际平均单元时长 2.4s、平均锚点距离 1.4s</td>
+</tr>
+<tr>
+<td style="text-align:left">查询分组大小上限</td>
+<td style="text-align:center"><strong>8</strong></td>
+<td style="text-align:left">一组最多凑多少条 pending 查询</td>
+</tr>
+<tr>
+<td style="text-align:left">分组等待窗口</td>
+<td style="text-align:center"><strong>10 s</strong></td>
+<td style="text-align:left">等凑组的最长时间</td>
+</tr>
+<tr>
+<td style="text-align:left">检索事件数</td>
+<td style="text-align:center"><strong>Top-2</strong></td>
+<td style="text-align:left">送多模态回答的语义事件数</td>
+</tr>
+<tr>
+<td style="text-align:left">GPU Anchor 缓存容量</td>
+<td style="text-align:center"><strong>20 GiB</strong></td>
+<td style="text-align:left">视觉 + KV anchor 总预算，LRU</td>
+</tr>
+<tr>
+<td style="text-align:left">预测器</td>
+<td style="text-align:center">PCA rank 32 + MLP hidden 512</td>
+<td style="text-align:left">每视觉输出 / 每解码层一个</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-4-离线-在线开销账本">8.4 离线/在线开销账本</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶段</th>
+<th style="text-align:left">开销</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">码流预处理（64 CPU 核）</td>
+<td style="text-align:left"><strong>0.4~7.8 ms / GOP</strong>；折合 <strong>0.6~12.0 s / 视频小时</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">索引构建（给定预计算 embedding）</td>
+<td style="text-align:left"><strong>3.3~3.9 s / 视频小时</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">检索索引存储</td>
+<td style="text-align:left"><strong>17 MiB / 视频小时</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">码流元数据存储</td>
+<td style="text-align:left"><strong>16 MiB / 视频小时</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">预测器初始化（每个模型-编解码器配置）</td>
+<td style="text-align:left">参考状态收集 <strong>12.2 分钟</strong>模型服务 + 拟合 <strong>12.8 分钟</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">在线分组</td>
+<td style="text-align:left">中位 &lt;10 ms / 组</td>
+</tr>
+<tr>
+<td style="text-align:left">在线视觉恢复</td>
+<td style="text-align:left">0.7~1.3 ms / 帧</td>
+</tr>
+<tr>
+<td style="text-align:left">在线 KV 恢复</td>
+<td style="text-align:left">约 12 ms / 帧</td>
+</tr>
+<tr>
+<td style="text-align:left">在线恢复/分组总开销占比</td>
+<td style="text-align:left">&lt;0.1%（Qwen3-VL）~0.8%（InternVL3）</td>
+</tr>
+</tbody>
+</table>
+<p>这些离线步骤都是一次性的，摊薄到后续所有查询上。</p>
+<hr>
+<h2 id="09-实验账本：哪里赢了、代价是什么">09. 实验账本：哪里赢了、代价是什么</h2>
+<h3 id="9-1-实验设置（判断结论边界的依据）">9.1 实验设置（判断结论边界的依据）</h3>
+<ul>
+<li><strong>硬件</strong>：单张 NVIDIA H200（140 GiB HBM）+ 64 个 Intel Xeon (Cooper Lake) vCPU；</li>
+<li><strong>模型家族</strong>：
+<ul>
+<li><strong>Qwen3-VL</strong>：字幕 Qwen3-VL-8B / 检索 Qwen3.5-27B / 多模态回答 Qwen3-VL-8B；</li>
+<li><strong>InternVL3</strong>：字幕 InternVL3-8B / 检索 InternVL3-14B / 多模态回答 InternVL3-8B；</li>
+</ul>
+</li>
+<li><strong>基准</strong>（多项选择题）：
+<ul>
+<li>VideoMME 长视频子集：300 视频 / 900 题 / 30~60 分钟；</li>
+<li>LVBench：103 视频 / 1,549 题 / 30~120 分钟；</li>
+<li>InfiniBench 多选验证子集：110 视频 / 2,330 题 / 18~105 分钟；</li>
+</ul>
+</li>
+<li><strong>查询集与到达</strong>：每个基准随机抽 300 条查询（不放回），30% 用于预测器初始化，300 条全部用于服务评测；到达过程回放 Azure 多模态推理 trace（ModServe），<strong>到达间隔放大 50×</strong>，平均 1.72 查询/分钟；</li>
+<li><strong>基线</strong>：
+<ul>
+<li><strong>AVA</strong>：固定 3s chunk + 语义合并事件 + 迭代检索 + 各查询独立执行（最强的码流无关基线）；</li>
+<li><strong>Scene-CB</strong>：SALOVA 场景分割 + CacheBlend 非前缀 KV 复用（15% Token 重算）；</li>
+<li><strong>TN-VLC</strong>：TransNetV2 镜头边界 + VLCache 视觉与 KV 状态复用（3% Token 重算）；</li>
+<li>两个缓存增强基线都用基于哈希的精确帧匹配；</li>
+</ul>
+</li>
+<li><strong>指标</strong>：答案准确率、查询延迟（提交到答案完成）、<strong>goodput（每分钟完成的正确回答查询数）</strong>——goodput 同时抓住效率和质量，很值得在自己的评测里采用。</li>
+</ul>
+<h3 id="9-2-端到端结果">9.2 端到端结果</h3>
+<p><strong>延迟与准确率</strong>（论文 Fig.11，越左下越好）：</p>
+<p><img src="/images/202612/pylon-11-e2e.png" alt="六组模型×基准组合下的准确率 vs 归一化端到端延迟：Pylon 全部位于左下方" loading="lazy"></p>
+<ul>
+<li>Pylon 在<strong>全部六组</strong>配置里延迟最低：平均 <strong>1.9×</strong> 加速，最高 <strong>3.7×</strong>；</li>
+<li>准确率：4/6 组最高，六组全部 ≥ AVA；Qwen3-VL 在 InfiniBench 上最高 <strong>+8.3 个百分点</strong>；</li>
+<li>相对“最准的基线”，平均准确率高 <strong>1.0 个百分点</strong>；</li>
+<li>TN-VLC 在两组里准确率略高（InfiniBench+Qwen3-VL 高 0.1 pp、LVBench+InternVL3 高 3.1 pp），但延迟明显更高；</li>
+<li>InternVL3 的收益主要来自多模态回答阶段（占 InfiniBench 延迟节省的 80.5%，Qwen3-VL 为 20.3%）。</li>
+</ul>
+<p><strong>Goodput</strong>（论文 Fig.12）：</p>
+<p><img src="/images/202612/pylon-12-goodput.png" alt="六组配置下的 goodput：Pylon 全部最高" loading="lazy"></p>
+<ul>
+<li>几何平均比最强基线高 <strong>28.5%</strong>，最高 <strong>54.5%</strong>；</li>
+<li>最大增益在 LVBench + Qwen3-VL：从 <strong>0.22 涨到 0.34 正确查询/分钟</strong>；</li>
+<li>InternVL3 峰值在 VideoMME：<strong>0.61 正确查询/分钟</strong>，比 Scene-CB 高 38.6%。</li>
+</ul>
+<p><strong>不同负载率</strong>（Qwen3-VL / VideoMME，到达率 0.25×~1.5×）：</p>
+<ul>
+<li>准确率不随负载变化；</li>
+<li>0.25× 时大家都不饱和，goodput 接近；</li>
+<li>AVA 在 0.5× 就饱和；TN-VLC、Scene-CB 在更高负载下因显存限制并发而进入平台期；</li>
+<li>Pylon 降低状态显存和冗余计算，<strong>把饱和点往后推</strong>：可持续到 <strong>2× goodput</strong> 和 <strong>3.54× 延迟加速</strong>。</li>
+</ul>
+<h3 id="9-3-增益从哪来：资源消耗与逐组件消融">9.3 增益从哪来：资源消耗与逐组件消融</h3>
+<p><strong>资源消耗</strong>（Qwen3-VL 三基准平均，相对 AVA 归一化，论文 Fig.14）：</p>
+<ul>
+<li>证据检索阶段：输入 Token、KV 占用、Prefill FLOPs 降 <strong>23%~35%</strong>；</li>
+<li>多模态回答阶段：Pylon 在所有系统里最低——输入 Token <strong>-50%</strong>、KV-cache 占用 <strong>-47%</strong>、Prefill FLOPs <strong>-62%~-66%</strong>；</li>
+<li>原因拆解：码流原生证据组织减少了送进模型的视觉输入量；KV 恢复又让复用/恢复的视觉 Token 绕过 Prefill。</li>
+</ul>
+<p><strong>逐组件消融</strong>（论文 Fig.15，Qwen3-VL，延迟归一化到 Pylon）：</p>
+<p><img src="/images/202612/pylon-10-ablation.png" alt="消融实验：EO（码流原生证据组织）→ EO+SE（共享执行）→ Pylon（再加 anchor–delta 状态物化）" loading="lazy"></p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">增量组件</th>
+<th style="text-align:left">延迟变化</th>
+<th style="text-align:left">准确率变化</th>
+<th style="text-align:left">一句话理解</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>EO</strong>（码流原生证据组织）</td>
+<td style="text-align:left">检索 Token -31.7%~-37.1%，抽帧数 -48.6%~-53.4%，延迟 <strong>-2.5%~-24.9%</strong></td>
+<td style="text-align:left"><strong>+2.3~+9.0 pp</strong></td>
+<td style="text-align:left">关键帧对齐单元减少了无关画面，既快又准</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>+ SE</strong>（共享执行）</td>
+<td style="text-align:left">再降 <strong>4.3%~29.7%</strong></td>
+<td style="text-align:left"><strong>不变</strong></td>
+<td style="text-align:left">共享的是查询无关的视觉编码，纯赚</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>+ Anchor–Delta 状态物化</strong></td>
+<td style="text-align:left">再降 <strong>9.9%~44.4%</strong></td>
+<td style="text-align:left"><strong>-0.6~-0.7 pp</strong></td>
+<td style="text-align:left">用一点近似精度换掉大量视觉编码与 Prefill</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>合计 vs AVA</strong></td>
+<td style="text-align:left">延迟 <strong>-16.0%~-70.7%</strong></td>
+<td style="text-align:left">准确率 <strong>+1.6~+8.3 pp</strong></td>
+<td style="text-align:left">整体账本净赚</td>
+</tr>
+</tbody>
+</table>
+<p>这组消融把论文为什么“又快又准”讲得很清楚：</p>
+<ul>
+<li><strong>EO 是双赢</strong>：更细、更对齐的执行单元减少了无关帧进入模型；</li>
+<li><strong>SE 是纯赚延迟</strong>：不改变任何查询的输入和上下文，精度理论上就不该变（实测也不变）；</li>
+<li><strong>状态物化是拿精度换延迟</strong>：0.6~0.7 pp 的近似损失换来 9.9%~44.4% 的额外延迟下降，远少于 EO 赚回的精度，所以整体仍净赚。</li>
+</ul>
+<h3 id="9-4-恢复方法对比、逐层预测器与-FullCache">9.4 恢复方法对比、逐层预测器与 FullCache</h3>
+<p><strong>恢复方法对比</strong>（Qwen3-VL，三基准，看恢复状态和全量执行结果的相对误差，论文 Fig.16）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">变体</th>
+<th style="text-align:left">做法</th>
+<th style="text-align:left">观察</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Anchor Copy</td>
+<td style="text-align:left">直接把关键帧状态复制给依赖帧</td>
+<td style="text-align:left">最粗糙的基线</td>
+</tr>
+<tr>
+<td style="text-align:left">Motion Only</td>
+<td style="text-align:left">只用码流运动矢量对齐，不加学习修正</td>
+<td style="text-align:left">视觉 embedding 误差优于其他变体（抓住了帧间空间对应）</td>
+</tr>
+<tr>
+<td style="text-align:left">MLP Only</td>
+<td style="text-align:left">不用码流引导，直接从锚点状态预测</td>
+<td style="text-align:left">在 Key 状态上优于 Motion Only，说明学习变换能捕捉状态变化</td>
+</tr>
+<tr>
+<td style="text-align:left">Residual Only</td>
+<td style="text-align:left">只用码流残差引导，不做运动搬运</td>
+<td style="text-align:left">与 MLP Only 接近</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Pylon</strong></td>
+<td style="text-align:left">运动对齐 + 码流引导的学习修正</td>
+<td style="text-align:left"><strong>embedding / Key / Value 三类误差在三基准上全部最低</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>FullCache 对比</strong>（Qwen3-VL / VideoMME，其他机制相同，把“只缓存 anchor + 恢复”换成“缓存全量状态”）：</p>
+<ul>
+<li>FullCache 的多模态回答延迟是 Pylon 的 <strong>1.54×</strong>，端到端是 <strong>1.11×</strong>；</li>
+<li>准确率只高 <strong>0.6 个百分点</strong>（63.3% vs Pylon 的 62.7%）；</li>
+<li>原因：同样缓存预算下，只存 anchor 能覆盖更多执行单元，减少重算。</li>
+</ul>
+<h3 id="9-5-三个值得记住的调参旋钮">9.5 三个值得记住的调参旋钮</h3>
+<p><strong>① GOP 大小</strong>（最大 GOP 3s → 5s → 7s，Qwen3-VL / VideoMME）：</p>
+<ul>
+<li>延迟 <strong>+9% / +15%</strong>；</li>
+<li>准确率 <strong>62.7% → 53.7% → 51.3%</strong>；</li>
+<li>平均单元时长从 2.4s 涨到 3.4s、4.1s（证据变粗、混入无关内容）；平均锚点距离从 1.4s 涨到 2.1s、2.8s（状态恢复变难）；</li>
+<li>结论：<strong>把最大 GOP 限制在 3s，同时保留编码器的自适应关键帧边界</strong>。</li>
+</ul>
+<p><strong>② 分组窗口</strong>（5s → 20s）：</p>
+<ul>
+<li>归一化查询延迟 0.99~1.01，几乎不变，因为默认到达率只有 1.72 查询/分钟；</li>
+<li>但多模态回答前的平均等待时间从 <strong>4.2s 涨到 14.9s</strong>；</li>
+<li>结论：低负载下窗口大小对端到端延迟不敏感，但会显著影响<strong>首响等待</strong>，交互式产品要单独权衡。</li>
+</ul>
+<p><strong>③ Anchor 缓存容量</strong>（5 → 25 GiB）：</p>
+<ul>
+<li>延迟 1.02 → 0.99（准确率不变），命中率稳定在 95.5%~95.7%；</li>
+<li>20→5 GiB 会触发 1,232 次驱逐，只增加 2.8% 的关键帧编码；≥15 GiB 时零驱逐；</li>
+<li>结论：只存 anchor 的设计对缓存容量很鲁棒。</li>
+</ul>
+<h3 id="9-6-跨编解码器泛化：H-265">9.6 跨编解码器泛化：H.265</h3>
+<ul>
+<li>同样 3s 最大 GOP 下，H.265 的 GOP 数量比 H.264 少 <strong>6.7%</strong>；</li>
+<li><strong>运行时和预测器架构完全不变，只重训恢复预测器</strong>；</li>
+<li>VideoMME + Qwen3-VL：准确率 <strong>61.0%（H.265）vs 62.7%（H.264）</strong>，平均延迟相当，中位延迟低 <strong>10.1%</strong>；</li>
+<li>说明“锚点—增量”抽象不绑定具体编解码器，只要能拿到帧类型、参考依赖、运动矢量、残差即可。</li>
+</ul>
+<hr>
+<h2 id="10-软件工程视角：这篇论文里能直接拿走的方法论">10. 软件工程视角：这篇论文里能直接拿走的方法论</h2>
+<p>抛开“视频 VLM 推理”这个具体场景，Pylon 至少有七条方法论对做后端/平台/基础设施的工程师有直接启发。</p>
+<h3 id="10-1-先把“逻辑单元”和“物理单元”拆开，再谈共享与缓存">10.1 先把“逻辑单元”和“物理单元”拆开，再谈共享与缓存</h3>
+<ul>
+<li>检索要的是连续语义 → 语义事件可以跨块合并、粒度可变；</li>
+<li>计算要的是稳定复用 → 物理执行单元必须与查询无关、身份唯一、输入映射固定；</li>
+<li>两者之间用一张<strong>显式映射表</strong>连接。</li>
+</ul>
+<p><strong>类比</strong>：数据库的逻辑执行计划 vs 物理执行计划；前端业务组件 vs 打包后的 chunk；微服务里的“领域对象” vs “存储分片键”。<strong>共享单元和缓存键必须来自稳定的物理层，不能来自易变的业务层。</strong></p>
+<h3 id="10-2-把“缓存”升级为“锚点-可恢复增量”">10.2 把“缓存”升级为“锚点 + 可恢复增量”</h3>
+<p>传统缓存思路是“尽量把算过的结果都留着”；Pylon 的思路是：</p>
+<ul>
+<li>只留<strong>能从码流恢复依赖帧的根节点（关键帧）</strong>；</li>
+<li>其余状态由“免费的结构信息（运动/残差）+ 很小的学习修正（MLP）”按需重建；</li>
+<li>被驱逐的 anchor 只是重新算一次，不会破坏一致性；依赖帧状态本来就不缓存。</li>
+</ul>
+<p><strong>类比</strong>：Git 的 snapshot + delta、数据库的 checkpoint + WAL、镜像的 base layer + diff layer、视频 CDN 的 GOP 缓存。<strong>存储便宜的是“结构/差异”，贵的是“完整状态”；要把贵的东西做成可重建的。</strong></p>
+<h3 id="10-3-共享计算要基于“查询无关”的部分，而不是“看起来一样的输入”">10.3 共享计算要基于“查询无关”的部分，而不是“看起来一样的输入”</h3>
+<p>Pylon 严格区分：</p>
+<ul>
+<li>ViT 输出（查询无关）→ 可以跨查询共享；</li>
+<li>LLM KV（与上下文、位置绑定）→ 不跨查询共享，只能在<strong>当前查询上下文下</strong>从锚点恢复并重新做位置编码。</li>
+</ul>
+<p><strong>类比</strong>：CDN 可以缓存静态资源但不能缓存个性化页面；推荐系统可以共享 embedding 检索但不能共享对话状态。<strong>做跨请求复用前，先证明输出与请求上下文无关。</strong></p>
+<h3 id="10-4-近似计算一定要配“修正-回退-质量门禁”">10.4 近似计算一定要配“修正 + 回退 + 质量门禁”</h3>
+<p>Pylon 不是纯无损方案：</p>
+<ul>
+<li>码流运动信息只提供空间对齐先验，非线性变化靠一个小 MLP 修正；</li>
+<li>预测器可以离线初始化、运行中用全量执行的样本异步更新；</li>
+<li>元数据缺失或缓存没命中时<strong>自动回退全量执行</strong>；</li>
+<li>消融里把近似带来的精度损失量化出来（0.6~0.7 pp），再用其他组件的收益把总账拉正。</li>
+</ul>
+<p><strong>类比</strong>：任何“投机/近似”路径（缓存、预计算、降精度、剪枝）都应该有 <strong>fallback + 误差预算 + 线上质量抽检</strong>，不能做“静默近似”。</p>
+<h3 id="10-5-先消费系统里已经存在的结构元数据，别急着造新信号">10.5 先消费系统里已经存在的结构元数据，别急着造新信号</h3>
+<p>视频编码器本来就要算 GOP、运动矢量、残差——这些信号“免费”躺在码流里。Pylon 只是把它们翻译成模型 Token 网格上的“搬运表 + 变化体征”。</p>
+<p><strong>类比</strong>：用日志里已有的 trace_id/level，而不是再加一层埋点；用数据库 binlog，而不是应用层双写；用 HTTP 响应头，而不是再查一次配置中心。<strong>先问：现有系统里有没有已经算好、且与当前请求无关的稳定结构？</strong></p>
+<h3 id="10-6-稀疏执行：把已有的状态放回原位，只算真正缺的部分">10.6 稀疏执行：把已有的状态放回原位，只算真正缺的部分</h3>
+<p>选择性 Prefill 是典型的“稀疏化”：</p>
+<ul>
+<li>已有 KV 的 Token 不用重算，但<strong>必须待在原序列位置</strong>供注意力读取；</li>
+<li>剩余活跃 Token 按连续段处理，保持因果结构；</li>
+<li>最后一个 prompt Token 必须保留，用来产出 logits。</li>
+</ul>
+<p>和数据库的“增量物化视图刷新”、编辑器的“增量编译”、CDN 的“分片回源”同构：<strong>复用不是跳过上下文，而是把可复用状态放回原位，只算真正的增量。</strong></p>
+<h3 id="10-7-交付单位要贯穿从离线到在线的全链路身份">10.7 交付单位要贯穿从离线到在线的全链路身份</h3>
+<p>一个执行单元从码流到视觉 Token 到 KV 槽位，全程都靠“源视频 + 起始关键帧”这个稳定身份对齐；预测器、anchor 缓存、共享编码、KV 注入槽位都以这个身份为键。</p>
+<p><strong>类比</strong>：内容寻址（content-addressed）存储、数据管道的稳定主键、缓存 key 的版本化。<strong>只要身份在中途变了（比如按请求重新抽帧导致帧号漂移），下游所有复用都会对不上号。</strong></p>
+<hr>
+<h2 id="11-如果要在自己的业务里落地：参考蓝图">11. 如果要在自己的业务里落地：参考蓝图</h2>
+<p>论文是研究原型（未开源），下面按论文机制整理一套工程落地思路，供团队评估和分期实施。</p>
+<h3 id="11-1-先做前提检查（不满足就别硬上）">11.1 先做前提检查（不满足就别硬上）</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">前提</th>
+<th style="text-align:left">检查项</th>
+<th style="text-align:left">不满足的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>手里有压缩码流</strong></td>
+<td style="text-align:left">入库/归档的是 H.264/H.265 原始流或文件，还是已经转成解码帧？能否控制转码参数？</td>
+<td style="text-align:left">只剩帧数组 → 没有运动矢量/残差，锚点—增量恢复失效，只能保留“关键帧边界共享”部分</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>GOP 结构可控</strong></td>
+<td style="text-align:left">能否保证 closed GOP、最大 GOP 约 3s、在场景切换处自适应插关键帧？</td>
+<td style="text-align:left">GOP 太长/开放 GOP/参考跨边界 → 状态恢复链断掉、精度下降</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>能改推理引擎</strong></td>
+<td style="text-align:left">用 SGLang / vLLM 等，能否改 paged KV cache、Prefill 调度、注意力路径？</td>
+<td style="text-align:left">只能做前两级（共享视觉编码 / 视觉状态复用），做不了 KV 恢复和选择性 Prefill</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>模型布局已知</strong></td>
+<td style="text-align:left">视觉 Token 网格、是否有多个视觉输出、是否用三维位置编码、Key Norm 细节</td>
+<td style="text-align:left">预测器和 KV 注入对不齐，精度可能雪崩</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>并发与重叠真实存在</strong></td>
+<td style="text-align:left">工作负载是否真的多查询并发访问共享长视频库？</td>
+<td style="text-align:left">先量一下自己的“跨查询证据局部性”，没重叠就没有共享/复用收益</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>允许近似与离线训练</strong></td>
+<td style="text-align:left">能否接受每模型-编解码器配置一次离线校准（收集参考状态 + 训练）？</td>
+<td style="text-align:left">预测器初始化约 12.2 分钟服务 + 12.8 分钟拟合，是一次性成本</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!WARNING]<br>
+<strong>最容易忽略的一条</strong>：很多团队的视频入库管道会做“统一转码”，转码后的 GOP 结构、关键帧位置、运动信息都可能和上游不同；如果为了省空间又把中间码流删了，只留解码帧或低码率代理，这套方案就无法复现。<strong>落地第一件事是把“编码参数 + 码流归档”当成数据契约的一部分。</strong></p>
+</blockquote>
+<h3 id="11-2-参考部署架构">11.2 参考部署架构</h3>
+<pre><code class="highlight mermaid">flowchart TB
+    subgraph ING[&quot;接入/入库层&quot;]
+        SRC[&quot;原始视频文件/直播归档&lt;br/&gt;H.264 / H.265（受控编码参数）&quot;] --&gt; ARCH[&quot;码流归档（不可变）&quot;]
+        ARCH --&gt; META[&quot;码流元数据提取服务&lt;br/&gt;libavcodec 改造：帧类型 / 参考 / 运动 / 残差&quot;]
+    end
+
+    subgraph OFF[&quot;离线准备（一次计算，长期摊销）&quot;]
+        META --&gt; UNIT[&quot;执行单元构造&lt;br/&gt;key = (video_id, keyframe_id)&lt;br/&gt;固定抽帧与时间分组&quot;]
+        UNIT --&gt; CAP[&quot;单元字幕 VLM&quot;]
+        CAP --&gt; EVT[&quot;语义合并（BERTScore）→ 语义事件 + EKG&quot;]
+        EVT --&gt; MAP[&quot;Event–Unit Mapping 表&quot;]
+        UNIT --&gt; OP[&quot;预计算 Token 对齐小抄&lt;br/&gt;搬运关系表 + 变化体征&quot;]
+        OP --&gt; IR[&quot;按模型视觉布局版本化存储&lt;br/&gt;约 16 MiB/视频小时元数据&quot;]
+    end
+
+    subgraph ON[&quot;在线查询服务&quot;]
+        Q[&quot;用户查询 / Agent 子查询&quot;] --&gt; GROUP[&quot;Cross-Query Coordinator&lt;br/&gt;语义分组（≤8 条，10s 窗口）&quot;]
+        GROUP --&gt; RET[&quot;证据检索（事件级）&quot;]
+        MAP --&gt; RET
+        RET --&gt; RESOLVE[&quot;事件 → 执行单元，找共享单位&quot;]
+        RESOLVE --&gt; VSHARE[&quot;共享视觉执行&quot;]
+        RESOLVE --&gt; SM[&quot;State Materializer&quot;]
+        IR --&gt; SM
+        SM --&gt; ANCHOR[(&quot;Anchor Cache（GPU, 20GiB, LRU）&lt;br/&gt;视觉 anchor + KV anchor&quot;)]
+        SM --&gt; PREFILL[&quot;选择性 Prefill&lt;br/&gt;注入 KV + 只算缺失段&quot;]
+        PREFILL --&gt; DEC[&quot;各查询独立上下文 Decode&quot;]
+        DEC --&gt; OUT[&quot;答案&quot;]
+        VSHARE --&gt; SM
+    end
+
+    UNIT --&gt; SM
+    ARCH --&gt; SM</code></pre>
+<h3 id="11-3-核心数据模型与键设计">11.3 核心数据模型与键设计</h3>
+<p><strong>执行单元（Execution Unit）</strong> 至少记录这些字段：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;unit_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;sha1(video_id + &#x27;:&#x27; + keyframe_pts)&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;video_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;video_00123&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;codec&quot;</span><span class="punctuation">:</span> <span class="string">&quot;h264&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;anchor&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;frame_index&quot;</span><span class="punctuation">:</span> <span class="number">412</span><span class="punctuation">,</span> <span class="attr">&quot;pts&quot;</span><span class="punctuation">:</span> <span class="number">17.208</span><span class="punctuation">,</span> <span class="attr">&quot;is_keyframe&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">true</span></span> <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;frame_range&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">412</span><span class="punctuation">,</span> <span class="number">478</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;time_range&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">17.208</span><span class="punctuation">,</span> <span class="number">19.917</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;sampling_plan&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;fps&quot;</span><span class="punctuation">:</span> <span class="number">1.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;frames&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">412</span><span class="punctuation">,</span> <span class="number">436</span><span class="punctuation">,</span> <span class="number">460</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;temporal_groups&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">[</span><span class="number">412</span><span class="punctuation">,</span> <span class="number">436</span><span class="punctuation">]</span><span class="punctuation">,</span> <span class="punctuation">[</span><span class="number">460</span><span class="punctuation">]</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;layout_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;qwen3vl_8b__grid_v1&quot;</span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;codec_metadata_ref&quot;</span><span class="punctuation">:</span> <span class="string">&quot;codec/video_00123/unit_412.bin&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p><strong>Event–Unit Mapping</strong> 至少记录：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;event_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;evt_0007&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;video_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;video_00123&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;caption&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Approaching the desk&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;unit_ids&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;u_398&quot;</span><span class="punctuation">,</span> <span class="string">&quot;u_412&quot;</span><span class="punctuation">,</span> <span class="string">&quot;u_430&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;entities&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;person&quot;</span><span class="punctuation">,</span> <span class="string">&quot;desk&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;index_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;ekg_v3&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p><strong>Anchor 缓存的 key 一定要带版本</strong>，否则线上很容易张冠李戴：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">anchor_key = (</span><br><span class="line">  video_id,</span><br><span class="line">  keyframe_pts,</span><br><span class="line">  model_id,              # qwen3vl-8b / internvl3-8b</span><br><span class="line">  visual_layout_version, # 视觉 Token 网格 / 多输出维度</span><br><span class="line">  codec_metadata_version,</span><br><span class="line">  predictor_version</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>[!CAUTION]<br>
+<strong>键里少一个版本号，线上就可能对错人</strong>：同一视频换了 VLM、改了分辨率/裁剪、重新转码，视觉 Token 网格就变了；预测器版本变了，恢复出的状态分布也可能变。把这些字段都纳入缓存键和索引元数据，是能做灰度/回滚的前提。</p>
+</blockquote>
+<p>每个执行单元、每个模型布局对应的离线 IR 文件，本质上就三类内容：</p>
+<ul>
+<li><strong>搬运关系表</strong>：该单元内每个依赖帧从关键帧 Token 网格“搬”到目标帧 Token 网格的稀疏权重关系；</li>
+<li><strong>变化体征</strong>：每帧、每个 Token 的残差能量、运动幅值、块预测类型、帧类型；</li>
+<li><strong>预测器版本标识</strong>：该模型/编解码器配置用哪套预测器权重。</li>
+</ul>
+<h3 id="11-4-分阶段落地路线（不必一上来改-SGLang）">11.4 分阶段落地路线（不必一上来改 SGLang）</h3>
+<p><strong>Phase 0：先量自己的“跨查询证据局部性”（1~2 周，零侵入）</strong></p>
+<ul>
+<li>采集真实查询日志，按 3s chunk 统计 chunk 被多少查询访问、重复访问间隔分布；</li>
+<li>同时统计并发下的阶段耗时（ViT / Prefill / Decode）和显存占用；</li>
+<li>如果跨查询重叠很低（比如随机点播、每个视频只被问一次），Pylon 的共享收益会很有限，要重新评估。</li>
+</ul>
+<p><strong>Phase 1：先拿“码流原生证据组织”的收益（不改推理引擎）</strong></p>
+<ul>
+<li>改造离线入库：可控编码参数（closed GOP、最大 GOP 约 3s）→ 直接解析关键帧边界构造执行单元；</li>
+<li>保留 Event–Unit Mapping；在线检索后按单元去重，抽帧方案固定；</li>
+<li>只动离线和业务编排，对应论文 EO 组件，实测能带 <strong>2.3~9.0 pp 精度</strong>和一部分延迟收益，而且这是后面所有机制的基础。</li>
+</ul>
+<p><strong>Phase 2：并发查询共享视觉编码</strong></p>
+<ul>
+<li>增加查询分组队列（embedding 余弦 + 组大小/等待窗口）；</li>
+<li>在线解析共享单元，视觉编码结果按 <code>(unit_id, model_id, layout_version)</code> 在请求批次内共享；</li>
+<li>不改 KV 复用，精度理论无损。</li>
+</ul>
+<p><strong>Phase 3：视觉 Anchor 缓存与依赖帧恢复</strong></p>
+<ul>
+<li>离线预计算搬运关系表和变化体征，用少量校准数据训练每种视觉输出的 MLP 预测器（先只做视觉，不碰 KV）；</li>
+<li>上线视觉 anchor 缓存（LRU + 容量配额），命中时恢复 P/B 帧视觉状态、跳过 ViT；</li>
+<li>元数据缺失或预测器不可用时回退全量 ViT。</li>
+</ul>
+<p><strong>Phase 4：KV Anchor 恢复 + 选择性 Prefill</strong></p>
+<ul>
+<li>扩展预测器到逐层 K/V，按层收集参考状态训练；处理 Key Norm 和位置编码（RoPE）重映射；</li>
+<li>改造 SGLang（或所选引擎）的 paged KV cache 注入和 Prefill 调度，支持连续活跃段 + 注入 KV 的因果注意力；</li>
+<li>这是收益最大也最危险的一步，必须配灰度开关和影子评估（见下节）。</li>
+</ul>
+<h3 id="11-5-上线监控、灰度与回滚清单">11.5 上线监控、灰度与回滚清单</h3>
+<p><strong>建议纳入一等公民的埋点：</strong></p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类别</th>
+<th style="text-align:left">指标</th>
+<th style="text-align:left">用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">共享侧</td>
+<td style="text-align:left">分组命中率、组内共享单元占比、共享前后视觉编码次数</td>
+<td style="text-align:left">衡量共享执行收益</td>
+</tr>
+<tr>
+<td style="text-align:left">恢复侧</td>
+<td style="text-align:left">anchor 命中率（视觉/KV）、驱逐次数、恢复帧数、预测器版本</td>
+<td style="text-align:left">衡量缓存与恢复健康度</td>
+</tr>
+<tr>
+<td style="text-align:left">质量侧</td>
+<td style="text-align:left">恢复状态相对全量结果的误差（抽样）、答案翻转率、离线准确率抽检</td>
+<td style="text-align:left">防止近似累积漂移</td>
+</tr>
+<tr>
+<td style="text-align:left">系统侧</td>
+<td style="text-align:left">端到端延迟 P50/P95、goodput、Prefill FLOPs、KV 显存占用、分组等待时间</td>
+<td style="text-align:left">容量与 SLA</td>
+</tr>
+<tr>
+<td style="text-align:left">回退侧</td>
+<td style="text-align:left">回退全量执行的比例与原因（无元数据/无 anchor/预测器缺失）</td>
+<td style="text-align:left">定位数据管道或缓存问题</td>
+</tr>
+</tbody>
+</table>
+<p><strong>灰度与回滚开关（按查询比例/按视频/按模型热切换）：</strong></p>
+<ul>
+<li><code>enable_codec_evidence_org</code></li>
+<li><code>enable_query_grouping</code>（含组大小、等待窗口）</li>
+<li><code>enable_shared_visual_encoding</code></li>
+<li><code>enable_visual_recovery</code></li>
+<li><code>enable_kv_recovery</code></li>
+<li><code>enable_selective_prefill</code></li>
+<li><code>predictor_id / predictor_version</code></li>
+<li><code>anchor_cache_capacity_gb</code></li>
+</ul>
+<p><strong>质量门禁建议：</strong></p>
+<ol>
+<li>每个模型/编解码器配置上线前，在预留标注集上对比“全量执行 vs 恢复路径”的准确率差和状态误差；</li>
+<li>线上按比例抽样走<strong>双路径</strong>（同一请求同时算恢复结果和全量结果，只返回其中一个）做影子校验，监控答案翻转率；</li>
+<li>超过阈值自动降级：关 KV 恢复 → 关视觉恢复 → 只保留共享视觉编码 → 只保留码流原生证据组织。</li>
+</ol>
+<h3 id="11-6-容量与成本估算">11.6 容量与成本估算</h3>
+<p>按论文的数字做参考：</p>
+<ul>
+<li><strong>离线存储</strong>：每个视频小时约 <strong>16 MiB 码流元数据 + 17 MiB 检索索引</strong>（不含视频本体和 embedding 存储）；1000 视频小时大约 33 GB 量级，很轻；</li>
+<li><strong>离线计算</strong>：码流元数据每视频小时 0.6~12 秒（64 CPU 核），索引构建 3.3~3.9 秒/视频小时（不含字幕 VLM）；预测器每个模型-编解码器配置约 25 分钟一次性开销；</li>
+<li><strong>在线显存</strong>：anchor 缓存 20 GiB 起步，≥15 GiB 基本零驱逐；同样容量下，只存关键帧比全量帧级状态能覆盖更多执行单元；</li>
+<li><strong>并发收益</strong>：16 并发下把视觉编码 + Prefill 占比从 66% 压下去，32 并发原本会超 H200 显存的场景靠“只留关键帧 anchor”避免状态爆炸。</li>
+</ul>
+<p><strong>适合优先试点的业务形态：</strong></p>
+<ul>
+<li>共享长视频库 + 多用户/多 Agent 并发问答（新闻、体育、安防、教育讲座、客服录像质检）；</li>
+<li>同一段视频会被不同问题、不同分析任务反复回访；</li>
+<li>视频归档保留原始码流，并且能控制转码/GOP 参数。</li>
+</ul>
+<p><strong>不太适合的场景：</strong></p>
+<ul>
+<li>每次查询的视频互不重叠、几乎没有并发（比如随机点播短视频）；</li>
+<li>上游只有解码帧，或完全不可控的第三方转码流；</li>
+<li>对近似零容忍、不能接受任何概率性状态恢复的场景（除非只启用 EO/SE 这两级无损优化）。</li>
+</ul>
+<hr>
+<h2 id="12-批判性阅读：局限、疑点与复现风险">12. 批判性阅读：局限、疑点与复现风险</h2>
+<p>冷静看论文，有几件事必须提前知道：</p>
+<ol>
+<li><strong>没有开源代码/数据地址</strong>。“SGLang + 9,000 行 Python + 1,400 行 C”听着不算天文数字，但改的是 <code>libavcodec</code> 元数据提取、SGLang 的 KV cache 物理布局、选择性 Prefill 调度、FlashAttention 活跃段计算——<strong>系统侧工程门槛很高</strong>。想复现，先评估团队对推理引擎内部（paged KV cache、位置编码、调度器）的熟悉度。</li>
+<li><strong>需要离线训练预测器</strong>。不同于 CodecSight 的“零训练”，Pylon 每个模型-编解码器配置都要收集参考状态、训练逐层 MLP，并可能异步更新；对模型频繁升级、多模型并存的平台是持续运维成本。论文未展开预测器在跨数据集、域外视频、新编码器配置下的泛化细节（只在三个基准的 30% 查询上初始化并跨三基准复用）。</li>
+<li><strong>恢复是有损近似</strong>。Anchor–Delta 状态恢复在消融里掉 0.6~0.7 个百分点；逐层预测器、位置对齐、Key Norm 细节任何一处出错都可能放大误差。论文对“恢复误差是否会在长尾视频或特定负载下累积”讨论有限。</li>
+<li><strong>依赖 closed GOP 和可控编码参数</strong>。真实视频库来源复杂（不同编码器、不同 GOP 长度、开放 GOP、B 帧层级、可变帧率、不同分辨率/裁剪）；论文只验证了 H.264 和 H.265 的受控配置，3s 最大 GOP 是调出来适合视频问答的选择；监控/直播流的 GOP 分布差异更大，<strong>上线前必须用自己数据的码流分布重测</strong>。</li>
+<li><strong>运动/残差不等于“语义不重要”</strong>。低运动、小残差的区域可能是背景，也可能是缓慢积累的异常或画面角落的提示；不过 Pylon 和 CodecSight 不同：Pylon 的状态恢复<strong>保留全部视觉 Token 覆盖</strong>（不剪 Token），只是近似状态值；真正裁剪无关画面的是 EO 这一层，它靠关键帧边界和语义事件，而不是运动阈值。</li>
+<li><strong>基准与负载形态</strong>。评测是多项选择题（VideoMME/LVBench/InfiniBench），查询来自基准随机采样后回放放大 50× 的 trace，平均到达率 1.72 查询/分钟（偏低）。10 秒分组窗口在这个到达率下几乎不增加排队延迟，但在高 QPS 在线交互场景下，10 秒等待会显著影响首响延迟（论文测到等待从 4.2s 增到 14.9s）；高负载下需要重新设计分组/批处理策略。</li>
+<li><strong>单 GPU 单机实验</strong>。全部结果来自单张 H200 + 64 vCPU；多卡 TP/EP、多副本共享 anchor 缓存、跨节点调度、CPU 内存/磁盘分层缓存都没有展开；多副本下 anchor 缓存怎么共享、一致性怎么保证，是落地要补的工程。</li>
+<li><strong>预测器依赖模型内部布局</strong>。视觉输出数量（如 Qwen3-VL 暴露中间 ViT 特征）、三维位置编码、Key Normalization 等细节都需要按模型写适配层；模型换代（比如 ViT 重构）需要重新校准和训练。</li>
+<li><strong>离线字幕/索引成本未完全计入对比</strong>。论文标注索引构建是“给定预计算 embedding”下的 3.3~3.9 秒/视频小时，字幕 VLM 的离线成本、EKG 构建成本、各基线重建和调参成本没有在端到端里逐项展开；做工程预算时要把离线 VLM 字幕成本单独算。</li>
+</ol>
+<hr>
+<h2 id="13-总结：一句话记住-Pylon">13. 总结：一句话记住 Pylon</h2>
+<blockquote>
+<p><strong>视频压缩码流本来就自带两套结构：关键帧把视频切成“与查询无关的稳定工作单元”，运动矢量和残差告诉你“后面的帧是怎么从关键帧推出来的”。Pylon 把前者变成并发查询共享视觉编码的公共计算单位，把后者变成“只缓存关键帧、按需恢复 P/B 帧视觉与 KV 状态”的差分缓存格式——于是并发长视频问答既不用重复编码同一段画面，也不用把每一帧的中间状态都塞进 GPU 显存。</strong></p>
+</blockquote>
+<p>和 CodecSight 放在一起看，这条研究线给出了很清晰的系统设计范式：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">设计动作</th>
+<th style="text-align:left">CodecSight（流式、单路）</th>
+<th style="text-align:left">Pylon（Agentic、多查询共享语料）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">把什么当“锚点”</td>
+<td style="text-align:left">I 帧作为刷新锚点</td>
+<td style="text-align:left">关键帧作为执行单元边界 + 状态恢复 anchor</td>
+</tr>
+<tr>
+<td style="text-align:left">把什么当“增量”</td>
+<td style="text-align:left">运动/残差做 patch 剪枝与 KV 位置修正</td>
+<td style="text-align:left">运动构造搬运关系、残差等构成变化体征，再用 MLP 修正</td>
+</tr>
+<tr>
+<td style="text-align:left">共享边界</td>
+<td style="text-align:left">窗口内跨阶段（视觉剪枝与 KV 复用决策同源）</td>
+<td style="text-align:left">跨查询共享视觉编码 + 跨请求恢复状态</td>
+</tr>
+<tr>
+<td style="text-align:left">关键工程约束</td>
+<td style="text-align:left">码流必须可得、位置编码要正确</td>
+<td style="text-align:left">码流可控 + closed GOP + 推理引擎改造 + 预测器校准与回退</td>
+</tr>
+<tr>
+<td style="text-align:left">最值得抄的软件工程思想</td>
+<td style="text-align:left"><strong>消费已有结构元数据 + 同源决策</strong></td>
+<td style="text-align:left"><strong>逻辑/物理分层映射 + 可重建的 anchor–delta 缓存 + 近似路径的 fallback 与质量门禁</strong></td>
+</tr>
+</tbody>
+</table>
+<p>对软件工程师来说，Pylon 最值得带走的不是某个矩阵公式，而是一套**把“昂贵状态”从“全部物化并缓存”改造成“少量锚点 + 廉价结构增量 + 学习修正 + 按需恢复 + 可回退”**的系统设计方法。这套方法并不只属于视频 VLM——凡是“共享输入多、派生状态贵、原始数据自带结构”的系统，都值得问一句：<strong>这里的关键帧、运动矢量和残差，分别是什么？</strong></p>
+<hr>
+<h2 id="14-延伸阅读：本博客相关论文分享">14. 延伸阅读：本博客相关论文分享</h2>
+<ul>
+<li><a href="/papers/2026/12/23/CodecSight/">【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍</a> —— <strong>同门前作、最直接的对照篇</strong>：把码流元数据当“跨 ViT+LLM 的共享信号”，在流式单路滑动窗口场景下做免训练剪枝与 I 帧锚点刷新；本文 Pylon 则把它扩展到多路并发共享长视频库、执行单元映射与按需状态恢复。两篇对照看，能看清“码流作为一种执行抽象”的完整拼图。</li>
+<li><a href="/papers/2026/12/16/RAPID-CodecDecoding/">【论文分享】解码比大模型还慢？RAPID 如何用码流头部元信息实现长视频理解 4.9 倍加速</a> —— 同样从码流里“白嫖”结构信息（NAL 头部、关键帧/参考帧标志），但目标换成了<strong>解码与选帧</strong>的离线预处理加速，可和 Pylon/CodecSight 互补阅读。</li>
+<li><a href="/papers/2026/10/23/MIT3-MemoryInternalizationViaTestTimeTraining/">【论文分享】把长视频“刻进脑神经”：解析 MIT³ (Memory Internalization via Test-Time Training)</a> —— 另一条“压低长视频状态常驻显存”的路线：不靠码流缓存，而是把长视频记忆内化进测试时权重；和 Pylon 的“稀疏锚点 + 差分恢复”是两种不同的显存账本思路。</li>
+</ul>
+<hr>
+<h2 id="15-名词速查表">15. 名词速查表</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">术语</th>
+<th style="text-align:left">解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Agentic Video Analytics</strong></td>
+<td style="text-align:left">通过迭代证据检索 + VLM 推理回答长视频查询的系统范式</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>State Materialization（状态物化）</strong></td>
+<td style="text-align:left">把选中的视频帧真正算成视觉 embedding 与 LLM KV 状态的过程及其占用成本</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>GOP / I 帧 / P 帧 / B 帧</strong></td>
+<td style="text-align:left">图像组 / 帧内关键帧 / 前向预测帧 / 双向预测帧</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Closed GOP</strong></td>
+<td style="text-align:left">预测依赖不跨 GOP 边界，P/B 帧都可以只靠本组关键帧恢复</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>运动矢量 / 残差</strong></td>
+<td style="text-align:left">编码块相对参考帧匹配块的位移 / 运动补偿后剩下的像素差值</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Execution Unit（执行单元）</strong></td>
+<td style="text-align:left">从一个关键帧到下一个关键帧之前的帧集合，抽帧与分组固定、查询无关、身份唯一</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Semantic Event（语义事件）</strong></td>
+<td style="text-align:left">在相邻执行单元之上按语义合并得到的逻辑检索单元，可以跨多个执行单元</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Event–Unit Mapping</strong></td>
+<td style="text-align:left">事件到执行单元序列的显式映射表</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Anchor–Delta Abstraction</strong></td>
+<td style="text-align:left">关键帧=anchor（可缓存根状态），P/B 帧=delta（由 anchor 经码流线索和学习修正恢复）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>搬运关系表 / 变化体征</strong></td>
+<td style="text-align:left">论文里用符号 W_d、Z_d 表示的离线预计算产物：Token 对齐的稀疏搬运关系 / 码流特征包</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Selective Prefilling（选择性 Prefill）</strong></td>
+<td style="text-align:left">跳过 KV 已经可用的视觉 Token，只对其余连续活跃段做 Prefill，并把注入 KV 写入 paged KV cache 原位置槽位</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>EO / SE</strong></td>
+<td style="text-align:left">码流原生证据组织 / 共享视觉执行（论文消融的两个主组件）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Goodput</strong></td>
+<td style="text-align:left">每分钟正确完成的查询数，同时反映吞吐与质量</td>
+</tr>
+</tbody>
+</table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/KV-Cache-%E5%A4%8D%E7%94%A8/" rel="tag"># KV Cache 复用</a>
+              <a href="/tags/%E6%8E%A8%E7%90%86%E5%8A%A0%E9%80%9F/" rel="tag"># 推理加速</a>
+              <a href="/tags/SGLang/" rel="tag"># SGLang</a>
+              <a href="/tags/Pylon/" rel="tag"># Pylon</a>
+              <a href="/tags/Agentic-Video-Analytics/" rel="tag"># Agentic Video Analytics</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%BC%96%E8%A7%A3%E7%A0%81/" rel="tag"># 视频编解码</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/23/AnyContrast/" rel="next" title="【论文分享】一个向量底座同时做检索与选择题：AnyContrast 的任务相关对比学习与软件工程落地拆解">
+                  【论文分享】一个向量底座同时做检索与选择题：AnyContrast 的任务相关对比学习与软件工程落地拆解 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">918k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">55:39</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
