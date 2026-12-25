@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="做检索和 RAG 的团队，经常默认一件事：重排模型给的分数越高，就越说明这篇文档相关。现在很多决策模型更进一步，直接告诉你“这篇文档有 0.9 的概率相关”。问题来了——这个 0.9 能信吗？ 论文 Beyond Ranking: Are Decision Models Calibrated Relevance Scorers? 就拿 TypeSafe AI 的决策模型 Jev 开刀，连同两个开源">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】排序强不代表概率准：拆解 Jev 等决策模型的相关性概率校准与自适应截断落地">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/24/JevCalibration/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="做检索和 RAG 的团队，经常默认一件事：重排模型给的分数越高，就越说明这篇文档相关。现在很多决策模型更进一步，直接告诉你“这篇文档有 0.9 的概率相关”。问题来了——这个 0.9 能信吗？ 论文 Beyond Ranking: Are Decision Models Calibrated Relevance Scorers? 就拿 TypeSafe AI 的决策模型 Jev 开刀，连同两个开源">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-24T11:20:00.000Z">
+<meta property="article:modified_time" content="2026-12-24T11:20:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Jev">
+<meta property="article:tag" content="RAG">
+<meta property="article:tag" content="信息检索">
+<meta property="article:tag" content="决策模型">
+<meta property="article:tag" content="概率校准">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/24/JevCalibration/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/24/JevCalibration/","path":"papers/2026/12/24/JevCalibration/","title":"【论文分享】排序强不代表概率准：拆解 Jev 等决策模型的相关性概率校准与自适应截断落地"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】排序强不代表概率准：拆解 Jev 等决策模型的相关性概率校准与自适应截断落地 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">562</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">178</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E6%8A%8A%E9%97%AE%E9%A2%98%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%9A%E6%8E%92%E5%BA%8F%E5%88%86%E6%95%B0%E5%92%8C%E6%A6%82%E7%8E%87%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B"><span class="nav-text">01. 先把问题讲清楚：排序分数和概率不是一回事</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%BB%80%E4%B9%88%E6%98%AF%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B%EF%BC%88Decision-Model%EF%BC%89"><span class="nav-text">1.1 什么是决策模型（Decision Model）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E4%B8%A4%E4%B8%AA%E5%AE%B9%E6%98%93%E6%B7%B7%E6%B7%86%E7%9A%84%E5%88%86%E6%95%B0%EF%BC%9AER-%E5%92%8C-p-relevant"><span class="nav-text">1.2 两个容易混淆的分数：ER 和 p_relevant</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E5%85%88%E5%89%8D%E7%9A%84%E8%AE%BA%E6%96%87%EF%BC%9ABeyond-Yes-and-No-%E7%95%99%E4%BA%86%E4%BB%80%E4%B9%88%E5%9D%91"><span class="nav-text">1.3 先前的论文：Beyond Yes and No 留了什么坑</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1%EF%BC%9A%E6%95%B0%E6%8D%AE%E3%80%81%E6%A8%A1%E5%9E%8B%E3%80%81%E6%A0%A1%E5%87%86%E5%99%A8%E5%92%8C%E6%8C%87%E6%A0%87"><span class="nav-text">02. 实验设计：数据、模型、校准器和指标</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E6%95%B0%E6%8D%AE%E5%88%92%E5%88%86"><span class="nav-text">2.1 数据划分</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E6%8E%92%E5%BA%8F%E5%A4%8D%E7%8E%B0%EF%BC%9A8-%E4%B8%AA-BEIR-%E9%9B%86%E5%90%88"><span class="nav-text">排序复现：8 个 BEIR 集合</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E6%A6%82%E7%8E%87%E6%A0%A1%E5%87%86%EF%BC%9ATREC-Deep-Learning-2019-2020-2021"><span class="nav-text">概率校准：TREC Deep Learning 2019 &#x2F; 2020 &#x2F; 2021</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E8%A2%AB%E6%AF%94%E8%BE%83%E7%9A%84%E6%A8%A1%E5%9E%8B"><span class="nav-text">2.2 被比较的模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E6%A0%A1%E5%87%86%E6%96%B9%E6%B3%95%EF%BC%9A%E4%B8%A4%E5%8F%82%E6%95%B0-Platt-Scaling"><span class="nav-text">2.3 校准方法：两参数 Platt Scaling</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E8%AF%84%E4%BC%B0%E6%8C%87%E6%A0%87"><span class="nav-text">2.4 评估指标</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-RQ1%EF%BC%9A%E6%8E%92%E5%BA%8F%E5%A4%8D%E7%8E%B0%E4%B8%8E%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B%E8%A1%A8%E7%8E%B0"><span class="nav-text">03. RQ1：排序复现与决策模型表现</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E5%A4%8D%E7%8E%B0-Beyond-Yes-and-No"><span class="nav-text">3.1 复现 Beyond Yes and No</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B-vs-cross-encoder"><span class="nav-text">3.2 决策模型 vs cross-encoder</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-RQ2%EF%BC%9A%E6%A6%82%E7%8E%87%E5%87%86%E4%B8%8D%E5%87%86%EF%BC%9F%E6%A0%A1%E5%87%86%E8%83%BD%E4%B8%8D%E8%83%BD%E8%BF%81%E7%A7%BB%EF%BC%9F"><span class="nav-text">04. RQ2：概率准不准？校准能不能迁移？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E5%8E%9F%E7%94%9F%E6%A6%82%E7%8E%87%E6%99%AE%E9%81%8D%E8%BF%87%E5%BA%A6%E8%87%AA%E4%BF%A1"><span class="nav-text">4.1 原生概率普遍过度自信</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-DL21%EF%BC%9A%E5%8E%9F%E7%94%9F-vs-Platt-%E6%A0%A1%E5%87%86"><span class="nav-text">4.2 DL21：原生 vs Platt 校准</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E8%B7%A8%E9%A2%86%E5%9F%9F%E8%BF%81%E7%A7%BB%EF%BC%9ABEIR-%E7%BB%93%E6%9E%9C%E6%9B%B4%E5%A4%8D%E6%9D%82"><span class="nav-text">4.3 跨领域迁移：BEIR 结果更复杂</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-Prompt-%E6%8E%AA%E8%BE%9E%E5%AF%B9%E6%A6%82%E7%8E%87%E7%9A%84%E5%BD%B1%E5%93%8D"><span class="nav-text">4.4 Prompt 措辞对概率的影响</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-RQ3%EF%BC%9A%E6%A0%A1%E5%87%86%E5%90%8E%E7%9A%84%E6%A6%82%E7%8E%87%E8%83%BD%E4%B9%B0%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">05. RQ3：校准后的概率能买什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-Expected-F1-%E6%88%AA%E6%96%AD%E5%85%AC%E5%BC%8F"><span class="nav-text">5.1 Expected-F1 截断公式</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C"><span class="nav-text">5.2 实验结果</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%8F%AF%E8%BF%81%E7%A7%BB%E7%9A%84%E6%96%B9%E6%B3%95%E8%AE%BA%EF%BC%9A%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87%E5%80%BC%E5%BE%97%E5%AD%A6%E4%BB%80%E4%B9%88"><span class="nav-text">06. 可迁移的方法论：这篇论文值得学什么</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E6%8A%8A%E5%AE%A3%E4%BC%A0%E8%AF%AD%E7%BF%BB%E8%AF%91%E6%88%90%E5%8F%AF%E6%B5%8B%E9%87%8F%E6%8C%87%E6%A0%87"><span class="nav-text">6.1 把宣传语翻译成可测量指标</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E5%85%88%E5%A4%8D%E7%8E%B0%E5%9F%BA%E7%BA%BF%EF%BC%8C%E5%86%8D%E5%81%9A%E6%89%A9%E5%B1%95"><span class="nav-text">6.2 先复现基线，再做扩展</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%8E%92%E5%BA%8F%E8%B4%A8%E9%87%8F%E5%92%8C%E6%A6%82%E7%8E%87%E8%B4%A8%E9%87%8F%E5%88%86%E5%BC%80%E6%8A%A5"><span class="nav-text">6.3 排序质量和概率质量分开报</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-4-%E6%95%B0%E6%8D%AE%E5%88%92%E5%88%86%E4%B8%A5%E6%A0%BC%E6%8C%89%E6%9F%A5%E8%AF%A2%E3%80%81%E6%8C%89%E6%97%B6%E9%97%B4%E3%80%81%E6%8C%89%E9%A2%86%E5%9F%9F"><span class="nav-text">6.4 数据划分严格按查询、按时间、按领域</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-5-%E5%81%9A%E6%95%8F%E6%84%9F%E6%80%A7%E5%88%86%E6%9E%90"><span class="nav-text">6.5 做敏感性分析</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-6-%E6%8A%A5%E5%91%8A%E4%B8%8D%E7%A1%AE%E5%AE%9A%E6%80%A7"><span class="nav-text">6.6 报告不确定性</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-7-%E4%BB%8E%E6%8C%87%E6%A0%87%E8%B5%B0%E5%88%B0%E4%B8%9A%E5%8A%A1%E5%86%B3%E7%AD%96"><span class="nav-text">6.7 从指标走到业务决策</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-8-%E8%AF%9A%E5%AE%9E%E6%8A%A5%E5%91%8A%E8%B4%9F%E9%9D%A2%E7%BB%93%E6%9E%9C%E5%92%8C%E8%BE%B9%E7%95%8C"><span class="nav-text">6.8 诚实报告负面结果和边界</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%AE%9E%E7%8E%B0%EF%BC%9A%E6%9C%80%E5%B0%8F%E5%8F%AF%E8%90%BD%E5%9C%B0%E6%96%B9%E6%A1%88"><span class="nav-text">07. 软件工程实现：最小可落地方案</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E6%80%BB%E4%BD%93%E6%9E%B6%E6%9E%84"><span class="nav-text">7.1 总体架构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E7%BB%9F%E4%B8%80-Scorer-%E9%80%82%E9%85%8D%E5%B1%82"><span class="nav-text">7.2 统一 Scorer 适配层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-%E6%8B%9F%E5%90%88%E4%B8%8E%E4%BF%9D%E5%AD%98-Platt-%E6%A0%A1%E5%87%86%E5%99%A8"><span class="nav-text">7.3 拟合与保存 Platt 校准器</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-Expected-F1-%E6%88%AA%E6%96%AD%E5%AE%9E%E7%8E%B0"><span class="nav-text">7.4 Expected-F1 截断实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-5-%E5%8F%82%E8%80%83%E6%9C%8D%E5%8A%A1%E6%9E%B6%E6%9E%84"><span class="nav-text">7.5 参考服务架构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-6-API-%E5%A5%91%E7%BA%A6%E5%BB%BA%E8%AE%AE"><span class="nav-text">7.6 API 契约建议</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%90%BD%E5%9C%B0%E5%9C%BA%E6%99%AF%E3%80%81%E5%88%86%E9%98%B6%E6%AE%B5%E8%B7%AF%E7%BA%BF%E4%B8%8E%E9%81%BF%E5%9D%91%E6%B8%85%E5%8D%95"><span class="nav-text">08. 落地场景、分阶段路线与避坑清单</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E5%85%B8%E5%9E%8B%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-text">8.1 典型适用场景</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%9C%BA%E6%99%AF-A%EF%BC%9A%E6%90%9C%E7%B4%A2-%E7%AB%99%E5%86%85%E6%90%9C%E7%B4%A2%E7%9A%84-Rerank"><span class="nav-text">场景 A：搜索 &#x2F; 站内搜索的 Rerank</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%9C%BA%E6%99%AF-B%EF%BC%9ARAG-%E8%AF%81%E6%8D%AE%E9%80%89%E6%8B%A9"><span class="nav-text">场景 B：RAG 证据选择</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%9C%BA%E6%99%AF-C%EF%BC%9A%E4%BA%BA%E5%B7%A5%E5%AE%A1%E6%A0%B8-%E9%A3%8E%E9%99%A9%E5%88%86%E6%B5%81"><span class="nav-text">场景 C：人工审核 &#x2F; 风险分流</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%9C%BA%E6%99%AF-D%EF%BC%9A%E6%88%90%E6%9C%AC%E6%84%9F%E7%9F%A5%E7%BA%A7%E8%81%94"><span class="nav-text">场景 D：成本感知级联</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E5%88%86%E9%98%B6%E6%AE%B5%E4%B8%8A%E7%BA%BF%E8%B7%AF%E7%BA%BF"><span class="nav-text">8.2 分阶段上线路线</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E4%B8%8A%E7%BA%BF-checklist"><span class="nav-text">8.3 上线 checklist</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E5%B8%B8%E8%A7%81%E5%9D%91"><span class="nav-text">8.4 常见坑</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E5%86%B7%E9%9D%99%E7%9C%8B%EF%BC%9A%E8%AE%BA%E6%96%87%E7%9A%84%E5%B1%80%E9%99%90%E4%B8%8E%E5%A4%8D%E7%8E%B0%E6%B3%A8%E6%84%8F"><span class="nav-text">09. 冷静看：论文的局限与复现注意</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%89%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87"><span class="nav-text">10. 总结：三句话记住这篇论文</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%99%84%EF%BC%9A%E6%9C%AF%E8%AF%AD%E5%B0%8F%E6%8A%84"><span class="nav-text">附：术语小抄</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">178</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">562</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/24/JevCalibration/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】排序强不代表概率准：拆解 Jev 等决策模型的相关性概率校准与自适应截断落地 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】排序强不代表概率准：拆解 Jev 等决策模型的相关性概率校准与自适应截断落地
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-24 19:20:00" itemprop="dateCreated datePublished" datetime="2026-12-24T19:20:00+08:00">2026-12-24</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>8.6k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>31 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>做检索和 RAG 的团队，经常默认一件事：<strong>重排模型给的分数越高，就越说明这篇文档相关</strong>。现在很多决策模型更进一步，直接告诉你“这篇文档有 0.9 的概率相关”。问题来了——<strong>这个 0.9 能信吗？</strong></p>
+<p>论文 <em>Beyond Ranking: Are Decision Models Calibrated Relevance Scorers?</em> 就拿 TypeSafe AI 的决策模型 <strong>Jev</strong> 开刀，连同两个开源决策模型和三个经典 cross-encoder，做了一次从<strong>排序能力</strong>到<strong>概率校准</strong>再到<strong>业务决策</strong>的完整审计。</p>
+<p>结论可以用三句话概括：</p>
+<blockquote>
+<ol>
+<li><strong>排序强 ≠ 概率准</strong>：包括 Jev 在内，所有模型的原生概率都过度自信；Jev 给 &gt;0.9 的文档对里，实际只有 <strong>66%</strong> 相关。</li>
+<li><strong>两参数校准很便宜、也能迁移</strong>：在 DL19 上拟合一个 Platt 映射，原封不动用到新一年的 DL21，Jev 的 Brier 从 0.213 降到 0.147、log loss 从 1.315 降到 0.478。</li>
+<li><strong>校准后的概率能支持排序分数做不到的决策</strong>：用期望 F1 自动决定每个查询返回几条，Jev 在 DL21 上 F1 达到 0.638，远高于固定 Top-10 的 0.506，而且不需要人工调阈值。</li>
+</ol>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>Beyond Ranking: Are Decision Models Calibrated Relevance Scorers?</em><br>
+<strong>论文编号</strong>：arXiv:2611.11480v1（2026-11-08，<a target="_blank" href="http://cs.IR" rel="external nofollow noreferrer noopener">cs.IR</a>）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2611.11480" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2611.11480</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" href="https://arxiv.org/html/2611.11480v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2611.11480v1</a><br>
+<strong>作者团队</strong>：Shengyao Zhuang、Matthias Petri（Keenable AI），Xueguang Ma、Jimmy Lin（University of Waterloo）<br>
+<strong>研究对象</strong>：Jev、Clef-flash 9B、pplx-decider-v1.1 27B，以及 MiniLM-L6、bge-reranker-v2-m3、monoT5-3B 三个 cross-encoder<br>
+<strong>实验数据</strong>：8 个 BEIR 集合 + TREC DL19 / DL20 / DL21 人工相关性标注<br>
+<strong>核心指标</strong>：nDCG@10、AUC、Brier、Log loss、ECE、F1</p>
+</blockquote>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>这篇论文不是提出一个新排序模型，而是回答一个更工程化的问题：<strong>决策模型输出的“相关性概率”，能不能当作真实的人类相关性概率来用？</strong> 作者发现原生概率大多过度自信，但用两个参数的 Platt 校准就能修掉大部分偏差，而且从 DL19 拟合的校准器能迁移到新的年份和语料。校准之后，概率还能直接拿来做“每个查询该返回几条结果”的自适应截断，这是纯排序分数做不到的。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把论文的方法论讲成人话，再拆解实现细节、服务架构和上线清单。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-先把问题讲清楚：排序分数和概率不是一回事">01. 先把问题讲清楚：排序分数和概率不是一回事</h2>
+<p>典型检索 / RAG 链路长这样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">用户 Query</span><br><span class="line">   ↓</span><br><span class="line">BM25 / 向量检索召回 Top-100</span><br><span class="line">   ↓</span><br><span class="line">重排模型给每个 Query-Document 对打分</span><br><span class="line">   ↓</span><br><span class="line">按分数排序</span><br><span class="line">   ↓</span><br><span class="line">截断：Top-5？Top-10？Top-20？还是让模型自己决定？</span><br><span class="line">   ↓</span><br><span class="line">返回给用户，或塞进大模型上下文做 RAG</span><br></pre></td></tr></table></figure>
+<p>过去大家主要盯 <strong>nDCG@10、AUC</strong>：相关文档有没有排在不相关文档前面。这衡量的是<strong>排序 / 区分能力（discrimination）</strong>。</p>
+<p>但在工程里，模型输出经常被当成概率用：</p>
+<ul>
+<li>“置信度 90% 以上自动通过，否则转人工”；</li>
+<li>“概率低于 0.3 的段落不进 RAG 上下文”；</li>
+<li>“高置信度直接返回，低置信度升级给更贵的模型”。</li>
+</ul>
+<p>这就要求模型说 0.9 的时候，<strong>所有说 0.9 的样本里真的有大约 90% 是正例</strong>，也就是 <strong>校准（calibration）</strong>。</p>
+<p>论文把两件事明确拆开：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">维度</th>
+<th style="text-align:left">关心什么</th>
+<th style="text-align:left">代表指标</th>
+<th style="text-align:left">校准能否改变它</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>排序 / 区分能力</strong></td>
+<td style="text-align:left">相关文档有没有排在前面</td>
+<td style="text-align:left">nDCG@10、AUC</td>
+<td style="text-align:left">不能，单调校准不改变排序</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>概率质量</strong></td>
+<td style="text-align:left">说的概率和实际相关率对不对得上</td>
+<td style="text-align:left">Brier、Log loss、ECE、可靠性图</td>
+<td style="text-align:left">能</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!NOTE]<br>
+一个模型可以<strong>排序很强，但概率很离谱</strong>；也可以<strong>概率尺度还行，但区分能力一般</strong>。评估时必须同时看这两组指标，不能只看 nDCG 就宣布“模型很准”。</p>
+</blockquote>
+<h3 id="1-1-什么是决策模型（Decision-Model）">1.1 什么是决策模型（Decision Model）</h3>
+<p>论文里的新东西是 Jev 这类 <strong>决策模型 / System One 模型</strong>，包括：</p>
+<ul>
+<li>闭源：TypeSafe AI 的 <strong>Jev</strong>（<code>typesafe/jev-1.13-20260917</code>，通过 OpenRouter 调用）；</li>
+<li>开源：Cloudflare 的 <strong>Clef-flash 9B</strong>、Perplexity 的 <strong>pplx-decider-v1.1 27B</strong>。</li>
+</ul>
+<p>它和普通生成式 LLM 的区别是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">普通 LLM：</span><br><span class="line">  输入 query + document + prompt</span><br><span class="line">  输出一段自由文本</span><br><span class="line">  → 需要解析标签，或者拿 token likelihood 拼凑分数</span><br><span class="line"></span><br><span class="line">决策模型：</span><br><span class="line">  输入一个 typed question（score / choice / yes-no）</span><br><span class="line">  + 一组有序的相关性等级</span><br><span class="line">  + 一个 state（query + document）</span><br><span class="line">  输出每个等级的 probability</span><br><span class="line">  → 不生成文本，直接返回结构化分布</span><br></pre></td></tr></table></figure>
+<p>比如四个相关性等级：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">Irrelevant          → p0</span><br><span class="line">Related             → p1</span><br><span class="line">Highly relevant     → p2</span><br><span class="line">Perfectly relevant  → p3</span><br></pre></td></tr></table></figure>
+<p>Jev 直接返回 <code>[p0, p1, p2, p3]</code>，而且论文里它的概率只保留两位小数。</p>
+<h3 id="1-2-两个容易混淆的分数：ER-和-p-relevant">1.2 两个容易混淆的分数：ER 和 p_relevant</h3>
+<p>这是工程实现最容易搞错的地方。</p>
+<p><strong>Expected Relevance（ER）</strong> 是排序用的分数：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">E</mi><mi mathvariant="normal">R</mi></mrow><mo>=</mo><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>p</mi><mi>j</mi></msub><mo>⋅</mo><mi>j</mi></mrow><annotation encoding="application/x-tex">\mathrm{ER} = \sum_j p_j \cdot j
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">ER</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4638em;vertical-align:-1.4138em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4138em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.854em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span></span></span></span></span></p>
+<p>其中等级值 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mi>j</mi></msub><mo>=</mo><mi>j</mi></mrow><annotation encoding="application/x-tex">y_j = j</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.854em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span></span></span></span>，比如四等级就是 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo separator="true">,</mo><mn>2</mn><mo separator="true">,</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">0,1,2,3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">3</span></span></span></span>。</p>
+<p>但如果你要做“这篇文档相关不相关”的二值决策，<strong>不能用 ER</strong>，要用事件概率：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>p</mi><mtext>relevant</mtext></msub><mo>=</mo><msub><mi>p</mi><mn>2</mn></msub><mo>+</mo><msub><mi>p</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">p_{\text{relevant}} = p_2 + p_3
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">relevant</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>因为 TREC 二值相关性定义是 <strong>人工等级 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\ge 2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span> 算相关</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">人工等级</th>
+<th style="text-align:left">含义</th>
+<th style="text-align:center">二值标签</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">0</td>
+<td style="text-align:left">Irrelevant：和查询无关</td>
+<td style="text-align:center">0</td>
+</tr>
+<tr>
+<td style="text-align:center">1</td>
+<td style="text-align:left">Related but not answering：沾边但没回答问题</td>
+<td style="text-align:center"><strong>0</strong></td>
+</tr>
+<tr>
+<td style="text-align:center">2</td>
+<td style="text-align:left">Highly relevant：有答案，可能不完整或不明显</td>
+<td style="text-align:center">1</td>
+</tr>
+<tr>
+<td style="text-align:center">3</td>
+<td style="text-align:left">Perfectly relevant：专门回答查询，有精确答案</td>
+<td style="text-align:center">1</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>[!WARNING]<br>
+等级 1 “Related” 在 TREC 二值定义里 <strong>不算相关</strong>。业务标签如果沿用“沾边就算相关”，口径就会和论文完全不同。</p>
+</blockquote>
+<h3 id="1-3-先前的论文：Beyond-Yes-and-No-留了什么坑">1.3 先前的论文：Beyond Yes and No 留了什么坑</h3>
+<p>这篇论文是在复现并扩展 Zhuang 等人的 <em>Beyond Yes and No</em>（NAACL 2024）。</p>
+<p>前作研究 pointwise 重排的两个问题：</p>
+<ol>
+<li>把相关性标签从“是/否”二分类换成更细的等级，排序会不会更好？</li>
+<li>用标签的 <strong>likelihood</strong> 算分，还是让模型直接 <strong>生成标签</strong> 更好？</li>
+</ol>
+<p>结论是：</p>
+<ul>
+<li>细粒度等级好于二分类；</li>
+<li>likelihood 导出的分数好于生成标签；</li>
+<li>等级超过三、四级后收益饱和甚至下降。</li>
+</ul>
+<p>但它明确留了一个开放问题：<strong>这些 likelihood 导出的分数，概率到底准不准？没有拿人类标注来检验。</strong></p>
+<p>这篇新论文就是来补这个坑的。</p>
+<hr>
+<h2 id="02-实验设计：数据、模型、校准器和指标">02. 实验设计：数据、模型、校准器和指标</h2>
+<h3 id="2-1-数据划分">2.1 数据划分</h3>
+<h4 id="排序复现：8-个-BEIR-集合">排序复现：8 个 BEIR 集合</h4>
+<p>TREC-COVID、Touché-2020、DBPedia-Entity、SciFact、Signal-1M、TREC-NEWS、Robust04、NFCorpus。</p>
+<ul>
+<li>候选文档统一是 BM25 Top-100，来自 <code>castorini/rank_llm_data</code>；</li>
+<li>qrels 来自 Anserini / Pyserini；</li>
+<li>文本视图统一为 title + body，截断到 FLAN-UL2 前 256 个 token；</li>
+<li>cross-encoder 用自己的 tokenizer，最多 512 token。</li>
+</ul>
+<h4 id="概率校准：TREC-Deep-Learning-2019-2020-2021">概率校准：TREC Deep Learning 2019 / 2020 / 2021</h4>
+<p>只有<strong>明确被人工判断过</strong>的 query-document 对才进入概率分析：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">数据</th>
+<th style="text-align:left">用途</th>
+<th style="text-align:right">已判断 pair 数</th>
+<th style="text-align:right">query 数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">DL19</td>
+<td style="text-align:left">只用于拟合校准器</td>
+<td style="text-align:right">2,257</td>
+<td style="text-align:right">43</td>
+</tr>
+<tr>
+<td style="text-align:left">DL20</td>
+<td style="text-align:left">开发 / 同语料检查</td>
+<td style="text-align:right">2,859</td>
+<td style="text-align:right">54</td>
+</tr>
+<tr>
+<td style="text-align:left">DL21</td>
+<td style="text-align:left">留出测试：新一年 + 新语料 MS MARCO v2</td>
+<td style="text-align:right">2,786</td>
+<td style="text-align:right">53</td>
+</tr>
+</tbody>
+</table>
+<p>另外把 DL19 拟合的校准器原封不动应用到 4 个有明确非相关判断的 BEIR 集合（TREC-COVID、DBPedia-Entity、TREC-NEWS、Robust04，相关性口径为 grade <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\ge 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>），测跨领域迁移。</p>
+<blockquote>
+<p>[!IMPORTANT]<br>
+<strong>未判断的文档不等于不相关。</strong> 论文把 unjudged 排除，而不是当负样本。如果工程上把未标注样本当 0，会严重污染校准和 Brier 等指标。</p>
+</blockquote>
+<h3 id="2-2-被比较的模型">2.2 被比较的模型</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类别</th>
+<th style="text-align:left">模型</th>
+<th style="text-align:left">原生相关概率怎么来</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">开源生成式 LLM</td>
+<td style="text-align:left">FLAN-UL2</td>
+<td style="text-align:left">四等级标签 log-likelihood 做 softmax，取 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mn>2</mn></msub><mo>+</mo><msub><mi>p</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">p_2 + p_3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td style="text-align:left">传统 cross-encoder</td>
+<td style="text-align:left">MiniLM-L6、bge-reranker-v2-m3、monoT5-3B</td>
+<td style="text-align:left">对 logit 做 sigmoid</td>
+</tr>
+<tr>
+<td style="text-align:left">闭源决策模型</td>
+<td style="text-align:left">Jev</td>
+<td style="text-align:left">四等级概率分布，取 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mn>2</mn></msub><mo>+</mo><msub><mi>p</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">p_2 + p_3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td style="text-align:left">开源决策模型</td>
+<td style="text-align:left">Clef-flash 9B、pplx-decider-v1.1 27B</td>
+<td style="text-align:left">同上</td>
+</tr>
+</tbody>
+</table>
+<p>一些实现细节：</p>
+<ul>
+<li>Jev 只支持文本等级描述，不支持 <code>RG-S</code> 那种整数评分（它要根据等级文字理解）；</li>
+<li>Jev 每个问题只请求一次，论文报告的都是单次采样结果；</li>
+<li>为验证单次采样够不够，作者在 DL21 上抽了 300 个已判断 pair 重复请求 3 次：事件概率平均变化 0.010，Brier 最多变化 0.004，小于大多数模型间差异；</li>
+<li>但生产上如果要做严格门控，仍然要考虑重复采样或缓存稳定性。</li>
+</ul>
+<h3 id="2-3-校准方法：两参数-Platt-Scaling">2.3 校准方法：两参数 Platt Scaling</h3>
+<p>论文用的校准器非常经典：<strong>Platt scaling</strong>，只有两个参数。</p>
+<p>先把原生概率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> 裁剪到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo separator="true">,</mo><mn>1</mn><mo>−</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[10^{-6}, 1-10^{-6}]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span>，再转到 logit 空间：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>x</mi><mo>=</mo><mi mathvariant="normal">logit</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo><mo>=</mo><mi>ln</mi><mo>⁡</mo><mfrac><mi>p</mi><mrow><mn>1</mn><mo>−</mo><mi>p</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">x = \operatorname{logit}(p) = \ln \frac{p}{1-p}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">logit</span></span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.988em;vertical-align:-0.8804em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.1076em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">p</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">p</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8804em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>然后做线性变换并变回概率：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>p</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo>=</mo><mi>σ</mi><mo stretchy="false">(</mo><mi>a</mi><mi>x</mi><mo>+</mo><mi>b</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p&#x27; = \sigma(a x + b)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9963em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span></span></span></span></span></p>
+<p>其中：</p>
+<ul>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">a &gt; 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span> 是斜率，控制概率“压扁/放大”，也就是不要那么自信；</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span> 是截距，整体把概率往上或往下平移；</li>
+<li>强制 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">a &gt; 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，保证单调，<strong>不会改变排序</strong>；</li>
+<li>用最大似然在 DL19 上拟合 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo separator="true">,</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">a, b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span></span></span></span>；</li>
+<li>然后原封不动应用到 DL20、DL21、BEIR。</li>
+</ul>
+<p>裁剪是必须的：论文里 Jev 是唯一会返回精确 0 和 1 的模型，不裁剪的话 logit 会变成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>±</mo><mi mathvariant="normal">∞</mi></mrow><annotation encoding="application/x-tex">\pm\infty</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">±</span><span class="mord">∞</span></span></span></span>。</p>
+<h3 id="2-4-评估指标">2.4 评估指标</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">指标</th>
+<th style="text-align:left">衡量什么</th>
+<th style="text-align:left">越低/越高</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">nDCG@10</td>
+<td style="text-align:left">前 10 条排序质量</td>
+<td style="text-align:left">越高越好</td>
+</tr>
+<tr>
+<td style="text-align:left">AUC</td>
+<td style="text-align:left">随机抽一个相关和一个不相关，相关排在前面的概率</td>
+<td style="text-align:left">越高越好，校准不变</td>
+</tr>
+<tr>
+<td style="text-align:left">Brier</td>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>p</mi><mo>−</mo><mi>y</mi><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(p - y)^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 的均值</td>
+<td style="text-align:left">越低越好</td>
+</tr>
+<tr>
+<td style="text-align:left">Log loss</td>
+<td style="text-align:left">负对数似然，对“自信但错误”惩罚很重</td>
+<td style="text-align:left">越低越好</td>
+</tr>
+<tr>
+<td style="text-align:left">ECE</td>
+<td style="text-align:left">预测分 10 个桶，各桶平均预测与实际相关率的差的加权平均</td>
+<td style="text-align:left">越低越好</td>
+</tr>
+</tbody>
+</table>
+<p>统计检验用 10,000 次 query-level bootstrap，95% 置信区间不包含 0 才算“显著”。</p>
+<hr>
+<h2 id="03-RQ1：排序复现与决策模型表现">03. RQ1：排序复现与决策模型表现</h2>
+<h3 id="3-1-复现-Beyond-Yes-and-No">3.1 复现 Beyond Yes and No</h3>
+<p>三个主要结论在<strong>方向上</strong>都复现了，但绝对值普遍比原论文低。</p>
+<p>八个集合平均 nDCG@10：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">设置</th>
+<th style="text-align:right">论文原值</th>
+<th style="text-align:right">本文复现值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">RG-2L（二分类）</td>
+<td style="text-align:right">0.459</td>
+<td style="text-align:right">0.436</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-3L</td>
+<td style="text-align:right">0.485</td>
+<td style="text-align:right">0.474</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-4L</td>
+<td style="text-align:right">0.489</td>
+<td style="text-align:right">0.480</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-S(0,2)</td>
+<td style="text-align:right">0.487</td>
+<td style="text-align:right">0.482</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-S(0,4)</td>
+<td style="text-align:right">0.490</td>
+<td style="text-align:right">0.485</td>
+</tr>
+</tbody>
+</table>
+<p>三条结论：</p>
+<ol>
+<li><strong>细粒度等级优于二分类</strong>：所有 graded 设置都高于 RG-2L，方向一致；但绝对值低 0.005–0.024；</li>
+<li><strong>likelihood 算分优于生成标签</strong>：方向成立，但有个大坑——<strong>并列</strong>。FLAN-UL2 在 TREC-COVID 的 5,000 个 pair 里有 4,793 个都生成最低等级，几乎全并列。若并列按 BM25 顺序，ER 只领先 0.03–0.04；若随机打散，Generated 掉到 0.20–0.36，而 ER 仍在 0.47–0.48；</li>
+<li><strong>三四级后收益饱和</strong>：RG-4L 比 RG-3L 只多 0.006（原论文 0.004），RG-S(0,4) 比 RG-S(0,2) 只多 0.003（和原论文一样）。</li>
+</ol>
+<p>作者还排查了“是不是截断导致分数低”：用 512 token 重跑 SciFact、TREC-COVID、NFCorpus，发现补不回来。剩下的嫌疑是原论文没报告的预处理、prompt 格式、checkpoint、精度等细节。</p>
+<h3 id="3-2-决策模型-vs-cross-encoder">3.2 决策模型 vs cross-encoder</h3>
+<p>八个 BEIR 集合平均 nDCG@10：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:right">平均 nDCG@10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">MiniLM-L6</td>
+<td style="text-align:right">0.469</td>
+</tr>
+<tr>
+<td style="text-align:left">bge-reranker-v2-m3</td>
+<td style="text-align:right">0.486</td>
+</tr>
+<tr>
+<td style="text-align:left">monoT5-3B</td>
+<td style="text-align:right">0.505</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev RG-2L</td>
+<td style="text-align:right"><strong>0.528</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">Jev RG-3L</td>
+<td style="text-align:right">0.520</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev RG-4L</td>
+<td style="text-align:right">0.520</td>
+</tr>
+<tr>
+<td style="text-align:left">Clef-flash RG-2L</td>
+<td style="text-align:right">0.495</td>
+</tr>
+<tr>
+<td style="text-align:left">Clef-flash RG-3L</td>
+<td style="text-align:right">0.502</td>
+</tr>
+<tr>
+<td style="text-align:left">Clef-flash RG-4L</td>
+<td style="text-align:right">0.503</td>
+</tr>
+<tr>
+<td style="text-align:left">pplx-decider RG-2L</td>
+<td style="text-align:right">0.542</td>
+</tr>
+<tr>
+<td style="text-align:left">pplx-decider RG-3L</td>
+<td style="text-align:right"><strong>0.548</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">pplx-decider RG-4L</td>
+<td style="text-align:right">0.547</td>
+</tr>
+</tbody>
+</table>
+<p>关键结论：</p>
+<ul>
+<li><strong>Jev 平均领先 FLAN-UL2 和三个 cross-encoder</strong>：RG-3L 比 MiniLM 高 0.050、比 bge 高 0.034、比 FLAN-UL2 高 0.046；</li>
+<li>但对最强 cross-encoder monoT5-3B 的优势很小（0.014），而且只在 8 个集合中的 4 个领先，在 DBPedia、Touché、Signal-1M、TREC-NEWS 上没有优势；</li>
+<li><strong>开源 27B pplx-decider 在 8 个集合上全部超过 Jev</strong>，平均高 0.028；</li>
+<li>9B Clef-flash 每个集合都低于 Jev，平均低 0.018，水平接近 monoT5；</li>
+<li><strong>细粒度等级对决策模型帮助很小</strong>：FLAN-UL2 从 RG-2L 到 RG-3L 提升 0.038，但决策模型只有约 0.006，Jev 反而掉了 0.008。</li>
+</ul>
+<p>Jev 掉 0.008 还有一个很工程化的原因：<strong>它概率只保留两位小数，很多文档并列</strong>。并列按 BM25 顺序排看起来掉了；如果并列随机打散，反而变成提升 0.011。</p>
+<blockquote>
+<p>[!TIP]<br>
+不要把两位小数概率造成的微小差异当模型能力差异；tie-break 策略必须写进评测协议并版本化。</p>
+</blockquote>
+<hr>
+<h2 id="04-RQ2：概率准不准？校准能不能迁移？">04. RQ2：概率准不准？校准能不能迁移？</h2>
+<p>这是论文最核心的部分。</p>
+<h3 id="4-1-原生概率普遍过度自信">4.1 原生概率普遍过度自信</h3>
+<p>论文用 reliability diagram 检查：按预测概率分 10 个桶，看每个桶的平均预测概率和实际相关率。校准好的模型应贴近对角线。</p>
+<p>实际结果是：<strong>所有模型的原生曲线都在对角线下方</strong>——说出来的概率比实际相关率更高，也就是 <strong>overconfident</strong>。</p>
+<p>最直观的数字：</p>
+<blockquote>
+<p><strong>Jev 给概率 &gt; 0.9 的 DL21 pair 里，实际只有 66% 相关。</strong><br>
+FLAN-UL2 是 64%，MiniLM 只有 42%。</p>
+</blockquote>
+<p>Jev 还有两个极端表现：</p>
+<ul>
+<li><strong>唯一会返回精确 0 和 1 的模型</strong>：DL21 的 2,786 个 pair 中，有 1,006 个拿到精确 0/1，其中 158 个在人类标签的“错误一侧”；</li>
+<li>原生 log loss 很差：Jev 1.315，FLAN-UL2 只有 0.783，因为 log loss 对自信错误惩罚极大；</li>
+<li>但 Jev 的原生 Brier 和 AUC 略好，说明它的排序/区分能力不差，问题主要出在概率尺度。</li>
+</ul>
+<blockquote>
+<p><strong>区分能力（AUC）和概率尺度（calibration）要分开看</strong>：Jev 能排得比较准，但概率数字不能直接拿去做阈值决策。</p>
+</blockquote>
+<h3 id="4-2-DL21：原生-vs-Platt-校准">4.2 DL21：原生 vs Platt 校准</h3>
+<p>DL21 留出测试集结果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:right">原生 Brier</th>
+<th style="text-align:right">Platt Brier</th>
+<th style="text-align:right">原生 Log loss</th>
+<th style="text-align:right">Platt Log loss</th>
+<th style="text-align:right">原生 ECE</th>
+<th style="text-align:right">Platt ECE</th>
+<th style="text-align:right">AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">FLAN-UL2</td>
+<td style="text-align:right">0.237</td>
+<td style="text-align:right">0.171</td>
+<td style="text-align:right">0.783</td>
+<td style="text-align:right">0.514</td>
+<td style="text-align:right">0.248</td>
+<td style="text-align:right">0.124</td>
+<td style="text-align:right">0.831</td>
+</tr>
+<tr>
+<td style="text-align:left">MiniLM-L6</td>
+<td style="text-align:right">0.476</td>
+<td style="text-align:right">0.188</td>
+<td style="text-align:right">2.373</td>
+<td style="text-align:right">0.554</td>
+<td style="text-align:right">0.503</td>
+<td style="text-align:right">0.108</td>
+<td style="text-align:right">0.766</td>
+</tr>
+<tr>
+<td style="text-align:left">bge-reranker-v2-m3</td>
+<td style="text-align:right">0.280</td>
+<td style="text-align:right">0.177</td>
+<td style="text-align:right">0.984</td>
+<td style="text-align:right">0.523</td>
+<td style="text-align:right">0.291</td>
+<td style="text-align:right">0.121</td>
+<td style="text-align:right">0.811</td>
+</tr>
+<tr>
+<td style="text-align:left">monoT5-3B</td>
+<td style="text-align:right">0.327</td>
+<td style="text-align:right">0.193</td>
+<td style="text-align:right">1.160</td>
+<td style="text-align:right">0.557</td>
+<td style="text-align:right">0.359</td>
+<td style="text-align:right">0.177</td>
+<td style="text-align:right">0.823</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev</td>
+<td style="text-align:right">0.213</td>
+<td style="text-align:right"><strong>0.147</strong></td>
+<td style="text-align:right">1.315</td>
+<td style="text-align:right"><strong>0.478</strong></td>
+<td style="text-align:right">0.211</td>
+<td style="text-align:right">0.100</td>
+<td style="text-align:right">0.861</td>
+</tr>
+<tr>
+<td style="text-align:left">Clef-flash</td>
+<td style="text-align:right">0.202</td>
+<td style="text-align:right">0.172</td>
+<td style="text-align:right">0.596</td>
+<td style="text-align:right">0.519</td>
+<td style="text-align:right">0.212</td>
+<td style="text-align:right">0.115</td>
+<td style="text-align:right">0.836</td>
+</tr>
+<tr>
+<td style="text-align:left">pplx-decider</td>
+<td style="text-align:right">0.192</td>
+<td style="text-align:right"><strong>0.144</strong></td>
+<td style="text-align:right">0.611</td>
+<td style="text-align:right"><strong>0.447</strong></td>
+<td style="text-align:right">0.212</td>
+<td style="text-align:right">0.094</td>
+<td style="text-align:right">0.878</td>
+</tr>
+</tbody>
+</table>
+<p>几个要点：</p>
+<ol>
+<li><strong>DL19 拟合的 Platt 映射迁移到 DL20/DL21 后，所有模型 Brier、log loss、ECE 都大幅下降</strong>；</li>
+<li>Jev 在 DL21 上：Brier 0.213 → 0.147，log loss 1.315 → 0.478，ECE 0.211 → 0.100；</li>
+<li>校准后 Jev 的 Brier 低于 FLAN-UL2 和三个 cross-encoder；</li>
+<li>开源 27B pplx-decider 与 Jev 基本持平（Brier 0.144 vs 0.147，log loss 0.447 vs 0.478，差异不显著）；</li>
+<li>9B Clef-flash 在 DL20 看着不错（Brier 0.119 vs Jev 0.123），但到了 DL21 新语料掉到 FLAN-UL2 水平（0.172）；</li>
+<li><strong>校准后各模型 ECE 很接近</strong>（除 monoT5 0.177 外，其余在 0.094–0.124），剩下主要差距是 AUC：MiniLM 0.766、Jev 0.861、pplx-decider 0.878。</li>
+</ol>
+<p>也就是说：</p>
+<blockquote>
+<p>校准之后，大家的概率尺度都差不多了；Jev / pplx-decider 更强，是因为它们**区分相关与不相关的本事（AUC）**更强，而这是校准改不了的。</p>
+</blockquote>
+<p>论文也很克制：DL20 上 bge 和 Jev 几乎分不出高低（ΔBrier +0.005），所以 DL21 上 Jev 相对 cross-encoder 的优势只是“一年的结果”，不能过度外推。</p>
+<h3 id="4-3-跨领域迁移：BEIR-结果更复杂">4.3 跨领域迁移：BEIR 结果更复杂</h3>
+<p>把 DL19 拟合的 Platt 映射原封不动用到四个 BEIR 集合平均：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:right">原生 Brier</th>
+<th style="text-align:right">Platt Brier</th>
+<th style="text-align:right">原生 Log loss</th>
+<th style="text-align:right">Platt Log loss</th>
+<th style="text-align:right">AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">FLAN-UL2</td>
+<td style="text-align:right">0.177</td>
+<td style="text-align:right">0.199</td>
+<td style="text-align:right">0.578</td>
+<td style="text-align:right">0.611</td>
+<td style="text-align:right">0.805</td>
+</tr>
+<tr>
+<td style="text-align:left">MiniLM-L6</td>
+<td style="text-align:right">0.241</td>
+<td style="text-align:right">0.217</td>
+<td style="text-align:right">1.251</td>
+<td style="text-align:right">0.685</td>
+<td style="text-align:right">0.746</td>
+</tr>
+<tr>
+<td style="text-align:left">bge-reranker-v2-m3</td>
+<td style="text-align:right">0.215</td>
+<td style="text-align:right">0.216</td>
+<td style="text-align:right">0.938</td>
+<td style="text-align:right">0.703</td>
+<td style="text-align:right">0.771</td>
+</tr>
+<tr>
+<td style="text-align:left">monoT5-3B</td>
+<td style="text-align:right">0.204</td>
+<td style="text-align:right">0.175</td>
+<td style="text-align:right">0.902</td>
+<td style="text-align:right">0.552</td>
+<td style="text-align:right">0.781</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev</td>
+<td style="text-align:right">0.197</td>
+<td style="text-align:right">0.214</td>
+<td style="text-align:right">1.044</td>
+<td style="text-align:right">0.654</td>
+<td style="text-align:right">0.807</td>
+</tr>
+</tbody>
+</table>
+<p>结论比较微妙：</p>
+<ul>
+<li><strong>Log loss 全部下降</strong>：Jev 从 1.044 降到 0.654；</li>
+<li><strong>Brier 有涨有跌</strong>：
+<ul>
+<li>Jev 在 TREC-NEWS 变好、Robust04 略好，但在 TREC-COVID、DBPedia-Entity 变差，平均反而从 0.197 升到 0.214；</li>
+<li>FLAN-UL2 原生概率在这个问题上本来就不极端，Platt 映射反而让四个集合 Brier 全部变差；</li>
+<li>monoT5-3B 是唯一一个四个集合 Brier 都变好的模型。</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>[!WARNING]<br>
+<strong>校准不是万能药。</strong> 它修正的是“概率尺度”，但不同领域的基础相关率、文本分布、标注口径不同。把 A 领域拟合的校准器直接用到 B 领域，必须先评估，尤其是 Brier 可能不降反升。</p>
+</blockquote>
+<h3 id="4-4-Prompt-措辞对概率的影响">4.4 Prompt 措辞对概率的影响</h3>
+<p>论文比较了 Jev 在两种问法下的结果：</p>
+<ol>
+<li>TREC 评估员四等级问题；</li>
+<li>原论文两等级 RG-2L 问题。</li>
+</ol>
+<p>DL21 结果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">问法</th>
+<th style="text-align:right">原生 Brier</th>
+<th style="text-align:right">Platt Brier</th>
+<th style="text-align:right">原生 Log loss</th>
+<th style="text-align:right">Platt Log loss</th>
+<th style="text-align:right">AUC</th>
+<th style="text-align:right">与四等级问题概率相关系数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">TREC 四等级</td>
+<td style="text-align:right">0.213</td>
+<td style="text-align:right">0.147</td>
+<td style="text-align:right">1.315</td>
+<td style="text-align:right">0.478</td>
+<td style="text-align:right">0.861</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-2L 两等级</td>
+<td style="text-align:right">0.322</td>
+<td style="text-align:right">0.156</td>
+<td style="text-align:right">1.863</td>
+<td style="text-align:right">0.507</td>
+<td style="text-align:right">0.855</td>
+<td style="text-align:right">0.921</td>
+</tr>
+</tbody>
+</table>
+<p>再换六种问法（只给等级名、去掉评估员角色、改写、choice 问题、两个直接二分类问题），原生 Brier 在 0.196–0.308 之间，但校准后都落在四等级问题 Brier 的 +0.006 以内。</p>
+<p>工程含义很明确：</p>
+<blockquote>
+<p><strong>prompt 版本必须和校准器绑定。</strong> 不能今天用 A prompt 拟合校准器，明天悄悄换 B prompt 还继续用旧参数。</p>
+</blockquote>
+<hr>
+<h2 id="05-RQ3：校准后的概率能买什么？">05. RQ3：校准后的概率能买什么？</h2>
+<p>论文选了 <strong>Ranked List Truncation（排序列表截断）</strong>：每个查询到底该返回几条结果？</p>
+<p>为什么重要：</p>
+<ul>
+<li>用户注意力有限；</li>
+<li>昂贵重排器每个 slot 有成本；</li>
+<li>RAG 里每段上下文都消耗 token；</li>
+<li>无关段落还会干扰生成模型。</li>
+</ul>
+<h3 id="5-1-Expected-F1-截断公式">5.1 Expected-F1 截断公式</h3>
+<p>设排序位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> 的文档，校准后的相关概率为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">p_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。那么：</p>
+<ul>
+<li>Top-<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 中期望相关文档数：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mrow><mi>i</mi><mo>≤</mo><mi>k</mi></mrow></msub><msub><mi>p</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\sum_{i \le k} p_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1449em;vertical-align:-0.3949em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1864em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3949em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>；</li>
+<li>整个候选列表的期望相关总数：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>p</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\sum_i p_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0497em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。</li>
+</ul>
+<p>代入 F1 定义：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mtext> </mtext><mrow><mi>T</mi><mi>P</mi></mrow></mrow><mrow><mi>k</mi><mo>+</mo><mi>R</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">F_1 = \frac{2\,\mathit{TP}}{k + R}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathit">TP</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>得到预测的期望 F1：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mover accent="true"><mi>F</mi><mo>^</mo></mover><mn>1</mn></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mn>2</mn><munder><mo>∑</mo><mrow><mi>i</mi><mo>≤</mo><mi>k</mi></mrow></munder><msub><mi>p</mi><mi>i</mi></msub></mrow><mrow><mi>k</mi><mo>+</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>p</mi><mi>i</mi></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">\hat{F}_1(k) = \frac{2 \sum_{i \le k} p_i}{k + \sum_i p_i}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1968em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">F</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.5206em;vertical-align:-0.9857em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.5349em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.7849em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1864em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3949em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9857em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>选择让它最大的深度：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>k</mi><mo lspace="0em" rspace="0em">⋆</mo></msup><mo>=</mo><mi>arg</mi><mo>⁡</mo><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mi>k</mi></munder><mfrac><mrow><mn>2</mn><munder><mo>∑</mo><mrow><mi>i</mi><mo>≤</mo><mi>k</mi></mrow></munder><msub><mi>p</mi><mi>i</mi></msub></mrow><mrow><mi>k</mi><mo>+</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>p</mi><mi>i</mi></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">k^{\star} = \arg\max_k \frac{2 \sum_{i \le k} p_i}{k + \sum_i p_i}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7387em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⋆</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.5206em;vertical-align:-0.9857em;"></span><span class="mop">ar<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.3479em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7521em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.5349em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.7849em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1864em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3949em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9857em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>这就是 <strong>Expected-F1 截断规则</strong>。</p>
+<p>直觉：每多加一条文档，分母 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 加 1；如果新文档概率不够高，加入它反而拉低期望 F1。论文也指出，加入下一条能提升值，当且仅当它的概率超过当前值的一半，这和“校准概率下 F1 最优阈值是最大 F1 的一半”的理论一致。</p>
+<p>关键价值：</p>
+<blockquote>
+<p><strong>只要概率校准过，这个规则本身不需要人工调截断阈值。</strong> 每个查询根据自己的概率分布自动决定返回多少条。</p>
+</blockquote>
+<h3 id="5-2-实验结果">5.2 实验结果</h3>
+<p>DL21 上按压缩后的 judged 列表计算平均 F1：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:right">固定 Top-10</th>
+<th style="text-align:right">固定 Top-20</th>
+<th style="text-align:right">DL19 调阈值</th>
+<th style="text-align:right">期望 F1（原生）</th>
+<th style="text-align:right">期望 F1（Platt）</th>
+<th style="text-align:right">Oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Jev</td>
+<td style="text-align:right">0.506</td>
+<td style="text-align:right">0.544</td>
+<td style="text-align:right">0.630</td>
+<td style="text-align:right">0.618</td>
+<td style="text-align:right"><strong>0.638</strong></td>
+<td style="text-align:right">0.778</td>
+</tr>
+<tr>
+<td style="text-align:left">FLAN-UL2</td>
+<td style="text-align:right">0.439</td>
+<td style="text-align:right">0.503</td>
+<td style="text-align:right">0.561</td>
+<td style="text-align:right">0.548</td>
+<td style="text-align:right">0.567</td>
+<td style="text-align:right">0.725</td>
+</tr>
+<tr>
+<td style="text-align:left">MiniLM-L6</td>
+<td style="text-align:right">0.440</td>
+<td style="text-align:right">0.478</td>
+<td style="text-align:right">0.524</td>
+<td style="text-align:right">0.476</td>
+<td style="text-align:right">0.517</td>
+<td style="text-align:right">0.733</td>
+</tr>
+<tr>
+<td style="text-align:left">bge-reranker-v2-m3</td>
+<td style="text-align:right">0.443</td>
+<td style="text-align:right">0.511</td>
+<td style="text-align:right">0.557</td>
+<td style="text-align:right">0.549</td>
+<td style="text-align:right">0.566</td>
+<td style="text-align:right">0.743</td>
+</tr>
+<tr>
+<td style="text-align:left">monoT5-3B</td>
+<td style="text-align:right">0.451</td>
+<td style="text-align:right">0.506</td>
+<td style="text-align:right">0.566</td>
+<td style="text-align:right">0.525</td>
+<td style="text-align:right">0.530</td>
+<td style="text-align:right">0.741</td>
+</tr>
+<tr>
+<td style="text-align:left">Clef-flash</td>
+<td style="text-align:right">0.464</td>
+<td style="text-align:right">0.519</td>
+<td style="text-align:right">0.576</td>
+<td style="text-align:right">0.556</td>
+<td style="text-align:right">0.593</td>
+<td style="text-align:right">0.744</td>
+</tr>
+<tr>
+<td style="text-align:left">pplx-decider</td>
+<td style="text-align:right">0.503</td>
+<td style="text-align:right">0.552</td>
+<td style="text-align:right">0.643</td>
+<td style="text-align:right">0.614</td>
+<td style="text-align:right"><strong>0.658</strong></td>
+<td style="text-align:right">0.790</td>
+</tr>
+</tbody>
+</table>
+<p>结论：</p>
+<ol>
+<li>校准后的 Jev 达到 F1 <strong>0.638</strong>，和 DL19 调出来的阈值（0.630）基本持平，远高于固定 Top-10 的 0.506；</li>
+<li>pplx-decider 更高，0.658；</li>
+<li>期望 F1 规则在 7 个模型中的 5 个上追平或超过调阈值，但 MiniLM 和 monoT5 上不如调阈值；</li>
+<li><strong>所有模型校准后都比原生好</strong>，因为原生概率过度自信会让规则切得太深；</li>
+<li>Jev 校准后平均返回深度从 28.6 降到 26.1：少返回一些，F1 反而更高；</li>
+<li>离 Oracle 还有距离（0.638 vs 0.778），说明概率质量和区分能力都还有提升空间。</li>
+</ol>
+<hr>
+<h2 id="06-可迁移的方法论：这篇论文值得学什么">06. 可迁移的方法论：这篇论文值得学什么</h2>
+<p>这篇论文的价值不只在结论，更在<strong>研究 / 评测设计</strong>。可以拆成八个可复用的动作：</p>
+<h3 id="6-1-把宣传语翻译成可测量指标">6.1 把宣传语翻译成可测量指标</h3>
+<p>厂商说“概率是校准的”，论文没有信也没有简单否定，而是定义事件（人工等级 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\ge 2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>）、只用已判断 pair、用 Brier / log loss / ECE / reliability diagram 去测。</p>
+<p><strong>工程启发</strong>：需求里的“更准”“更可靠”“置信度”都必须落成可计算指标和可复现实验。</p>
+<h3 id="6-2-先复现基线，再做扩展">6.2 先复现基线，再做扩展</h3>
+<p>先复现 <em>Beyond Yes and No</em>，确认 pipeline 方向对，再扩展新模型。绝对值没对上就如实报告并排查。</p>
+<p><strong>工程启发</strong>：新模型上线前先跑通已知基线；基线都对不上，不要急着下结论。</p>
+<h3 id="6-3-排序质量和概率质量分开报">6.3 排序质量和概率质量分开报</h3>
+<p>始终同时报告 nDCG/AUC 与 Brier/log loss/ECE，并明确指出单调校准不改变 AUC。</p>
+<p><strong>工程启发</strong>：模型评估不能只盯一个指标；排序好不代表概率能用。</p>
+<h3 id="6-4-数据划分严格按查询、按时间、按领域">6.4 数据划分严格按查询、按时间、按领域</h3>
+<p>DL19 拟合、DL20 开发、DL21 留出新一年 + 新语料、BEIR 跨领域外部测试。</p>
+<p><strong>工程启发</strong>：训练 / 校准 / 测试不能把同一个查询的文档随机分到两边，否则指标虚高。</p>
+<h3 id="6-5-做敏感性分析">6.5 做敏感性分析</h3>
+<p>论文检查了 tie-break、256 vs 512 token、Jev 重复请求波动、八种 prompt 问法、多个模型与数据集。</p>
+<p><strong>工程启发</strong>：一个结论换个 tie-break 就翻转，说明它不稳健；上线前必须做敏感性检查。</p>
+<h3 id="6-6-报告不确定性">6.6 报告不确定性</h3>
+<p>10,000 次 query-level bootstrap，看看差异的 95% 区间是否排除 0。</p>
+<p><strong>工程启发</strong>：离线评估和 A/B 测试都按 query / 用户维度配对，不要把每个 pair 当独立样本。</p>
+<h3 id="6-7-从指标走到业务决策">6.7 从指标走到业务决策</h3>
+<p>没有停在“Jev Brier 0.147”，而是继续问“这些概率能支持什么决策”，然后设计 expected-F1 截断，和固定 Top-10/Top-20、调阈值、Oracle 对比。</p>
+<p><strong>工程启发</strong>：模型指标最终要落到决策：返回几条、是否转人工、是否调用更贵的模型、RAG 塞多少上下文。</p>
+<h3 id="6-8-诚实报告负面结果和边界">6.8 诚实报告负面结果和边界</h3>
+<p>包括 Jev 在内原生概率都不校准；跨领域 Brier 有时变差；9B 模型新语料掉队；复现绝对值没对上；对 cross-encoder 的优势只有一年结果。</p>
+<p><strong>工程启发</strong>：线上最怕只报好消息，必须记录失败模式、适用边界和漂移风险。</p>
+<hr>
+<h2 id="07-软件工程实现：最小可落地方案">07. 软件工程实现：最小可落地方案</h2>
+<h3 id="7-1-总体架构">7.1 总体架构</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph Offline[&quot;离线：校准与评估&quot;]
+        A[&quot;Query + 语料&quot;] --&gt; B[&quot;BM25 / 向量召回 Top-N&quot;]
+        B --&gt; C[&quot;抽样 query-doc 对&quot;]
+        C --&gt; D[&quot;人工标注相关性等级&quot;]
+        D --&gt; E[&quot;各模型打分&lt;br/&gt;得到原生概率&quot;]
+        E --&gt; F[&quot;按 query / 时间切分&lt;br/&gt;fit / dev / test&quot;]
+        F --&gt; G[&quot;fit 集拟合 Platt&lt;br/&gt;得到 a, b&quot;]
+        G --&gt; H[&quot;dev/test 评估&lt;br/&gt;Brier / Log loss / ECE / AUC / nDCG&quot;]
+        H --&gt; I[&quot;校准器制品入库&lt;br/&gt;绑定模型与 prompt 版本&quot;]
+    end
+
+    subgraph Online[&quot;在线：检索与截断&quot;]
+        Q[&quot;用户 Query&quot;] --&gt; R[&quot;BM25 召回 Top-N&quot;]
+        R --&gt; S[&quot;重排模型打分&quot;]
+        S --&gt; T[&quot;计算 p_relevant&lt;br/&gt;P(grade &gt;= 2)&quot;]
+        T --&gt; U[&quot;应用校准器&lt;br/&gt;p_cal = sigmoid(a*logit(p)+b)&quot;]
+        U --&gt; V[&quot;排序&quot;]
+        V --&gt; W[&quot;Expected-F1 截断&lt;br/&gt;得到 k*&quot;]
+        W --&gt; X[&quot;返回 Top-k* / 塞入 RAG 上下文&quot;]
+    end
+
+    I -. 发布校准器 .-&gt; U</code></pre>
+<h3 id="7-2-统一-Scorer-适配层">7.2 统一 Scorer 适配层</h3>
+<p>不要在业务代码里直接依赖 Jev 的返回格式，先抽象一个统一接口：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass</span><br><span class="line"><span class="keyword">from</span> typing <span class="keyword">import</span> <span class="type">List</span></span><br><span class="line"></span><br><span class="line"><span class="meta">@dataclass</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">ScoreResult</span>:</span><br><span class="line">    levels: <span class="type">List</span>[<span class="built_in">float</span>]      <span class="comment"># 每个等级的概率，按等级从低到高</span></span><br><span class="line">    rank_score: <span class="built_in">float</span>        <span class="comment"># 排序用分数：ER 或 logit</span></span><br><span class="line">    p_event: <span class="built_in">float</span>           <span class="comment"># 二值事件相关概率 P(grade &gt;= 2)</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">Scorer</span>:</span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">score</span>(<span class="params">self, query: <span class="built_in">str</span>, doc: <span class="built_in">str</span></span>) -&gt; ScoreResult:</span><br><span class="line">        <span class="keyword">raise</span> NotImplementedError</span><br></pre></td></tr></table></figure>
+<p>四等级决策模型的适配：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">from_four_levels</span>(<span class="params">probs</span>):</span><br><span class="line">    <span class="comment"># probs = [p0, p1, p2, p3]</span></span><br><span class="line">    er = <span class="built_in">sum</span>(j * p <span class="keyword">for</span> j, p <span class="keyword">in</span> <span class="built_in">enumerate</span>(probs))</span><br><span class="line">    p_rel = probs[<span class="number">2</span>] + probs[<span class="number">3</span>]</span><br><span class="line">    <span class="keyword">return</span> ScoreResult(levels=probs, rank_score=er, p_event=p_rel)</span><br></pre></td></tr></table></figure>
+<p>cross-encoder 的适配：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> math</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">sigmoid</span>(<span class="params">z</span>):</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1.0</span> / (<span class="number">1.0</span> + math.exp(-z))</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">from_cross_encoder_logit</span>(<span class="params">logit</span>):</span><br><span class="line">    <span class="keyword">return</span> ScoreResult(</span><br><span class="line">        levels=[<span class="number">1</span> - sigmoid(logit), sigmoid(logit)],</span><br><span class="line">        rank_score=logit,</span><br><span class="line">        p_event=sigmoid(logit),</span><br><span class="line">    )</span><br></pre></td></tr></table></figure>
+<p>FLAN-UL2 这类生成式模型：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> numpy <span class="keyword">as</span> np</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">from_label_log_likelihoods</span>(<span class="params">scores</span>):</span><br><span class="line">    <span class="comment"># scores = [s0, s1, s2, s3]，教师强制得到的标签序列 log-likelihood</span></span><br><span class="line">    s = np.asarray(scores, dtype=<span class="built_in">float</span>)</span><br><span class="line">    s = s - s.<span class="built_in">max</span>()</span><br><span class="line">    probs = np.exp(s) / np.exp(s).<span class="built_in">sum</span>()</span><br><span class="line">    er = <span class="built_in">float</span>(np.dot(probs, np.arange(<span class="built_in">len</span>(probs))))</span><br><span class="line">    p_rel = <span class="built_in">float</span>(probs[<span class="number">2</span>] + probs[<span class="number">3</span>])</span><br><span class="line">    <span class="keyword">return</span> ScoreResult(levels=probs.tolist(), rank_score=er, p_event=p_rel)</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p>[!CAUTION]<br>
+再强调一次：<strong>排序用 ER 或原始 logit，二值决策用 <code>p_event</code></strong>。两者不要混用。</p>
+</blockquote>
+<h3 id="7-3-拟合与保存-Platt-校准器">7.3 拟合与保存 Platt 校准器</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> numpy <span class="keyword">as</span> np</span><br><span class="line"><span class="keyword">from</span> scipy.optimize <span class="keyword">import</span> minimize</span><br><span class="line"><span class="keyword">from</span> scipy.special <span class="keyword">import</span> expit</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">fit_platt</span>(<span class="params">p, y, eps=<span class="number">1e-6</span></span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;</span></span><br><span class="line"><span class="string">    p: 原生相关概率，形状 [N]</span></span><br><span class="line"><span class="string">    y: 0/1 人工标签，形状 [N]</span></span><br><span class="line"><span class="string">    返回 a, b，满足 p_cal = sigmoid(a * logit(p) + b)</span></span><br><span class="line"><span class="string">    &quot;&quot;&quot;</span></span><br><span class="line">    p = np.clip(np.asarray(p, dtype=<span class="built_in">float</span>), eps, <span class="number">1</span> - eps)</span><br><span class="line">    x = np.log(p / (<span class="number">1</span> - p))</span><br><span class="line">    y = np.asarray(y, dtype=<span class="built_in">float</span>)</span><br><span class="line"></span><br><span class="line">    <span class="keyword">def</span> <span class="title function_">nll</span>(<span class="params">theta</span>):</span><br><span class="line">        a, b = theta</span><br><span class="line">        z = a * x + b</span><br><span class="line">        <span class="comment"># log loss = log(1 + e^z) - y * z</span></span><br><span class="line">        <span class="keyword">return</span> np.mean(np.logaddexp(<span class="number">0.0</span>, z) - y * z)</span><br><span class="line"></span><br><span class="line">    res = minimize(</span><br><span class="line">        nll,</span><br><span class="line">        x0=np.array([<span class="number">1.0</span>, <span class="number">0.0</span>]),</span><br><span class="line">        bounds=[(<span class="number">1e-6</span>, <span class="literal">None</span>), (<span class="literal">None</span>, <span class="literal">None</span>)],  <span class="comment"># 强制 a &gt; 0，保持单调</span></span><br><span class="line">    )</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> res.success:</span><br><span class="line">        <span class="keyword">raise</span> RuntimeError(res.message)</span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">float</span>(res.x[<span class="number">0</span>]), <span class="built_in">float</span>(res.x[<span class="number">1</span>])</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">apply_platt</span>(<span class="params">p, a, b, eps=<span class="number">1e-6</span></span>):</span><br><span class="line">    p = np.clip(np.asarray(p, dtype=<span class="built_in">float</span>), eps, <span class="number">1</span> - eps)</span><br><span class="line">    x = np.log(p / (<span class="number">1</span> - p))</span><br><span class="line">    <span class="keyword">return</span> expit(a * x + b)</span><br></pre></td></tr></table></figure>
+<p>校准器制品建议长这样：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;calibrator_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;jev-assessor-4level-v1&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;model&quot;</span><span class="punctuation">:</span> <span class="string">&quot;typesafe/jev-1.13-20260917&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;prompt_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trec-assessor-4level&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;text_view&quot;</span><span class="punctuation">:</span> <span class="string">&quot;title+body, 256 tokens&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;fit_dataset&quot;</span><span class="punctuation">:</span> <span class="string">&quot;DL19&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;fit_pairs&quot;</span><span class="punctuation">:</span> <span class="number">2257</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;clip&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">0.000001</span><span class="punctuation">,</span> <span class="number">0.999999</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;platt&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;a&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;b&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;evaluation&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;brier&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;log_loss&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;ece&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;auc&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p>工程纪律：</p>
+<ol>
+<li>只用 fit 集拟合，dev/test 不参与；</li>
+<li>模型版本、prompt 版本、文本截断版本、标签口径任意一个变化，都要重新评估或重拟合；</li>
+<li>校准器必须可版本化、可回滚、可审计。</li>
+</ol>
+<h3 id="7-4-Expected-F1-截断实现">7.4 Expected-F1 截断实现</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> numpy <span class="keyword">as</span> np</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">expected_f1_cutoff</span>(<span class="params">p_in_rank_order, max_k=<span class="literal">None</span></span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;</span></span><br><span class="line"><span class="string">    输入：按模型排序结果排列的、校准后的 P(relevant) 列表</span></span><br><span class="line"><span class="string">    输出：返回多少条</span></span><br><span class="line"><span class="string">    &quot;&quot;&quot;</span></span><br><span class="line">    p = np.clip(np.asarray(p_in_rank_order, dtype=<span class="built_in">float</span>), <span class="number">0.0</span>, <span class="number">1.0</span>)</span><br><span class="line">    <span class="keyword">if</span> max_k <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">        p = p[:max_k]</span><br><span class="line"></span><br><span class="line">    total = p.<span class="built_in">sum</span>()</span><br><span class="line">    <span class="keyword">if</span> total &lt;= <span class="number">0</span>:</span><br><span class="line">        <span class="keyword">return</span> <span class="number">0</span></span><br><span class="line"></span><br><span class="line">    prefix = np.cumsum(p)</span><br><span class="line">    k = np.arange(<span class="number">1</span>, <span class="built_in">len</span>(p) + <span class="number">1</span>)</span><br><span class="line">    expected_f1 = <span class="number">2.0</span> * prefix / (k + total)</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">int</span>(np.argmax(expected_f1) + <span class="number">1</span>)</span><br></pre></td></tr></table></figure>
+<p>注意：</p>
+<ol>
+<li>输入 <code>p</code> 必须和排序列表顺序一致，不要为了截断又重排（除非明确要改成按概率排序）；</li>
+<li><code>total</code> 是候选池的期望相关总数，候选池变了结果也会变；</li>
+<li>上限约束可以加 <code>max_k</code>，例如上下文长度、成本预算；</li>
+<li>业务目标如果不是 F1，可以改成 F-beta 或自定义效用函数，但论文只验证了 F1。</li>
+</ol>
+<h3 id="7-5-参考服务架构">7.5 参考服务架构</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line">     ┌────────────────────────────┐</span><br><span class="line">     │        API Gateway         │</span><br><span class="line">     └─────────────┬──────────────┘</span><br><span class="line">                   │</span><br><span class="line">     ┌─────────────▼──────────────┐</span><br><span class="line">     │      Retrieval Service     │</span><br><span class="line">     │  BM25 / 向量召回 Top-N      │</span><br><span class="line">     └─────────────┬──────────────┘</span><br><span class="line">                   │</span><br><span class="line">     ┌─────────────▼──────────────┐</span><br><span class="line">     │     Rerank Orchestrator    │</span><br><span class="line">     │  cache / timeout / fallback│</span><br><span class="line">     └──────┬──────────────┬──────┘</span><br><span class="line">            │              │</span><br><span class="line">┌───────────▼───┐   ┌──────▼─────────┐</span><br><span class="line">│ Decision Model│   │ Cross-Encoder  │</span><br><span class="line">│  Jev / 开源   │   │  MiniLM / bge  │</span><br><span class="line">└───────┬───────┘   └──────┬─────────┘</span><br><span class="line">        └───────┬──────────┘</span><br><span class="line">                │  原生概率 / logit</span><br><span class="line">     ┌──────────▼────────────┐</span><br><span class="line">     │  Calibration Service  │</span><br><span class="line">     │ 按模型+prompt 查校准器 │</span><br><span class="line">     └──────────┬────────────┘</span><br><span class="line">                │  p_cal</span><br><span class="line">     ┌──────────▼────────────┐</span><br><span class="line">     │ Truncation Service    │</span><br><span class="line">     │ Expected-F1 得 k*      │</span><br><span class="line">     └──────────┬────────────┘</span><br><span class="line">                │</span><br><span class="line">     ┌──────────▼────────────┐</span><br><span class="line">     │  用户 / RAG 上下文      │</span><br><span class="line">     └───────────────────────┘</span><br></pre></td></tr></table></figure>
+<h3 id="7-6-API-契约建议">7.6 API 契约建议</h3>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;query&quot;</span><span class="punctuation">:</span> <span class="string">&quot;什么是概率校准&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;doc_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;doc-123&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;rank_score&quot;</span><span class="punctuation">:</span> <span class="number">2.41</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;p_relevant_raw&quot;</span><span class="punctuation">:</span> <span class="number">0.93</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;p_relevant_calibrated&quot;</span><span class="punctuation">:</span> <span class="number">0.81</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;cutoff_k&quot;</span><span class="punctuation">:</span> <span class="number">6</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;model&quot;</span><span class="punctuation">:</span> <span class="string">&quot;jev-1.13-20260917&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;prompt_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;trec-assessor-4level&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;calibrator_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;jev-assessor-4level-v1&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;calibrator_version&quot;</span><span class="punctuation">:</span> <span class="number">3</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p>把 <code>raw</code> 和 <code>calibrated</code> 都落库，方便事后审计、对比和重校准。</p>
+<hr>
+<h2 id="08-落地场景、分阶段路线与避坑清单">08. 落地场景、分阶段路线与避坑清单</h2>
+<h3 id="8-1-典型适用场景">8.1 典型适用场景</h3>
+<h4 id="场景-A：搜索-站内搜索的-Rerank">场景 A：搜索 / 站内搜索的 Rerank</h4>
+<ul>
+<li>用决策模型或 cross-encoder 重排 BM25 Top-100；</li>
+<li>只关心排序时，nDCG 是关键；</li>
+<li>如果要做“低置信度不展示”“高置信度直接展示”，必须校准。</li>
+</ul>
+<h4 id="场景-B：RAG-证据选择">场景 B：RAG 证据选择</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Query → 召回 Top-20 → 决策模型打分 → 校准</span><br><span class="line">→ Expected-F1 截断 → 只把 k* 条证据塞给大模型</span><br></pre></td></tr></table></figure>
+<p>收益是少塞无关段落、省 token、减少干扰，而且每查询自适应。</p>
+<p>但论文<strong>只测了列表 F1，没有测最终 RAG 答案质量</strong>。落地时要补：答案正确率、引用准确率、平均上下文 token、延迟、成本。</p>
+<h4 id="场景-C：人工审核-风险分流">场景 C：人工审核 / 风险分流</h4>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">p_cal &gt; 0.9        → 自动通过 / 高置信展示</span><br><span class="line">0.3 &lt; p_cal &lt; 0.9  → 人工复核</span><br><span class="line">p_cal &lt; 0.3        → 丢弃 / 降级</span><br></pre></td></tr></table></figure>
+<p>阈值必须用自己领域的标注集校准，不能直接照搬论文里的 0.30。论文也显示概率会随领域和 prompt 变化。</p>
+<h4 id="场景-D：成本感知级联">场景 D：成本感知级联</h4>
+<p>高置信度直接返回，低置信度再调用更贵的大模型或人工。关键是阈值要基于校准概率，并且监控每一层的误放率和漏放率。</p>
+<h3 id="8-2-分阶段上线路线">8.2 分阶段上线路线</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶段</th>
+<th style="text-align:left">做什么</th>
+<th style="text-align:left">验收指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">0</td>
+<td style="text-align:left">基线 BM25 + 固定 Top-k</td>
+<td style="text-align:left">延迟、成本、nDCG</td>
+</tr>
+<tr>
+<td style="text-align:left">1</td>
+<td style="text-align:left">接入 cross-encoder 或决策模型重排</td>
+<td style="text-align:left">nDCG@10、AUC、成本</td>
+</tr>
+<tr>
+<td style="text-align:left">2</td>
+<td style="text-align:left">抽样人工标注，拟合校准器</td>
+<td style="text-align:left">Brier、log loss、ECE、可靠性图</td>
+</tr>
+<tr>
+<td style="text-align:left">3</td>
+<td style="text-align:left">影子模式跑 Expected-F1 截断</td>
+<td style="text-align:left">对比固定 Top-k 的 F1、平均深度、token 成本</td>
+</tr>
+<tr>
+<td style="text-align:left">4</td>
+<td style="text-align:left">小流量 A/B 测试</td>
+<td style="text-align:left">答案质量、用户满意度、成本、延迟</td>
+</tr>
+<tr>
+<td style="text-align:left">5</td>
+<td style="text-align:left">持续监控 + 定期重校准</td>
+<td style="text-align:left">校准漂移、ECE、线上 F1</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-3-上线-checklist">8.3 上线 checklist</h3>
+<p><strong>数据与标注</strong></p>
+<ul>
+<li>[ ] 人工标签定义固定：<code>grade &gt;= 2</code> 还是 <code>&gt;= 1</code>？</li>
+<li>[ ] 未判断样本没有被当成负样本？</li>
+<li>[ ] 标注集按 query 切分，避免泄漏？</li>
+<li>[ ] 覆盖不同领域、时间、查询类型？</li>
+<li>[ ] 抽样是随机或分层随机，而非只标注模型展示给用户的（选择偏差）？</li>
+</ul>
+<p><strong>模型与校准</strong></p>
+<ul>
+<li>[ ] 校准器只用 fit 集拟合？</li>
+<li>[ ] 强制 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">a &gt; 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span> 保持单调？</li>
+<li>[ ] 概率裁剪到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo separator="true">,</mo><mn>1</mn><mo>−</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[10^{-6}, 1-10^{-6}]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span>？</li>
+<li>[ ] 模型版本、prompt 版本、文本截断版本、校准器版本绑定？</li>
+<li>[ ] 更换模型或 prompt 后重新校准？</li>
+<li>[ ] 排序分数（ER/logit）和决策概率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mtext>grade</mtext><mo>≥</mo><mn>2</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(\text{grade}\ge2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">grade</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mclose">)</span></span></span></span> 分开存储？</li>
+</ul>
+<p><strong>服务与稳定性</strong></p>
+<ul>
+<li>[ ] 模型超时 / 报错时有 fallback（退 BM25 或固定 Top-k）？</li>
+<li>[ ] 缓存键包含 <code>(model_version, prompt_version, query_hash, doc_hash)</code>？</li>
+<li>[ ] 限制最大返回数，防止 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>k</mi><mo>⋆</mo></msup></mrow><annotation encoding="application/x-tex">k^\star</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">⋆</span></span></span></span></span></span></span></span></span></span></span> 异常大？</li>
+<li>[ ] 监控 p95 延迟和单查询成本？</li>
+<li>[ ] 对重复请求做一致性检查？</li>
+</ul>
+<p><strong>评估与监控</strong></p>
+<ul>
+<li>[ ] 离线同时看 nDCG、AUC、Brier、log loss、ECE？</li>
+<li>[ ] 画可靠性图，不只看汇总数字？</li>
+<li>[ ] 按 query 做 bootstrap 置信区间？</li>
+<li>[ ] 线上抽样人工复核，监控“预测概率 vs 实际相关率”？</li>
+<li>[ ] 监控截断深度分布（均值、p95、异常值）？</li>
+<li>[ ] 监控下游指标：RAG 答案质量、引用准确率、token 成本、用户满意度？</li>
+</ul>
+<h3 id="8-4-常见坑">8.4 常见坑</h3>
+<ol>
+<li><strong>把 ER 当相关概率</strong>：ER 是期望等级，做二值决策必须用 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mn>2</mn></msub><mo>+</mo><msub><mi>p</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">p_2 + p_3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>；</li>
+<li><strong>把 Related 当相关</strong>：TREC 里 grade 1 不算相关，业务口径必须先对齐；</li>
+<li><strong>直接信任 Jev 的原生 0/1</strong>：论文里 1,006/2,786 个 pair 拿到精确 0/1，158 个在错误一侧；</li>
+<li><strong>以为校准能提升排序</strong>：Platt 是单调变换，不改变 AUC 和排序；</li>
+<li><strong>跨领域盲用校准器</strong>：BEIR 上 Jev 的平均 Brier 从 0.197 升到 0.214；</li>
+<li><strong>换 prompt 不重校准</strong>：论文里原生 Brier 随问法从 0.196 变到 0.308；</li>
+<li><strong>只看平均值不看失败模式</strong>：9B Clef-flash 在 DL20 不错，DL21 掉队；</li>
+<li><strong>忽视并列和精度</strong>：Jev 两位小数导致大量并列，tie-break 会改变结论；</li>
+<li><strong>用点击当校准标签</strong>：点击受位置偏差影响，不能直接当真实相关性；</li>
+<li><strong>把 F1 截断当万能优化</strong>：业务目标可能是 precision、recall、成本或延迟，效用函数要自己改。</li>
+</ol>
+<hr>
+<h2 id="09-冷静看：论文的局限与复现注意">09. 冷静看：论文的局限与复现注意</h2>
+<ol>
+<li><strong>只用了两参数 Platt scaling</strong>：修正不完全，DL21 校准后的可靠性曲线在高概率区仍略低于对角线；</li>
+<li><strong>跨领域迁移不稳定</strong>：log loss 普遍改善，但 Brier 在部分 BEIR 集合变差；</li>
+<li><strong>TREC 和 BEIR 口径不同</strong>：TREC 用 grade <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\ge 2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>，BEIR 用 grade <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\ge 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>，Brier 不能直接横向比较；</li>
+<li><strong>Jev 只测了一个固定版本</strong>：<code>typesafe/jev-1.13-20260917</code>，闭源 API 升级后概率行为可能变化；</li>
+<li><strong>Jev 是单次请求</strong>：虽然 300 个 pair 重复请求验证波动较小，生产做严格门控仍要考虑多采样和稳定性；</li>
+<li><strong>两个 cross-encoder 是后来加入的</strong>：作者透明说明是在前三个模型 DL21 结果已知后加入，不过校准器仍只用 DL19 拟合，DL21 预测在评估前没看过；</li>
+<li><strong>只测了一个留出年份 DL21</strong>：对 cross-encoder 的优势可能只是一年结果；</li>
+<li><strong>没有测最终 RAG 答案质量</strong>：RQ3 只测列表截断 F1；</li>
+<li><strong>没有系统成本分析</strong>：论文提到 Jev 比生成式 API 便宜，但没有完整 TCO，开源 27B 自托管的 GPU 成本也要算；</li>
+<li><strong>多模型多指标比较</strong>：用了 bootstrap 和显著性，但比较多、指标多，读结论要保守。</li>
+</ol>
+<hr>
+<h2 id="10-总结：三句话记住这篇论文">10. 总结：三句话记住这篇论文</h2>
+<blockquote>
+<p><strong>1. 排序好不等于概率准。</strong><br>
+Jev 排序很强，但原生概率过度自信：说 &gt;0.9 的只有 66% 真相关；原生 log loss 1.315 甚至比 FLAN-UL2 的 0.783 还差。</p>
+<p><strong>2. 两参数 Platt 校准很便宜，而且常常能迁移。</strong><br>
+在 DL19 上拟合，用到 DL20/DL21 后，Jev 的 Brier 从 0.213 降到 0.147、log loss 从 1.315 降到 0.478；但跨领域时 Brier 可能变差，不能盲目复用。</p>
+<p><strong>3. 校准概率的真正价值是支持决策。</strong><br>
+Expected-F1 截断不需要人工调阈值，Jev 在 DL21 上 F1 0.638，高于固定 Top-10 的 0.506；这对 RAG 上下文选择和成本控制很有吸引力，但上线前必须用自己领域的人工标注重新校准和监控。</p>
+</blockquote>
+<p>对软件工程师的启示可以浓缩成三句：</p>
+<ol>
+<li><strong>先拆指标</strong>：排序看 nDCG/AUC，概率看 Brier/log loss/ECE，不要用一个指标包打天下；</li>
+<li><strong>校准要工程化</strong>：校准器是制品，和模型版本、prompt 版本、标签口径绑定，能拟合、能迁移、能回滚、能监控；</li>
+<li><strong>概率要落到决策</strong>：如果只是排序，校准不是必需；一旦要做阈值、分流、截断、RAG 上下文预算，校准就是基础设施。</li>
+</ol>
+<hr>
+<h2 id="附：术语小抄">附：术语小抄</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">英文</th>
+<th style="text-align:left">中文 / 含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Information Retrieval (IR)</td>
+<td style="text-align:left">信息检索</td>
+</tr>
+<tr>
+<td style="text-align:left">BM25</td>
+<td style="text-align:left">经典关键词检索算法，常用于召回候选</td>
+</tr>
+<tr>
+<td style="text-align:left">Rerank</td>
+<td style="text-align:left">对召回候选重新排序</td>
+</tr>
+<tr>
+<td style="text-align:left">Pointwise</td>
+<td style="text-align:left">逐条 query-document 打分</td>
+</tr>
+<tr>
+<td style="text-align:left">Cross-Encoder</td>
+<td style="text-align:left">把 query 和 document 拼一起送进模型打分</td>
+</tr>
+<tr>
+<td style="text-align:left">Decision Model / System One</td>
+<td style="text-align:left">不生成文本、直接对结构化选项返回概率的模型</td>
+</tr>
+<tr>
+<td style="text-align:left">Jev</td>
+<td style="text-align:left">TypeSafe AI 的决策模型，闭源代表</td>
+</tr>
+<tr>
+<td style="text-align:left">qrels</td>
+<td style="text-align:left">人工相关性标注文件</td>
+</tr>
+<tr>
+<td style="text-align:left">Relevance Grade</td>
+<td style="text-align:left">相关性等级，如 0/1/2/3 或四等级文本</td>
+</tr>
+<tr>
+<td style="text-align:left">nDCG@10</td>
+<td style="text-align:left">前 10 条排序质量指标</td>
+</tr>
+<tr>
+<td style="text-align:left">AUC</td>
+<td style="text-align:left">区分能力：随机相关文档排在随机不相关文档前的概率</td>
+</tr>
+<tr>
+<td style="text-align:left">Calibration</td>
+<td style="text-align:left">概率校准：说 80% 就大约 80% 真相关</td>
+</tr>
+<tr>
+<td style="text-align:left">Native Probability</td>
+<td style="text-align:left">模型原始输出概率，未校准</td>
+</tr>
+<tr>
+<td style="text-align:left">Overconfident</td>
+<td style="text-align:left">过度自信：概率说得比实际高</td>
+</tr>
+<tr>
+<td style="text-align:left">Brier Score</td>
+<td style="text-align:left">概率预测的均方误差，越低越好</td>
+</tr>
+<tr>
+<td style="text-align:left">Log Loss</td>
+<td style="text-align:left">对数损失，对自信错误惩罚很重，越低越好</td>
+</tr>
+<tr>
+<td style="text-align:left">ECE</td>
+<td style="text-align:left">期望校准误差，按概率分桶看预测与实际相关率的差距</td>
+</tr>
+<tr>
+<td style="text-align:left">Platt Scaling</td>
+<td style="text-align:left">用两个参数在 logit 空间校准概率</td>
+</tr>
+<tr>
+<td style="text-align:left">Logit</td>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>p</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\ln(p/(1-p))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">ln</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mclose">))</span></span></span></span>，把 0–1 概率变成无界实数</td>
+</tr>
+<tr>
+<td style="text-align:left">ER</td>
+<td style="text-align:left">Expected Relevance，期望相关性等级，排序用</td>
+</tr>
+<tr>
+<td style="text-align:left">RG-kL</td>
+<td style="text-align:left">给 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 个文本相关性等级的 prompt 设置</td>
+</tr>
+<tr>
+<td style="text-align:left">TREC DL19/20/21</td>
+<td style="text-align:left">TREC Deep Learning 年份数据，带人工判断</td>
+</tr>
+<tr>
+<td style="text-align:left">BEIR</td>
+<td style="text-align:left">多领域零样本检索基准</td>
+</tr>
+<tr>
+<td style="text-align:left">Expected-F1 Truncation</td>
+<td style="text-align:left">用校准概率选择每个查询截断深度的方法</td>
+</tr>
+<tr>
+<td style="text-align:left">Bootstrap</td>
+<td style="text-align:left">重采样估计置信区间的方法</td>
+</tr>
+</tbody>
+</table>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/RAG/" rel="tag"># RAG</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/Jev/" rel="tag"># Jev</a>
+              <a href="/tags/%E5%86%B3%E7%AD%96%E6%A8%A1%E5%9E%8B/" rel="tag"># 决策模型</a>
+              <a href="/tags/%E6%A6%82%E7%8E%87%E6%A0%A1%E5%87%86/" rel="tag"># 概率校准</a>
+              <a href="/tags/%E4%BF%A1%E6%81%AF%E6%A3%80%E7%B4%A2/" rel="tag"># 信息检索</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/24/TimeTD/" rel="next" title="【论文分享】看视频要学会&quot;记新增&quot;：TimeTD 用历史高斯池与马氏距离做免训练视频 Token 剪枝">
+                  【论文分享】看视频要学会"记新增"：TimeTD 用历史高斯池与马氏距离做免训练视频 Token 剪枝 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">934k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">56:35</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
