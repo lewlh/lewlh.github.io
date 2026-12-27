@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="在咱们日常的向量检索、RAG 和推荐系统里，团队经常要回答一个朴实但很难的问题：“我们到底该选哪个模型？换模型后，这个评测分数能不能代表线上效果？” 对于纯文本检索，大家有 MTEB；对于图片&#x2F;文档，有 MIEB；对音频有 MAEB。但到“视频向量”这个领域，此前一直缺一把统一的尺子：有的榜单只测动作识别，有的只测文本-视频检索，还有的大量借用网络长尾数据，导致模型 A 在检索上压着模型 B，到了">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】没有全能冠军：从软件工程视角拆解 EMNLP 2026 视频向量基准 MVEB，梳理任务裁剪、音频对照与复现清单">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/26/MVEB/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="在咱们日常的向量检索、RAG 和推荐系统里，团队经常要回答一个朴实但很难的问题：“我们到底该选哪个模型？换模型后，这个评测分数能不能代表线上效果？” 对于纯文本检索，大家有 MTEB；对于图片&#x2F;文档，有 MIEB；对音频有 MAEB。但到“视频向量”这个领域，此前一直缺一把统一的尺子：有的榜单只测动作识别，有的只测文本-视频检索，还有的大量借用网络长尾数据，导致模型 A 在检索上压着模型 B，到了">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-26T02:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-26T02:30:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="EMNLP 2026">
+<meta property="article:tag" content="MVEB">
+<meta property="article:tag" content="向量检索">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="系统工程">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="评测基准">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/26/MVEB/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/26/MVEB/","path":"papers/2026/12/26/MVEB/","title":"【论文分享】没有全能冠军：从软件工程视角拆解 EMNLP 2026 视频向量基准 MVEB，梳理任务裁剪、音频对照与复现清单"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】没有全能冠军：从软件工程视角拆解 EMNLP 2026 视频向量基准 MVEB，梳理任务裁剪、音频对照与复现清单 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">570</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">181</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A7%86%E9%A2%91%E5%90%91%E9%87%8F%E9%9C%80%E8%A6%81%E4%B8%80%E6%8A%8A%E6%96%B0%E7%9A%84%E7%BB%9F%E4%B8%80%E5%B0%BA%E5%AD%90%EF%BC%9F"><span class="nav-text">01. 为什么视频向量需要一把新的统一尺子？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%9F%BA%E5%87%86%E7%9A%84%E2%80%9C%E8%BD%AF%E4%BB%B6%E6%9E%B6%E6%9E%84%E2%80%9D%EF%BC%9A%E4%B8%A4%E4%BB%BD%E4%BA%A7%E7%89%A9%E3%80%81%E4%B8%89%E7%B1%BB%E6%A6%9C%E5%8D%95%E3%80%81%E5%85%AD%E7%A7%8D%E4%BB%BB%E5%8A%A1"><span class="nav-text">02. 基准的“软件架构”：两份产物、三类榜单、六种任务</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%A4%A7%E6%B1%A0%E5%AD%90-MVEB-%E4%B8%8E%E5%B0%8F%E8%80%8C%E7%B2%BE%E7%9A%84-MVEB"><span class="nav-text">2.1 大池子 MVEB+ 与小而精的 MVEB</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E4%B8%89%E7%B1%BB%E6%A6%9C%E5%8D%95%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E6%98%AF%E4%B8%80%E5%A5%97%E6%A6%9C%E5%8D%95%E9%80%9A%E5%90%83%EF%BC%9F"><span class="nav-text">2.2 三类榜单：为什么不是一套榜单通吃？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E4%BB%BB%E5%8A%A1%E6%80%8E%E4%B9%88%E8%AF%84%E5%88%86%EF%BC%9F%E4%B8%80%E5%BC%A0%E8%A1%A8%E7%9C%8B%E6%87%82"><span class="nav-text">2.3 任务怎么评分？一张表看懂</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E4%BB%BB%E5%8A%A1%E7%AD%9B%E9%80%89%EF%BC%9A%E4%B8%80%E5%A5%97%E5%8F%AF%E4%BB%A5%E7%85%A7%E6%90%AC%E5%88%B0%E5%86%85%E9%83%A8%E8%AF%84%E6%B5%8B%E7%9A%84%E2%80%9C%E6%B5%8B%E8%AF%95%E9%9B%86%E8%A3%81%E5%89%AA%E2%80%9D%E6%B5%81%E6%B0%B4%E7%BA%BF"><span class="nav-text">03. 任务筛选：一套可以照搬到内部评测的“测试集裁剪”流水线</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%BA%94%E6%9D%A1%E7%AD%9B%E9%80%89%E5%87%86%E5%88%99"><span class="nav-text">3.1 五条筛选准则</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%8E%BB%E5%86%97%E4%BD%99%E7%9A%84%E7%BB%86%E8%8A%82%EF%BC%88%E9%99%84%E5%BD%95-M%EF%BC%8C%E6%AF%94%E6%AD%A3%E6%96%87%E6%9B%B4%E5%80%BC%E5%BE%97%E7%9C%8B%EF%BC%89"><span class="nav-text">3.2 去冗余的细节（附录 M，比正文更值得看）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E8%A3%81%E5%AE%8C%E4%B9%8B%E5%90%8E%E6%80%8E%E4%B9%88%E8%AF%81%E6%98%8E%E2%80%9C%E5%89%AA%E5%BE%97%E5%AF%B9%E2%80%9D%EF%BC%9F%E2%80%94%E2%80%94%E8%A2%AB%E7%95%99%E5%87%BA%E6%A0%B7%E6%9C%AC%E9%AA%8C%E8%AF%81"><span class="nav-text">3.3 裁完之后怎么证明“剪得对”？——被留出样本验证</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E8%AE%BA%E6%96%87%E7%9A%84%E4%B8%BB%E8%A6%81%E5%8F%91%E7%8E%B0%EF%BC%9A%E4%BA%94%E4%B8%AA%E7%9C%9F%E6%AD%A3%E4%BC%9A%E5%BD%B1%E5%93%8D%E9%80%89%E5%9E%8B%E7%9A%84%E7%BB%93%E8%AE%BA"><span class="nav-text">04. 论文的主要发现：五个真正会影响选型的结论</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E6%B2%A1%E6%9C%89%E5%85%A8%E8%83%BD%E5%86%A0%E5%86%9B%EF%BC%8C%E4%BD%86%E5%87%BA%E7%8E%B0%E4%BA%86%E2%80%9C%E5%87%86%E5%85%A8%E8%83%BD%E9%80%89%E6%89%8B%E2%80%9D"><span class="nav-text">4.1 没有全能冠军，但出现了“准全能选手”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E4%B8%8D%E5%90%8C%E4%BB%BB%E5%8A%A1%E5%A5%96%E5%8A%B1%E4%B8%8D%E5%90%8C%E8%8C%83%E5%BC%8F"><span class="nav-text">4.2 不同任务奖励不同范式</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E2%80%9C%E5%8A%A0%E9%9F%B3%E9%A2%91%E5%88%B0%E5%BA%95%E6%98%AF%E5%8A%A0%E5%88%86%E8%BF%98%E6%98%AF%E5%87%8F%E5%88%86%E2%80%9D%E2%80%94%E2%80%94%E8%AE%BA%E6%96%87%E6%9C%80%E5%80%BC%E9%92%B1%E7%9A%84%E5%B7%A5%E7%A8%8B%E5%8F%91%E7%8E%B0"><span class="nav-text">4.3 “加音频到底是加分还是减分”——论文最值钱的工程发现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E6%8A%BD%E5%B8%A7%E6%95%B0%E9%87%8F%EF%BC%9A8-%E5%B8%A7%E6%98%AF%E9%97%A8%E6%A7%9B%EF%BC%8C32-%E5%B8%A7%E5%9F%BA%E6%9C%AC%E5%B0%81%E9%A1%B6"><span class="nav-text">4.4 抽帧数量：8 帧是门槛，32 帧基本封顶</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E5%85%AB%E4%B8%AA%E6%A3%80%E7%B4%A2%E6%96%B9%E5%90%91%E5%85%B6%E5%AE%9E%E5%8F%AA%E6%B5%8B%E4%B8%89%E7%A7%8D%E8%83%BD%E5%8A%9B"><span class="nav-text">4.5 八个检索方向其实只测三种能力</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E7%95%A5%E4%BD%86%E6%9E%81%E6%9C%89%E4%BB%B7%E5%80%BC%E7%9A%84%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82"><span class="nav-text">05. 容易被忽略但极有价值的工程细节</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E6%8A%8A-MVEB-%E7%9A%84%E6%96%B9%E6%B3%95%E8%AE%BA%E6%90%AC%E8%BF%9B%E4%BD%A0%E5%9B%A2%E9%98%9F%EF%BC%9A%E4%B8%80%E4%BB%BD%E5%8F%AF%E7%9B%B4%E6%8E%A5%E7%85%A7%E6%8A%84%E7%9A%84%E8%AF%84%E6%B5%8B%E5%B7%A5%E7%A8%8B%E6%B8%85%E5%8D%95"><span class="nav-text">06. 把 MVEB 的方法论搬进你团队：一份可直接照抄的评测工程清单</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E2%80%9C%E5%B0%91%E8%80%8C%E7%B2%BE%E2%80%9D%E6%B5%8B%E8%AF%95%E9%9B%86%E8%A3%81%E5%89%AA%E6%B5%81%E7%A8%8B"><span class="nav-text">6.1 “少而精”测试集裁剪流程</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E8%AF%84%E6%B5%8B%E5%8D%8F%E8%AE%AE%E9%81%BF%E5%9D%91%E6%B8%85%E5%8D%95"><span class="nav-text">6.2 评测协议避坑清单</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%8A%8A%E6%8C%87%E6%A0%87%E2%80%9C%E5%86%99%E5%AF%B9%E2%80%9D%E7%9A%84%E5%BB%BA%E8%AE%AE"><span class="nav-text">6.3 把指标“写对”的建议</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-4-%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E4%B8%8D%E8%A6%81%E7%94%A8%E5%8D%95%E5%90%91%E9%87%8F-embedding"><span class="nav-text">6.4 什么时候不要用单向量 embedding</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E9%80%89%E5%9E%8B%E5%8F%82%E8%80%83%EF%BC%9A%E5%A6%82%E6%9E%9C%E5%8F%AA%E8%83%BD%E8%83%8C%E4%B8%8B%E8%BF%99%E5%BC%A0%E8%A1%A8"><span class="nav-text">07. 选型参考：如果只能背下这张表</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%B8%8E%E4%BD%A0%E7%8E%B0%E6%9C%89%E7%B3%BB%E7%BB%9F%E7%9A%84%E5%AF%B9%E7%85%A7"><span class="nav-text">与你现有系统的对照</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E6%80%BB%E7%BB%93%EF%BC%9A%E7%BB%99%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%9A%84-4-%E6%9D%A1%E5%90%AF%E7%A4%BA"><span class="nav-text">08. 总结：给软件工程师的 4 条启示</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">181</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">570</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/26/MVEB/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】没有全能冠军：从软件工程视角拆解 EMNLP 2026 视频向量基准 MVEB，梳理任务裁剪、音频对照与复现清单 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】没有全能冠军：从软件工程视角拆解 EMNLP 2026 视频向量基准 MVEB，梳理任务裁剪、音频对照与复现清单
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-26 10:30:00" itemprop="dateCreated datePublished" datetime="2026-12-26T10:30:00+08:00">2026-12-26</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>5.3k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>19 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>在咱们日常的向量检索、RAG 和推荐系统里，团队经常要回答一个朴实但很难的问题：<strong>“我们到底该选哪个模型？换模型后，这个评测分数能不能代表线上效果？”</strong></p>
+<p>对于纯文本检索，大家有 MTEB；对于图片/文档，有 MIEB；对音频有 MAEB。但到“视频向量”这个领域，此前一直缺一把统一的尺子：有的榜单只测动作识别，有的只测文本-视频检索，还有的大量借用网络长尾数据，导致模型 A 在检索上压着模型 B，到了视频问答又反过来。你没法用一份统一报告说清：<strong>这个向量模型到底是“通用基础模型”，还是只会做某一类题目的偏科选手？</strong></p>
+<p>2026 年 10 月，EMNLP 2026 Findings 上发表了一篇不是“刷榜模型”、而是<strong>专门做评测基准</strong>的论文：</p>
+<blockquote>
+<p><strong>《MVEB: Massive Video Embedding Benchmark》</strong><br>
+<strong>论文链接</strong>：<a target="_blank" href="https://aclanthology.org/2026.findings-emnlp.2327.pdf" rel="external nofollow noreferrer noopener">https://aclanthology.org/2026.findings-emnlp.2327.pdf</a><br>
+<strong>作者团队</strong>：Adnan El Assadi, Roman Solomatin, Isaac Chung, Chenghao Xiao, … Niklas Muennighoff, Kenneth Enevoldsen（哈佛大学、奥胡斯大学、斯坦福大学等）<br>
+<strong>开源代码</strong>：<a target="_blank" href="https://github.com/embeddings-benchmark/mteb" rel="external nofollow noreferrer noopener">https://github.com/embeddings-benchmark/mteb</a><br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>用 23 场“标准考试”覆盖 6 类能力</strong>：从 184 个候选任务（MVEB+）池里筛出 23 个，覆盖分类、零样本分类、聚类、配对分类、检索（8 个方向）、视频中心问答；</li>
+<li><strong>33 个模型六种范式横比</strong>：自监督视频编码器、视频-文本对比、音视频对比、多模态绑定、MLLM 改造成的 embedding、以及“裸生成式 MLLM 直接当 embedding”；</li>
+<li><strong>没有全能冠军</strong>：MLLM 改造成的 embedding 在分类/聚类/配对/QA 领先，多模态绑定（eBind）在检索与零样本分类领先，裸生成式 MLLM 不做对比适配直接雪崩；</li>
+<li><strong>最值得系统工程师关注的发现</strong>：音频是一把<strong>双刃剑</strong>——当数据集标签本来就需要“听+看”联合标注（AV-grounded）时加音频平均 +0.016，但标签只看画面标注（V-grounded）时加音频平均 <strong>−0.046</strong>，差约 6 个百分点且跨任务类型、跨模型家族一致。</li>
+</ul>
+</blockquote>
+<p>本文延续 <strong>软件开发工程师与系统架构师</strong> 的视角，跳过公式推导，重点讲清这套基准的<strong>任务定义、任务裁剪方法论、评测协议里的坑</strong>，以及普通软件开发团队如何把“少而精、能复现、可对照”的评测工程思路搬到自己项目里。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-为什么视频向量需要一把新的统一尺子？">01. 为什么视频向量需要一把新的统一尺子？</h2>
+<p>先对齐一个基础概念：Video Embedding 就是把一段视频（可带音轨，再配上指令/问题/标签文本）压成一个定长向量。有了向量，后面所有业务都能“算距离”：</p>
+<table>
+<thead>
+<tr>
+<th>你想要的业务</th>
+<th>背后对应的评测任务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文本搜视频 / 视频搜文本</td>
+<td>Retrieval（nDCG@10）</td>
+</tr>
+<tr>
+<td>给视频自动打标签</td>
+<td>Classification（冻结向量 + 8-shot 线性探针，accuracy）</td>
+</tr>
+<tr>
+<td>没有训练数据，纯靠类别名</td>
+<td>Zero-shot Classification（视频向量与“a video of {label}”比相似度）</td>
+</tr>
+<tr>
+<td>自动把海量视频分组</td>
+<td>Clustering（MiniBatchKMeans，k=真实类别数，V-measure）</td>
+</tr>
+<tr>
+<td>判断两段视频是不是同一动作/说话人</td>
+<td>Pair Classification（max average precision）</td>
+</tr>
+<tr>
+<td>视频 + 问题 → 多选一答案</td>
+<td>Video-Centric QA（答案当查询，在候选里检索，accuracy）</td>
+</tr>
+</tbody>
+</table>
+<p>一句话：<strong>评测指标就是线上业务指标背后的“第一性指标”</strong>。只有这些基础分好，下游的推荐、审核、RAG 才不会在建库阶段就埋水。</p>
+<p>作者列了此前基准的三个问题：</p>
+<ol>
+<li><strong>覆盖太窄</strong>：多数视频基准只测某一种能力（例如只做检索、或只做动作识别），看不出一个模型是不是“偏科”；</li>
+<li><strong>模态交互不完整</strong>：MMEB-V3 把音频当独立模态，只做“音频↔其他模态”的检索，没把音频和视频合成一个联合输入去测；</li>
+<li><strong>榜单静态</strong>：比完就冻结，无法像 MTEB 那样持续纳入新数据集、新模型。</li>
+</ol>
+<p>MVEB 想借助 MTEB 生态的“标准指标 + 最小任务/模型接口 + 版本化产物 + 社区贡献”来解决这三个问题。</p>
+<hr>
+<h2 id="02-基准的“软件架构”：两份产物、三类榜单、六种任务">02. 基准的“软件架构”：两份产物、三类榜单、六种任务</h2>
+<h3 id="2-1-大池子-MVEB-与小而精的-MVEB">2.1 大池子 MVEB+ 与小而精的 MVEB</h3>
+<p>作者一开始就承认：<strong>184 个任务全跑一遍对大多数团队不可行</strong>。他们给出的算力账本（论文表 1，单张 NVIDIA H100）：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th style="text-align:right">参数量</th>
+<th style="text-align:right">MVEB+（184 任务）耗时</th>
+<th style="text-align:right">MVEB（23 任务）耗时</th>
+<th style="text-align:right">提速</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LCO-Embedding-Omni-7B</td>
+<td style="text-align:right">7B</td>
+<td style="text-align:right">302.7 h</td>
+<td style="text-align:right">31.9 h</td>
+<td style="text-align:right">9.5×</td>
+</tr>
+<tr>
+<td>Qwen2.5-Omni-7B</td>
+<td style="text-align:right">7B</td>
+<td style="text-align:right">267.3 h</td>
+<td style="text-align:right">29.4 h</td>
+<td style="text-align:right">9.1×</td>
+</tr>
+<tr>
+<td>pe-av-small</td>
+<td style="text-align:right">847M</td>
+<td style="text-align:right">159.7 h</td>
+<td style="text-align:right">16.7 h</td>
+<td style="text-align:right">9.6×</td>
+</tr>
+<tr>
+<td>ebind-audio-vision</td>
+<td style="text-align:right">764M</td>
+<td style="text-align:right">122.7 h</td>
+<td style="text-align:right">16.8 h</td>
+<td style="text-align:right">7.3×</td>
+</tr>
+</tbody>
+</table>
+<p>也就是说：<strong>跑完完整 184 任务要 5~12 天整卡时间，而 23 任务只要 16~32 小时</strong>。这不是“模型多少分”的论文，而是“怎样把评测成本砍到 1/8 且几乎不失真”的论文。</p>
+<p>MVEB 与完整池子的相关性：模型分数 Pearson r = 0.996，排序 Spearman ρ = 0.944。</p>
+<h3 id="2-2-三类榜单：为什么不是一套榜单通吃？">2.2 三类榜单：为什么不是一套榜单通吃？</h3>
+<table>
+<thead>
+<tr>
+<th>榜单 artifact</th>
+<th style="text-align:right">任务数</th>
+<th>模态</th>
+<th>适合谁</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MVEB+</strong></td>
+<td style="text-align:right">184</td>
+<td>a, t, v</td>
+<td>完整池子，透明对照</td>
+</tr>
+<tr>
+<td><strong>MVEB</strong></td>
+<td style="text-align:right">23</td>
+<td>a, t, v</td>
+<td>能吃 audio+video+text 的模型（本次 16 个）</td>
+</tr>
+<tr>
+<td><strong>MVEB(text, video)</strong></td>
+<td style="text-align:right">19</td>
+<td>t, v</td>
+<td>没有音频编码器的文视模型（25 个）</td>
+</tr>
+<tr>
+<td><strong>MVEB(video)</strong></td>
+<td style="text-align:right">9</td>
+<td>v</td>
+<td>纯视频编码器（33 个）</td>
+</tr>
+</tbody>
+</table>
+<p>这个设计非常工程化：<strong>不是拿“不支持音频”当作模型缺陷打低分，而是从同一任务池里投影出三套不同输入表面（input surface）的榜单</strong>。你可以理解为“给只能接 HTTP 的服务和只能接 gRPC 的服务各开一个赛道，但题源一致”。</p>
+<p>一个反常识的结果：在 <code>MVEB(text, video)</code> 上，<strong>没有音频路径的 <code>Qwen3-VL-Embedding-8B</code>（60.9）排第一</strong>，超过所有 omni 模型。这说明“任务范围 + 训练数据对齐”比“多塞一个模态”更重要。</p>
+<h3 id="2-3-任务怎么评分？一张表看懂">2.3 任务怎么评分？一张表看懂</h3>
+<table>
+<thead>
+<tr>
+<th>任务族</th>
+<th>评测做法（一句话）</th>
+<th>主指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Classification（6 项）</td>
+<td>冻结向量 + <strong>每类 8 个样本</strong>训练逻辑回归（linear probe）</td>
+<td>Accuracy</td>
+</tr>
+<tr>
+<td>Zero-shot Classification（2 项）</td>
+<td>视频向量与类别提示词的文本向量比相似度</td>
+<td>Accuracy</td>
+</tr>
+<tr>
+<td>Clustering（2 项）</td>
+<td>MiniBatchKMeans，k=真实类别数</td>
+<td>V-measure</td>
+</tr>
+<tr>
+<td>Retrieval（10 项）</td>
+<td>余弦相似度排序，覆盖 8 个跨模态方向</td>
+<td>nDCG@10</td>
+</tr>
+<tr>
+<td>Pair Classification（2 项）</td>
+<td>两两相似度打分，判断二元关系</td>
+<td>max Average Precision</td>
+</tr>
+<tr>
+<td>Video-Centric QA（1 项）</td>
+<td>问题当查询，在候选答案池里检索</td>
+<td>Accuracy</td>
+</tr>
+</tbody>
+</table>
+<p>注意作者特别澄清了一个容易误读的点：<strong>“冻结编码器” ≠ “zero-shot”</strong>。分类任务是拿冻结向量训一个很简单的线性分类器，它度量的是“这个表征是否线性可分”；只有 prompt-based 的零样本分类任务才叫 zero-shot。</p>
+<hr>
+<h2 id="03-任务筛选：一套可以照搬到内部评测的“测试集裁剪”流水线">03. 任务筛选：一套可以照搬到内部评测的“测试集裁剪”流水线</h2>
+<p>这部分是整篇论文对软件工程师最直接的启发：<strong>如何把 184 个测试用例裁成 23 个代表用例</strong>。</p>
+<h3 id="3-1-五条筛选准则">3.1 五条筛选准则</h3>
+<ol>
+<li><strong>Validity（有效性）</strong>：方向性任务优先保留语义更合理的方向，比如检索优先 <code>text→video</code>，而不是反过来；</li>
+<li><strong>Unique coverage（唯一覆盖）</strong>：某个领域或能力只有这一个任务能测，无论其他条件如何都保留（如唯一一个情绪聚类任务、唯一一个 audio+video 联合检索方向）；</li>
+<li><strong>Linguistic breadth（语言广度）</strong>：同类任务里保留覆盖语言更多的；</li>
+<li><strong>Redundancy removal（冗余剔除）</strong>：计算任务之间的<strong>模型排序相关性</strong>，若某任务与已保留任务的 Spearman ρ &gt; 0.85（说明两个任务给模型的排名几乎一样），就删掉一个；</li>
+<li><strong>Runtime efficiency（运行成本）</strong>：条件等价时选更便宜的——视频的帧解码 + 逐帧编码是耗时大头。</li>
+</ol>
+<h3 id="3-2-去冗余的细节（附录-M，比正文更值得看）">3.2 去冗余的细节（附录 M，比正文更值得看）</h3>
+<p>论文把去冗余做成了确定性、可审计的算法：</p>
+<ul>
+<li>相关系数用 <strong>Spearman</strong>，只在同时有结果的模型上算，缺失值不插补，缺失超过 10 个任务结果的模型排除（筛选快照时 13 个模型）；</li>
+<li>迭代进行：每一轮重新计算存活任务之间的相关矩阵，把所有 ρ &gt; 0.85 的配对从高到低排序，删掉“最该删”那个成员，直到没有超过阈值的配对；</li>
+<li>删除优先级固定：<strong>若有 text→video 就删 video→text；聚类优先于分类被删；若有多个并列，优先删“源数据集在池中还剩更多兄弟任务”的那个</strong>；</li>
+<li>删除必须满足<strong>覆盖约束</strong>：语言、领域、任务类型、任务类别都要继续有代表；受保护任务永不删除；</li>
+<li>之后还有两个确定性后处理：检索方向偏好、每个源数据集最多保留 1 个非检索任务。</li>
+</ul>
+<h3 id="3-3-裁完之后怎么证明“剪得对”？——被留出样本验证">3.3 裁完之后怎么证明“剪得对”？——被留出样本验证</h3>
+<p>很多裁剪测试集的方案只给“在参与裁剪的模型上分数接近”——这有明显的数据泄漏风险。MVEB 的验证方式值得抄：</p>
+<ul>
+<li>留出模型：把 16 个模型随机对半分两半（每半 8 个），只用一半排任务、在另一半上算相关性，Pearson 0.987 / Spearman 0.927；</li>
+<li>留一模型家族：把某一整个模型家族藏起来——既做“在剩下模型上评测”，也做“<strong>用剩下模型重新选一遍任务，再在被藏家族上评测</strong>”（选择与验证完全隔离），Pearson 0.977~0.989；</li>
+<li>5,000 次模型 bootstrap：Pearson 稳定在 [0.95, 1.00]；</li>
+<li>留一数据集、换聚合方式等敏感性实验（附录 M）。</li>
+</ul>
+<p><strong>类比软件工程</strong>：这就是测试集裁剪里的“留出验证集 + 防泄漏 + 稳定性重采样”，一点不比机器学习训练简单。</p>
+<hr>
+<h2 id="04-论文的主要发现：五个真正会影响选型的结论">04. 论文的主要发现：五个真正会影响选型的结论</h2>
+<h3 id="4-1-没有全能冠军，但出现了“准全能选手”">4.1 没有全能冠军，但出现了“准全能选手”</h3>
+<p>主榜第一是 <strong>LCO-Embedding-Omni-7B</strong>（Borda 第 1，平均 57.6），却在不同单项上输给不同人：分类输给 <code>BidirLM-Omni-2.5B-Embedding</code>（61.2），检索和零样本分类输给 <code>eBind</code>，配对分类输给 <code>LCO-Embedding-Omni-3B</code>（80.7）。作者称它是“目前最接近通用视频向量模型的候选”。</p>
+<h3 id="4-2-不同任务奖励不同范式">4.2 不同任务奖励不同范式</h3>
+<ul>
+<li><strong>MLLM 改造的 Embedding</strong>：分类（57<sub>61）、聚类（20</sub>27）、配对分类（75<sub>81）、QA（44</sub>57）强；</li>
+<li><strong>多模态绑定 eBind</strong>（764M~1.8B）：检索（62.3）和零样本分类（61.1）第一，<strong>参数量只有 9B 模型的 1/10 左右</strong>；</li>
+<li><strong>裸生成式 MLLM 不做对比适配</strong>：直接雪崩——<code>Qwen2.5-Omni-7B</code> 平均只有 12.8，同骨架改造的 <code>e5-omni-7B</code> 是 55.0；</li>
+<li>作者措辞很严谨：这些模型在架构、数据、目标上同时不同，<strong>只是观察性结论，不是受控归因</strong>。</li>
+</ul>
+<h3 id="4-3-“加音频到底是加分还是减分”——论文最值钱的工程发现">4.3 “加音频到底是加分还是减分”——论文最值钱的工程发现</h3>
+<p><code>Δ = score(va) − score(v)</code>，在同一批样本上配对跑两遍：</p>
+<table>
+<thead>
+<tr>
+<th>数据标注来源（annotation provenance）</th>
+<th style="text-align:right">平均 Δ</th>
+<th style="text-align:right">标准差</th>
+<th style="text-align:right">模型-数据集对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>AV-grounded</strong>（标签由音+画联合标注）</td>
+<td style="text-align:right">+0.016</td>
+<td style="text-align:right">0.064</td>
+<td style="text-align:right">544</td>
+</tr>
+<tr>
+<td><strong>V-grounded</strong>（标签只由画面标注）</td>
+<td style="text-align:right">−0.046</td>
+<td style="text-align:right">0.058</td>
+<td style="text-align:right">223</td>
+</tr>
+</tbody>
+</table>
+<p>解释一下“标注来源（provenance）”：<strong>不是看视频有没有音轨，而是看当年数据集标注人员是听着声音标标签，还是只看画面标标签</strong>。例如：</p>
+<ul>
+<li>AV-grounded：AVE（音画事件）、MELD（对白情绪）、MusicAVQA（需要听乐器）、AudioCaps（听声音写的字幕）；</li>
+<li>V-grounded：Kinetics（“动作是否可见”确认）、UCF101、MSR-VTT、VATEX（画面动作描述）。</li>
+</ul>
+<p>论文的稳健性检查说明：<strong>真正稳定的是 V-grounded 的惩罚</strong>（14 个 V-grounded 任务组全部为负），AV-grounded 的收益很小且集中在少数数据集（组级中位数 +0.001）。逐聚类 bootstrap 的 provenance 差距 +0.062 [0.044, 0.083]，固定效应回归 +0.080 [0.049, 0.112]。</p>
+<p><strong>工程直觉</strong>：如果你的业务标签/查询本身只关心画面（如“人在跳远”），把音频硬塞给模型可能反而分散注意力；只有标签/查询依赖声音（音乐情绪、对白、环境音事件），加音频才值得。这条结论和你之前读的 <code>WeMM-Embedding-Omni</code> 里“同一批 12 个 MVEB 含音轨任务加原声平均 +4.0 分”并不冲突——WeMM 看的是<strong>同一任务开/关音频的配对差</strong>，且它的强项正是 AV-grounded 类；而 MVEB 提醒的是：<strong>V-grounded 数据集上，音频可能是 confound</strong>。</p>
+<h3 id="4-4-抽帧数量：8-帧是门槛，32-帧基本封顶">4.4 抽帧数量：8 帧是门槛，32 帧基本封顶</h3>
+<p>在 7 个平均时长 &gt;15s 的任务、5 个模型上扫 N ∈ {1, 8, 16, 32, 64}：</p>
+<ul>
+<li>1 帧 → 8 帧：相对提升 <strong>43.7%</strong>（27.88 → 40.07）；</li>
+<li>32 → 64 帧：只多 2.2 个绝对点；</li>
+<li>结论：<strong>32 帧是通用评测的合理上限</strong>。</li>
+</ul>
+<p>但任务差异很大：Breakfast 分类、VATEX 检索涨得猛；OmniVideoBench QA、WorldSense QA 几乎不动（可能单帧就能答）。同时 ebind-full 在 8 帧已 45.6 分、64 帧 46.7，说明它的帧池化整合器很早就饱和。</p>
+<h3 id="4-5-八个检索方向其实只测三种能力">4.5 八个检索方向其实只测三种能力</h3>
+<p>对 8 个方向做两两 Spearman 相关（16 个模型）：</p>
+<ul>
+<li><strong>文字作查询组</strong>：T→V、T→VA、VT→A（组内 ρ ≥ 0.75）；</li>
+<li><strong>音频作条件/目标组</strong>：A→V、AT→V、V→A（组内 ρ ≥ 0.87）；</li>
+<li><strong>文字作目标组</strong>：V→T、VA→T（ρ = 0.96）；</li>
+<li>最独立的一对是 <strong>T→VA vs A→V（ρ 仅 0.37）</strong>：音频在目标端与在查询端是两种不同能力。</li>
+</ul>
+<p>含义：如果你业务只做 <code>T→V</code>，别拿 <code>T→VA</code> 的榜单分数给自己背书；如果要做音频检索，至少要分“音频当查询”和“音频当目标”分别验证。</p>
+<hr>
+<h2 id="05-容易被忽略但极有价值的工程细节">05. 容易被忽略但极有价值的工程细节</h2>
+<ol>
+<li>
+<p><strong>统一评测协议但不强行统一预算</strong></p>
+<ul>
+<li>变长模型（MLLM 类）统一 <code>fps=2</code>、<code>max_frames=64</code> 控显存；定长模型按各自训练时帧数采样；</li>
+<li>论文明确说：<strong>统一帧数会把一半模型推出训练分布</strong>，所以榜单沿着各自默认预算跑，另做第 5.2 节的“测试时改变帧数”专项实验；</li>
+<li>音频统一 16kHz 单声道、ffmpeg 抽取，各模型时长上限不同（PE-AV 30 秒到不限）；</li>
+<li>指令前缀只发给训练时用过指令的模型。</li>
+</ul>
+</li>
+<li>
+<p><strong>数据污染审计的保守原则</strong><br>
+33 个模型里 11 个声明无重叠、15 个有披露重叠（最坏 65%）、<strong>7 个不披露训练数据 → 标 NA，不默认干净</strong>。榜单专门给 ZS% 列，另外给 certified-clean 重排名。这个“不披露≠干净”的默认值，很值得合规/风控团队抄。</p>
+</li>
+<li>
+<p><strong>聚合方式会影响排名，别只看总榜</strong><br>
+主榜用 <strong>Borda count</strong>（每个任务是一个投票人）；retrieval 有 10/23 的票权。作者同时给平均分和分类别分，并展示换聚合方式后名次会变（类别宏平均下 BidirLM 从第 9 升到第 3）。</p>
+</li>
+<li>
+<p><strong>把不确定性写进结论</strong><br>
+分类重复实验 2σ ≈ 4.8 分、聚类 1.4 分；bootstrap 2,000 次第一名每次都是它（Spearman 0.993）。同时列出<strong>没覆盖的方差源</strong>（提示词模板、数据子采样），坦白未来工作。</p>
+</li>
+<li>
+<p><strong>作者主动自曝地雷：标注质量</strong><br>
+MELD/RAVDESS 等情绪数据集有标签噪声（多情绪压单标签、讽刺误标、单标签粒度粗）。保留原标签以便和既有结果对比，但附录 L 逐数据集标注问题并计划后续版本替换。</p>
+</li>
+<li>
+<p><strong>可复现工程特性（附录 G）</strong><br>
+MTEB 现在支持：子集级版本化、实验命名空间（把消融/非标准跑分与正式结果分开）、<strong>结果按子集增量写盘</strong>（崩溃/抢占只需重跑中断子集）、逐阶段耗时记录、<code>active_parameters</code>、<code>required_dependencies</code>、性能随时间变化图。这些对内部评测平台同样适用。</p>
+</li>
+</ol>
+<hr>
+<h2 id="06-把-MVEB-的方法论搬进你团队：一份可直接照抄的评测工程清单">06. 把 MVEB 的方法论搬进你团队：一份可直接照抄的评测工程清单</h2>
+<h3 id="6-1-“少而精”测试集裁剪流程">6.1 “少而精”测试集裁剪流程</h3>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">① 建大池子：尽量从业务日志/公开数据集采样，每个能力至少 2~3 个候选任务</span><br><span class="line">② 定覆盖约束：语言、领域、任务类型、业务线都要有代表，先圈出“不可删”</span><br><span class="line">③ 算相关矩阵：拿 8~16 个候选模型全跑，按任务之间模型排名的 Spearman 相关</span><br><span class="line">④ 迭代去冗余：ρ &gt; 0.85 的配对逐个删，固定删除优先级（便宜的后删、同类留一个）</span><br><span class="line">⑤ 留出验证：随机对半、留一模型家族重新裁剪并在留出集上验证相关性</span><br><span class="line">⑥ 定锁版：任务清单 + 数据集版本 + 指标定义 + 评测脚本一起打 tag</span><br></pre></td></tr></table></figure>
+<h3 id="6-2-评测协议避坑清单">6.2 评测协议避坑清单</h3>
+<ul>
+<li><strong>能否开原声先做配对消融</strong>：同一批样本跑 v 和 va 两遍，比较 Δ；不要拿两个不同数据集比均值；</li>
+<li><strong>抽帧预算先 8~16 帧试</strong>：任务明确依赖时序再往上拉到 32；不要一上来 64 帧烧钱；</li>
+<li><strong>注意任务偏好哪种模型家族</strong>：分类/聚类/QA 强的是 MLLM 改造 embedding；纯检索可以优先看多模态绑定/检索专用模型；<strong>生成式模型直接取最后一层池化当向量，几乎必然崩</strong>（要么用对比学习适配过的，要么别用）；</li>
+<li><strong>指令前缀按模型要求给</strong>：训练时用指令的模型必须带任务指令，没训练过的别自作主张加；</li>
+<li><strong>统一维度与归一化</strong>：用 MRL 截断的模型要和评估脚本的维度对齐；</li>
+<li><strong>预算不统一时要在报告里写明</strong>：这是“各模型默认部署配置对比”，不是“同等算力对比”；</li>
+<li><strong>记录耗时</strong>：帧解码 + 逐帧编码才是视频评测耗时大头，只记 GPU 时间不够。</li>
+</ul>
+<h3 id="6-3-把指标“写对”的建议">6.3 把指标“写对”的建议</h3>
+<ul>
+<li><strong>分类用 few-shot 线性探针</strong>（8 样本/类）——报告里写清“这是线性可分性，不是 zero-shot”；</li>
+<li><strong>聚类分数绝对偏低很正常</strong>（最强仅 27.3），别把 V-measure 的绝对值当难度，它受标签粒度影响，只适合横向比；</li>
+<li><strong>检索看 nDCG@10</strong>，但要把方向拆开看；</li>
+<li><strong>Top-1 不够看时加 Recall@k</strong>（MMLongEmbed 也证明粗排+精排两阶段必要）；</li>
+<li><strong>报告均值 + 分类别 + 不确定性</strong>，不要只给一个总分。</li>
+</ul>
+<h3 id="6-4-什么时候不要用单向量-embedding">6.4 什么时候不要用单向量 embedding</h3>
+<p>论文 Limitation 写得很清楚：MVEB 评的是<strong>单向量</strong>。以下能力它认证不了：</p>
+<ul>
+<li>时间定位（事件在第几秒）；</li>
+<li>细粒度时序排序；</li>
+<li>组合推理。</li>
+</ul>
+<p>遇到这些需求，要上专门的时间定位模型或生成式 MLLM（你仓库里 <code>MMLongEmbed</code>、<code>TimeTD</code>、<code>Video-CER</code> 那几篇读的就是这块）。</p>
+<hr>
+<h2 id="07-选型参考：如果只能背下这张表">07. 选型参考：如果只能背下这张表</h2>
+<table>
+<thead>
+<tr>
+<th>你的需求</th>
+<th>优先试</th>
+<th>依据（论文）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>纯文本搜视频 <code>T→V</code></td>
+<td>Qwen3-VL-Embedding-8B、eBind、PE-AV</td>
+<td>10.3 节：<code>T→V</code> 方向 Qwen3-VL-8B 领先</td>
+</tr>
+<tr>
+<td>背景音/歌/对白相关检索</td>
+<td>带上音轨的 omni 模型，且<strong>先确认数据集标签是否依赖音频</strong></td>
+<td>5.1 节：AV-grounded 加音频 +，V-grounded 加音频 −</td>
+</tr>
+<tr>
+<td>只要视频理解/分类/聚类</td>
+<td>LCO-Embedding-Omni 系列、Qwen3-VL</td>
+<td>纯视频榜单见附录 Table 12</td>
+</tr>
+<tr>
+<td>成本敏感、小模型</td>
+<td><strong>eBind-audio-vision（764M）</strong></td>
+<td>检索 62.3 / 零样本 61.1，参数只有 1/10</td>
+</tr>
+<tr>
+<td>视频去重/相似推荐/配对分类</td>
+<td>LCO-Embedding-Omni-3B（80.7）</td>
+<td>配对分类最强</td>
+</tr>
+<tr>
+<td>问答</td>
+<td>LCO-Embedding-Omni-7B（57.0）</td>
+<td>QA 最强</td>
+</tr>
+</tbody>
+</table>
+<h3 id="与你现有系统的对照">与你现有系统的对照</h3>
+<p>你系统目前用的 <code>WeMM-Embedding-Omni-3B</code> 在 MVEB（23 项）上自报 <strong>67.8</strong>、MVEB-TV（19 项）<strong>65.1</strong>（见 <code>WeMM-Embedding-Omni</code> 技术报告的 Table 5），高于 MVEB 论文里旧榜单上最强的 <code>LCO-Embedding-Omni-7B</code>（57.6）；在 MVEB 12 项含音轨子集上开原声（VA）比静音（V）高 <strong>+4.0</strong>。不过要注意两点：</p>
+<ol>
+<li>MVEB 论文本身只评到旧模型（LCO、X-CLIP、e5-omni、PE-AV、eBind 等），<strong>没有收录 WeMM</strong>，所以不要拿 67.8 直接和论文 Table 3 的 57.6 做官方同口径排名对比；</li>
+<li>音频是否值得加，仍然<strong>在自己业务数据上做一次开原声 vs 静音配对消融</strong>再拍板——这是 MVEB 第 5.1 节给的直接方法。</li>
+</ol>
+<hr>
+<h2 id="08-总结：给软件工程师的-4-条启示">08. 总结：给软件工程师的 4 条启示</h2>
+<ol>
+<li><strong>“测试集少而精”可以工程化</strong>：用模型排名相关性去冗余（ρ &gt; 0.85 删）、固定删除优先级、留出模型验证，这套流程完全适用于内部回归测试集裁剪；</li>
+<li><strong>对照实验必须配对</strong>：音频增益、指令前缀、抽帧预算这类问题，要在同一批样本、同一模型上成对比较，不要拿不同数据集/不同版本的平均分硬比；</li>
+<li><strong>指标有它的测量边界</strong>：线性探针测的是“线性可分性”，V-measure 受标签粒度影响，单向量认证不了时序定位——报告里要写清“测了什么、没测什么”；</li>
+<li><strong>默认值要保守</strong>：训练数据不披露就标 NA 不当成干净；聚合排名用多种方式交叉验证；把方差和不确定性写进结论，才是一份能被长期信任的评测报告。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2/" rel="tag"># 向量检索</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E8%AF%84%E6%B5%8B%E5%9F%BA%E5%87%86/" rel="tag"># 评测基准</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E7%A8%8B/" rel="tag"># 系统工程</a>
+              <a href="/tags/EMNLP-2026/" rel="tag"># EMNLP 2026</a>
+              <a href="/tags/MVEB/" rel="tag"># MVEB</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/27/AIReverseEngineer/" rel="prev" title="如何用 AI Agent 逆向拆解任何东西">
+                  <i class="fa fa-angle-left"></i> 如何用 AI Agent 逆向拆解任何东西
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/25/shebao-444-trillion-unfair/" rel="next" title="4.44 万亿的分配学：一张图里的冷酷算术">
+                  4.44 万亿的分配学：一张图里的冷酷算术 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">948k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">57:27</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
