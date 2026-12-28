@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="2026 年做多模态检索的工程师普遍有一种感受：模型一个比一个强，但真正能拿来复现、拿来改、拿来做实验的“完整配方”几乎没有。 行业里最顶尖的 Embedding 模型，要么只提供 API（Gemini Embedding 2、Amazon Nova、Voyage、Seed1.6），要么只放权重、不给后训练数据与完整配方（WeMM-Embedding、Qwen3-VL-Embedding、Ovis">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】把前沿多模态向量模型的“后训练配方”彻底开源：从软件工程视角拆解 OpenEmbed 的数据工程、两阶段蒸馏与训练系统">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/28/OpenEmbed/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="2026 年做多模态检索的工程师普遍有一种感受：模型一个比一个强，但真正能拿来复现、拿来改、拿来做实验的“完整配方”几乎没有。 行业里最顶尖的 Embedding 模型，要么只提供 API（Gemini Embedding 2、Amazon Nova、Voyage、Seed1.6），要么只放权重、不给后训练数据与完整配方（WeMM-Embedding、Qwen3-VL-Embedding、Ovis">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-28T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-28T02:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="OpenEmbed">
+<meta property="article:tag" content="向量检索">
+<meta property="article:tag" content="多模态大模型">
+<meta property="article:tag" content="对比学习">
+<meta property="article:tag" content="数据工程">
+<meta property="article:tag" content="知识蒸馏">
+<meta property="article:tag" content="系统工程">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/28/OpenEmbed/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/28/OpenEmbed/","path":"papers/2026/12/28/OpenEmbed/","title":"【论文分享】把前沿多模态向量模型的“后训练配方”彻底开源：从软件工程视角拆解 OpenEmbed 的数据工程、两阶段蒸馏与训练系统"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】把前沿多模态向量模型的“后训练配方”彻底开源：从软件工程视角拆解 OpenEmbed 的数据工程、两阶段蒸馏与训练系统 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">572</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">183</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E9%97%AE%E9%A2%98%E5%AE%9A%E4%BD%8D%EF%BC%9A%E5%BC%80%E6%BA%90%E5%90%91%E9%87%8F%E6%A8%A1%E5%9E%8B%E7%9A%84%E2%80%9C%E6%9C%80%E5%90%8E%E4%B8%80%E5%85%AC%E9%87%8C%E2%80%9D%E7%BC%BA%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">01. 问题定位：开源向量模型的“最后一公里”缺了什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E5%BC%80%E6%BA%90%E5%B1%82%E6%AC%A1%E7%9A%84%E5%AF%B9%E7%85%A7%EF%BC%9A%E6%9D%83%E9%87%8D%E5%BC%80%E6%BA%90-%E2%89%A0-%E9%85%8D%E6%96%B9%E5%BC%80%E6%BA%90"><span class="nav-text">1.1 开源层次的对照：权重开源 ≠ 配方开源</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E6%88%90%E7%BB%A9%E5%8D%95%EF%BC%8C%E4%BB%A5%E5%8F%8A%E9%98%85%E8%AF%BB%E6%97%B6%E8%A6%81%E6%B3%A8%E6%84%8F%E7%9A%84%E5%8F%A3%E5%BE%84"><span class="nav-text">1.2 成绩单，以及阅读时要注意的口径</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E6%95%B0%E6%8D%AE%E5%B7%A5%E7%A8%8B%EF%BC%9A%E6%8A%8A-122-%E4%B8%AA%E5%85%AC%E5%BC%80%E6%95%B0%E6%8D%AE%E9%9B%86%E5%8F%98%E6%88%90%E4%B8%80%E6%9D%A1%E5%8F%AF%E5%A4%8D%E7%8E%B0%E8%AE%AD%E7%BB%83%E6%B5%81"><span class="nav-text">02. 数据工程：把 122 个公开数据集变成一条可复现训练流</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E7%BB%9F%E4%B8%80%E6%95%B0%E6%8D%AE%E5%A5%91%E7%BA%A6%EF%BC%9A%E6%8A%8A%E5%8D%83%E5%A5%87%E7%99%BE%E6%80%AA%E7%9A%84%E6%A0%87%E6%B3%A8%E5%8F%98%E6%88%90%E5%90%8C%E4%B8%80%E7%A7%8D%E2%80%9C%E9%85%8D%E5%AF%B9%E2%80%9D"><span class="nav-text">2.1 统一数据契约：把千奇百怪的标注变成同一种“配对”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E8%A6%86%E7%9B%96%E9%9D%A2%EF%BC%9A109-%E4%B8%AA%E7%B2%BE%E9%80%89%E6%95%B0%E6%8D%AE%E9%9B%86-13-%E4%B8%AA%E7%BD%91%E9%A1%B5%E6%B1%A0"><span class="nav-text">2.2 覆盖面：109 个精选数据集 + 13 个网页池</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E9%87%87%E6%A0%B7%E8%B0%83%E5%BA%A6%EF%BC%9A%E8%AE%A9%E2%80%9C%E9%85%8D%E6%AF%94%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%95%B0%E6%8D%AE%E9%87%8F%E2%80%9D%E5%86%B3%E5%AE%9A%E8%AE%AD%E7%BB%83%E5%88%86%E5%B8%83"><span class="nav-text">2.3 采样调度：让“配比”而不是“数据量”决定训练分布</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E9%98%B2%E6%B1%A1%E6%9F%93%EF%BC%9A%E4%B8%80%E5%A5%97%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%90%AC%E8%BF%9B%E8%87%AA%E5%B7%B1%E6%95%B0%E6%8D%AE%E7%AE%A1%E7%BA%BF%E7%9A%84%E2%80%9C%E6%9F%A5%E9%87%8D%E6%B5%81%E6%B0%B4%E7%BA%BF%E2%80%9D"><span class="nav-text">2.4 防污染：一套可以直接搬进自己数据管线的“查重流水线”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-5-%E6%95%B0%E6%8D%AE%E8%AE%B8%E5%8F%AF%E6%B8%85%E5%8D%95%EF%BC%9A%E5%BC%80%E6%BA%90%E2%89%A0%E9%9A%8F%E4%BE%BF%E5%95%86%E7%94%A8"><span class="nav-text">2.5 数据许可清单：开源≠随便商用</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E6%A8%A1%E5%9E%8B%E6%9E%B6%E6%9E%84%E4%B8%8E%E8%BE%93%E5%87%BA%E5%8D%8F%E8%AE%AE%EF%BC%9A%E4%B8%80%E4%B8%AA-Encoder-%E5%90%83%E5%85%AB%E7%A7%8D%E8%BE%93%E5%85%A5%E6%A0%BC%E5%BC%8F"><span class="nav-text">03. 模型架构与输出协议：一个 Encoder 吃八种输入格式</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%B8%80%E4%B8%AA%E8%A2%AB%E5%BE%88%E5%A4%9A%E5%9B%A2%E9%98%9F%E5%BF%BD%E7%95%A5%E7%9A%84%E5%9D%91%EF%BC%9A%E8%AE%AD%E7%BB%83%E4%B8%8E%E6%8E%A8%E7%90%86%E5%BF%85%E9%A1%BB%E2%80%9C%E9%80%90-token-%E5%AF%B9%E9%BD%90%E2%80%9D"><span class="nav-text">3.1 一个被很多团队忽略的坑：训练与推理必须“逐 token 对齐”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E4%B8%A4%E9%98%B6%E6%AE%B5%E8%AE%AD%E7%BB%83%E9%85%8D%E6%96%B9%EF%BC%9A%E5%AF%B9%E6%AF%94%E5%AD%A6%E4%B9%A0%E9%93%BA%E5%BA%95%EF%BC%8C%E8%A7%A3%E8%80%A6%E8%92%B8%E9%A6%8F%E7%B2%BE%E4%BF%AE"><span class="nav-text">04. 两阶段训练配方：对比学习铺底，解耦蒸馏精修</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E9%98%B6%E6%AE%B5-1%EF%BC%9A%E5%AF%B9%E6%AF%94%E5%AD%A6%E4%B9%A0-%E4%B8%80%E5%A0%86%E2%80%9C%E9%98%B2%E8%AF%AF%E4%BC%A4%E2%80%9D%E7%BB%86%E8%8A%82"><span class="nav-text">4.1 阶段 1：对比学习 + 一堆“防误伤”细节</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E9%98%B6%E6%AE%B5-2%EF%BC%9A%E8%A7%A3%E8%80%A6%E8%92%B8%E9%A6%8F%EF%BC%88%E8%AE%BA%E6%96%87%E6%9C%80%E5%80%BC%E5%BE%97%E5%AD%A6%E7%9A%84%E6%96%B9%E6%B3%95%E8%AE%BA%EF%BC%89"><span class="nav-text">4.2 阶段 2：解耦蒸馏（论文最值得学的方法论）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%95%99%E5%B8%88%E9%80%89%E6%8B%A9%EF%BC%9A%E6%9B%B4%E5%BC%BA%E7%9A%84%E6%95%99%E5%B8%88-%E2%89%A0-%E6%9B%B4%E5%A5%BD%E7%9A%84%E8%80%81%E5%B8%88"><span class="nav-text">4.3 教师选择：更强的教师 ≠ 更好的老师</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E5%B7%A5%E7%A8%8B%E5%B0%8F%E6%8A%80%E5%B7%A7%EF%BC%9AAdapter-%E5%8A%A0%E5%AE%BD%E6%80%8E%E4%B9%88%E5%81%9A%E5%88%B0%E2%80%9C%E9%9B%B6%E6%8D%9F%E5%A4%B1%E8%A1%94%E6%8E%A5%E2%80%9D"><span class="nav-text">4.4 工程小技巧：Adapter 加宽怎么做到“零损失衔接”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E7%B3%BB%E7%BB%9F%E4%BC%98%E5%8C%96%EF%BC%9A%E8%AE%AD%E7%BB%83%E5%90%9E%E5%90%90%E4%B9%9F%E6%98%AF%E2%80%9C%E6%A8%A1%E5%9E%8B%E9%85%8D%E6%96%B9%E2%80%9D%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86"><span class="nav-text">05. 系统优化：训练吞吐也是“模型配方”的一部分</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E5%8F%97%E6%8E%A7%E5%AE%9E%E9%AA%8C%EF%BC%9A%E5%93%AA%E4%BA%9B%E8%AE%BE%E8%AE%A1%E7%9C%9F%E7%9A%84%E6%9C%89%E7%94%A8%EF%BC%8C%E5%93%AA%E4%BA%9B%E6%98%AF%E7%99%BD%E5%BF%99%EF%BC%9F"><span class="nav-text">06. 受控实验：哪些设计真的有用，哪些是白忙？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E6%95%B0%E6%8D%AE%E6%B7%B7%E5%90%88%EF%BC%9A%E5%90%8C%E6%A0%B7%E7%9A%84%E9%A2%84%E7%AE%97%EF%BC%8C%E6%94%B9%E9%85%8D%E6%96%B9%E5%B0%B1-12-%E5%88%86"><span class="nav-text">6.1 数据混合：同样的预算，改配方就 +12 分</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E8%A7%86%E8%A7%89%E5%A1%94%E9%80%82%E9%85%8D%EF%BC%9A%E5%B0%8F-alpha-%E7%9A%84-LoRA-%E6%89%8D%E6%98%AF%E7%94%9C%E7%82%B9"><span class="nav-text">6.2 视觉塔适配：小 α\alphaα 的 LoRA 才是甜点</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%96%87%E6%A1%A3%E6%A3%80%E7%B4%A2%EF%BC%9A%E6%98%BE%E5%BC%8F%E8%B4%9F%E4%BE%8B%E4%B8%8E%E8%A7%A3%E8%80%A6%E8%92%B8%E9%A6%8F%E5%90%84%E7%AE%A1%E4%B8%80%E6%AE%B5"><span class="nav-text">6.3 文档检索：显式负例与解耦蒸馏各管一段</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-4-%E8%92%B8%E9%A6%8F%E7%9A%84%E7%9C%9F%E5%AE%9E%E8%B4%A1%E7%8C%AE%EF%BC%9A%E5%BF%85%E9%A1%BB%E7%94%A8%E2%80%9C%E5%8C%B9%E9%85%8D%E5%AF%B9%E7%85%A7%E2%80%9D%E6%89%8D%E8%83%BD%E7%9C%8B%E6%B8%85"><span class="nav-text">6.4 蒸馏的真实贡献：必须用“匹配对照”才能看清</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-5-%E5%85%B6%E4%BB%96%E6%9C%89%E4%BB%B7%E5%80%BC%E7%9A%84%E5%8F%91%E7%8E%B0%E4%B8%8E%E2%80%9C%E8%B4%9F%E7%BB%93%E6%9E%9C%E2%80%9D"><span class="nav-text">6.5 其他有价值的发现与“负结果”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-6-%E7%B4%A7%E5%87%91%E5%B5%8C%E5%85%A5%EF%BC%9A64-%E7%BB%B4%E7%9A%84%E6%80%A7%E4%BB%B7%E6%AF%94"><span class="nav-text">6.6 紧凑嵌入：64 维的性价比</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E8%B0%81%E8%83%BD%E7%94%A8%E3%80%81%E6%80%8E%E4%B9%88%E7%94%A8%E3%80%81%E8%A6%81%E9%81%BF%E5%BC%80%E5%93%AA%E4%BA%9B%E5%9D%91"><span class="nav-text">07. 软件工程落地：谁能用、怎么用、要避开哪些坑</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E4%B8%89%E7%B1%BB%E5%9B%A2%E9%98%9F%E6%80%8E%E4%B9%88%E5%8F%82%E8%80%83%E5%AE%83"><span class="nav-text">7.1 三类团队怎么参考它</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E4%B8%80%E4%B8%AA%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E5%8F%82%E8%80%83%E7%9A%84%E6%9C%8D%E5%8A%A1%E6%9E%B6%E6%9E%84"><span class="nav-text">7.2 一个可以直接参考的服务架构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-%E4%B8%8E-WeMM-Embedding-Omni-%E7%9A%84%E5%AF%B9%E7%85%A7%EF%BC%9A%E4%B8%8D%E6%98%AF%E6%9B%BF%E4%BB%A3%E5%85%B3%E7%B3%BB"><span class="nav-text">7.3 与 WeMM-Embedding-Omni 的对照：不是替代关系</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-%E5%8D%B3%E4%BD%BF%E4%BD%A0%E6%B0%B8%E8%BF%9C%E4%B8%8D%E7%94%A8%E5%AE%83%E7%9A%84%E6%9D%83%E9%87%8D%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E7%85%A7%E6%8A%84%E8%BF%99-10-%E6%9D%A1"><span class="nav-text">7.4 即使你永远不用它的权重，也可以照抄这 10 条</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-5-%E5%A4%8D%E7%8E%B0%E4%B8%8E%E6%88%90%E6%9C%AC%E5%BF%83%E7%90%86%E9%A2%84%E6%9C%9F"><span class="nav-text">7.5 复现与成本心理预期</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E5%B1%80%E9%99%90%E4%B8%8E%E6%89%B9%E5%88%A4%E6%80%A7%E9%98%85%E8%AF%BB"><span class="nav-text">08. 局限与批判性阅读</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E6%80%BB%E7%BB%93%EF%BC%9A%E7%BB%99%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%9A%84-5-%E6%9D%A1%E5%90%AF%E7%A4%BA"><span class="nav-text">09. 总结：给软件工程师的 5 条启示</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">183</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">572</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/28/OpenEmbed/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】把前沿多模态向量模型的“后训练配方”彻底开源：从软件工程视角拆解 OpenEmbed 的数据工程、两阶段蒸馏与训练系统 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】把前沿多模态向量模型的“后训练配方”彻底开源：从软件工程视角拆解 OpenEmbed 的数据工程、两阶段蒸馏与训练系统
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-28 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-28T10:00:00+08:00">2026-12-28</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>10k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>37 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>2026 年做多模态检索的工程师普遍有一种感受：<strong>模型一个比一个强，但真正能拿来复现、拿来改、拿来做实验的“完整配方”几乎没有。</strong></p>
+<p>行业里最顶尖的 Embedding 模型，要么只提供 API（Gemini Embedding 2、Amazon Nova、Voyage、Seed1.6），要么只放权重、不给后训练数据与完整配方（<code>WeMM-Embedding</code>、<code>Qwen3-VL-Embedding</code>、<code>Ovis-VL-Embedding</code>、Nemotron 3.5 Embed）。而真正把数据、代码、评测脚本都开出来的“完全开源”模型，性能又普遍落后一大截：在 MMEB-V2 图像任务上，此前最强的完全开源 2B 模型 <code>VLM2Vec-V2</code> 只有 64.9 分，7B 的 <code>UniME-V2</code> 也只有 71.8 分，而闭源权重阵营的 2B 模型已经能到 79~80 分。</p>
+<p>这就导致一个很尴尬的工程局面：<strong>你知道别人比你强，但你不知道到底强在哪一步</strong>——是数据覆盖更广？是数据配比更科学？是负例挖得好？是蒸馏巧妙？还是单纯参数多、算力多？没有公开配方，就没有办法做归因，也没办法把这套方法论迁到自己的业务数据上。</p>
+<p>2026 年 12 月，UC Santa Cruz、UNC Chapel Hill 与 UC Berkeley 的团队发布了一篇在“开放性”上非常有分量工作：</p>
+<blockquote>
+<p><strong>论文题目</strong>：《OpenEmbed: A Family of Frontier Multimodal Embedding Models with Open Data, Code, and Weights》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2612.02432" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2612.02432</a>（<a target="_blank" href="https://arxiv.org/html/2612.02432v1" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>项目主页</strong>：<a target="_blank" href="https://ucsc-vlaa.github.io/OpenEmbed/" rel="external nofollow noreferrer noopener">https://ucsc-vlaa.github.io/OpenEmbed/</a><br>
+<strong>代码仓库</strong>：<a target="_blank" href="https://github.com/UCSC-VLAA/OpenEmbed" rel="external nofollow noreferrer noopener">https://github.com/UCSC-VLAA/OpenEmbed</a>（Apache-2.0）<br>
+<strong>模型集合</strong>：<a target="_blank" href="https://huggingface.co/collections/UCSC-VLAA/openembed" rel="external nofollow noreferrer noopener">https://huggingface.co/collections/UCSC-VLAA/openembed</a>（权重 CC BY-NC 4.0，⚠️ 非商用）<br>
+<strong>训练数据</strong>：<a target="_blank" href="https://huggingface.co/datasets/UCSC-VLAA/OpenEmbed-Data" rel="external nofollow noreferrer noopener">https://huggingface.co/datasets/UCSC-VLAA/OpenEmbed-Data</a>（共 109 个精选数据集 + 缓存教师向量；9B 网页池另见 <code>OpenEmbed-WebPool</code>）<br>
+<strong>作者团队</strong>：Yanqing Liu、Letian Zhang、Huaxiu Yao、Zeyu Zheng、Yuyin Zhou、Cihang Xie（UC Santa Cruz / UNC Chapel Hill / UC Berkeley）<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>0.8B–9B 四档模型家族</strong>（<code>0.8B</code> / <code>2B</code> / <code>4B</code> / <code>9B</code>，基于 Qwen3.5 底座，向量维度 1024 / 2048 / 2560 / 4096，全系支持 MRL 弹性截断）；</li>
+<li><strong>MMEB-V2：9B 拿到图像 81.1（其中 Grounding 97.6 为 SOTA）与视觉文档 82.4</strong>；2B 拿到图像 79.1 / 视觉文档 80.5，比此前最强的完全开源 2B 模型高出 <strong>14 分和 11 分</strong>；</li>
+<li><strong>跨基准外推</strong>：9B 在 DOCCI（96.4）和 ViDoRe V3（59.7）上超过 Google、Amazon、Voyage 三家商业 API 的公开成绩；2B 在 64 维紧凑嵌入下仍能拿 75.2，<strong>索引存储直接省 32 倍</strong>；</li>
+<li><strong>完全公开后训练</strong>：122 个数据集（109 个精选 + 13 个网页池）、5100 万条精选 query–target 对、每条记录的来源溯源、采样权重、防污染排除清单、训练与评测代码、模型权重，以及<strong>全部 75 个蒸馏数据集的离线教师向量缓存</strong>；</li>
+<li><strong>受控消融</strong>：用严格“匹配对照实验”逐一拆解了数据覆盖、视觉塔 LoRA 缩放、显式负例页、解耦蒸馏、教师分配，以及一堆<strong>负结果</strong>，这堆实验才是对工程团队最有价值的部分。</li>
+</ul>
+</blockquote>
+<p>本文继续站在<strong>软件开发工程师与系统架构师</strong>的视角，跳过繁琐的梯度推导，重点回答：</p>
+<ol>
+<li>它“完全开源”的到底是什么？和只放权重的模型差在哪？</li>
+<li>122 个数据集、5100 万条数据对，是如何被工程化成一条可复现训练流的？</li>
+<li>两阶段训练（对比学习 + 解耦蒸馏）到底怎么落地，哪些细节决定成败？</li>
+<li>42.5 秒压到 5.8 秒的训练系统优化，以及那些“做了反而掉分”的负结果，能给我们的团队什么启示？</li>
+<li>我们该不该用它？许可协议有什么坑？和之前拆解过的 <a href="/papers/2026/12/17/WeMM-Embedding-Omni/">WeMM-Embedding-Omni</a> 是什么关系？</li>
+</ol>
+<span id="more"></span>
+<hr>
+<h2 id="01-问题定位：开源向量模型的“最后一公里”缺了什么？">01. 问题定位：开源向量模型的“最后一公里”缺了什么？</h2>
+<p>在拆技术之前，先把这篇论文的定位说清楚：<strong>它不是单纯刷榜的模型论文，而是一篇“把后训练全过程摊开给你看”的实证型论文。</strong></p>
+<h3 id="1-1-开源层次的对照：权重开源-≠-配方开源">1.1 开源层次的对照：权重开源 ≠ 配方开源</h3>
+<p>论文专门做了一张“后训练材料开放度”对照表，把几类玩家分得很清楚：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:center">数据（可重建训练输入的记录）</th>
+<th style="text-align:center">训练代码/配方</th>
+<th style="text-align:center">评测代码</th>
+<th style="text-align:center">教师向量（KD）</th>
+<th style="text-align:center">权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>VLM2Vec-V2</code>（完全开源）</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>UniME-V2</code>（完全开源）</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">部分</td>
+<td style="text-align:center">✓</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Qwen3-VL-Embedding</code></td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>WeMM-Embedding</code></td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+</tr>
+<tr>
+<td style="text-align:left">Nemotron 3.5 Embed</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">仅适配示例</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✓</td>
+</tr>
+<tr>
+<td style="text-align:left">Gemini / Nova / Voyage / Seed 1.6（API）</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">✗</td>
+<td style="text-align:center">–</td>
+<td style="text-align:center">–</td>
+<td style="text-align:center">✗</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>OpenEmbed</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+</tr>
+</tbody>
+</table>
+<p>注意第一列的门槛：<strong>“放一堆数据集名字”不算数</strong>，论文的标准是必须放出“处理后的训练记录 + 标注 + 配对”，足以直接重建训练输入；同时对蒸馏还额外放出了<strong>缓存好的教师向量</strong>——这意味着你复现阶段 2 时，不需要自己先把两个 9B/8B 的教师模型完整跑一遍。</p>
+<h3 id="1-2-成绩单，以及阅读时要注意的口径">1.2 成绩单，以及阅读时要注意的口径</h3>
+<p>MMEB-V2 上的核心成绩（图像 36 项任务 Hit@1，视觉文档 24 项任务 nDCG@5）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:center">尺寸</th>
+<th style="text-align:center">完全开源</th>
+<th style="text-align:center">图像（36 项）</th>
+<th style="text-align:center">视觉文档（24 项）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>VLM2Vec-V2</code>（此前最强完全开源 2B）</td>
+<td style="text-align:center">2B</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">64.9</td>
+<td style="text-align:center">69.2</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Qwen3-VL-Embedding</code></td>
+<td style="text-align:center">2B</td>
+<td style="text-align:center">✗（仅权重）</td>
+<td style="text-align:center">75.0</td>
+<td style="text-align:center">79.2</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>WeMM-Embedding</code></td>
+<td style="text-align:center">2B</td>
+<td style="text-align:center">✗（仅权重）</td>
+<td style="text-align:center">79.7</td>
+<td style="text-align:center">80.4</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Ovis-VL-Embedding</code></td>
+<td style="text-align:center">2B</td>
+<td style="text-align:center">✗（仅权重）</td>
+<td style="text-align:center">80.6</td>
+<td style="text-align:center">80.5</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>OpenEmbed</code>（阶段 1，未蒸馏）</td>
+<td style="text-align:center">2B</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">77.3</td>
+<td style="text-align:center">78.2</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>OpenEmbed-2B</code></strong></td>
+<td style="text-align:center"><strong>2B</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>79.1</strong></td>
+<td style="text-align:center"><strong>80.5</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>OpenEmbed-4B</code></strong></td>
+<td style="text-align:center"><strong>4B</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>80.5</strong></td>
+<td style="text-align:center"><strong>81.6</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>WeMM-Embedding</code></td>
+<td style="text-align:center">9B</td>
+<td style="text-align:center">✗（仅权重）</td>
+<td style="text-align:center">81.8</td>
+<td style="text-align:center">83.2</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>Ovis-VL-Embedding</code></td>
+<td style="text-align:center">9B</td>
+<td style="text-align:center">✗（仅权重）</td>
+<td style="text-align:center">84.0</td>
+<td style="text-align:center">83.1</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>OpenEmbed-9B</code></strong></td>
+<td style="text-align:center"><strong>9B</strong></td>
+<td style="text-align:center"><strong>✓</strong></td>
+<td style="text-align:center"><strong>81.1</strong></td>
+<td style="text-align:center"><strong>82.4</strong></td>
+</tr>
+</tbody>
+</table>
+<p>论文自己的措辞很克制：<strong>“在 2B/4B/9B 三档上，OpenEmbed 与 WeMM-Embedding 的差距在 0.8 分以内”</strong>，并且明确承认在图像总榜上 <code>Ovis-VL-Embedding-9B</code> 更高（84.0）。它的真正卖点有两层：</p>
+<ol>
+<li><strong>同样尺寸下，把“完全开源”的上限拉到了接近“仅权重开源”的前沿水平</strong>：2B 的 OpenEmbed（79.1/80.5）和 2B 的 WeMM-Embedding（79.7/80.4）已经在同一水平线，且<strong>只比阶段 1（不蒸馏）高了 1.8/2.3 分</strong>——也就是说，光靠阶段 1 的精选数据配方，它就已经超过了此前所有完全开源的 2B/7B 模型。</li>
+<li><strong>外部基准上不偏科</strong>：DOCCI 文搜图/图搜文（2B 94.7/91.8，9B 96.4/95.1）与 ViDoRe V3（2B 56.9，9B 59.7）都超过了三家商业 API 的公开分数——但注意，<strong>它在 ViDoRe V3 上仍略低于 <code>Qwen3-VL-Embedding-8B</code>（60.4）与 <code>Nemotron 3.5 Embed 8B</code>（61.6）</strong>；在 MIEB（18 项图-文任务）上 2B 均值 63.72，也略低于 WeMM 的 64.66 和 Qwen 的 64.36，短板在组合性任务（ARO 词序、属性绑定）。</li>
+</ol>
+<blockquote>
+<p><strong>口径提醒（工程选型必看）</strong>：论文自己说明 MMEB-V2 没有验证集，所以<strong>配方是在 MMEB-V2 上开发出来的</strong>，而 ViDoRe V3 与 MIEB 是完全留出的；不同论文的基线分数有自报的、也有作者用统一 pipeline 复跑的（论文用同一套评测代码把 WeMM-Embedding 三个尺寸和 Qwen3-VL-Embedding 两个尺寸复现到了 0.07 分以内）。<strong>跨论文直接对比榜单总分是不严谨的</strong>，尤其是 MMEB-v2 和 MMEB-v3 的任务集合并不相同。</p>
+</blockquote>
+<hr>
+<h2 id="02-数据工程：把-122-个公开数据集变成一条可复现训练流">02. 数据工程：把 122 个公开数据集变成一条可复现训练流</h2>
+<p>这是整篇论文对工程团队最有复用价值的部分。它不只是“收集了很多数据”，而是设计了一套<strong>数据契约 + 采样调度 + 污染控制 + 许可清单</strong>的完整数据流水线。</p>
+<pre><code class="highlight mermaid">flowchart TD
+    subgraph Src[&quot;数据来源（122 个公开数据集）&quot;]
+        A1[&quot;MMEB-V2 官方训练划分 + 同源扩展（30）&quot;]
+        A2[&quot;补充来源：VQA/新闻/地图/地理定位（15）&quot;]
+        A3[&quot;纯文本检索（10）&quot;]
+        A4[&quot;分类：ImageNet-21k、Places365（2）&quot;]
+        A5[&quot;文档与视觉文档（21，含 17 个新增）&quot;]
+        A6[&quot;Grounding / 知识检索（6）&quot;]
+        A7[&quot;图像编辑（25）&quot;]
+        A8[&quot;网页池：DataComp-1B 合成数据（13，仅 9B 阶段 1 使用）&quot;]
+    end
+
+    Src --&gt; Schema[&quot;统一数据契约&lt;br/&gt;query / target / 可选负例 / 指令 / 溯源&quot;]
+    Schema --&gt; Policy[&quot;采样策略&lt;br/&gt;数据集级权重 + 最多 6 遍重复上限&lt;br/&gt;同家族内重新分配剩余权重&quot;]
+    Policy --&gt; Clean[&quot;污染清洗&lt;br/&gt;源 ID / 精确哈希 / 感知近重复 / 归一化文本&lt;br/&gt;剔除 5,624 条完全相同测试项&quot;]
+    Clean --&gt; Stream[&quot;训练数据流&lt;br/&gt;每步只抽 1 个数据集&lt;br/&gt;每数据集 batch 512~8,192&quot;]
+
+    Clean --&gt; Manifest[&quot;发布物：处理记录 + 来源 + 许可清单 + 排除列表&quot;]</code></pre>
+<h3 id="2-1-统一数据契约：把千奇百怪的标注变成同一种“配对”">2.1 统一数据契约：把千奇百怪的标注变成同一种“配对”</h3>
+<p>每个训练样本统一成如下结构：</p>
+<ul>
+<li><code>query</code>：图片、文本，或“图片+文本”的图文组合；</li>
+<li><code>target</code>：同上的任意组合；</li>
+<li>可选的<strong>显式负例（explicit negatives）</strong>；</li>
+<li><strong>任务指令（instruction）</strong>；</li>
+<li><strong>逐条来源溯源（provenance）</strong>。</li>
+</ul>
+<p>不同来源的转换方式各有机巧，但都围绕同一个目标——<strong>构造出“正确的配对 + 足以区分的反例”</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">来源类型</th>
+<th style="text-align:left">转换方式</th>
+<th style="text-align:left">工程直觉</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">图文描述</td>
+<td style="text-align:left">图片 ↔ 说明文字</td>
+<td style="text-align:left">最经典的跨模态对齐</td>
+</tr>
+<tr>
+<td style="text-align:left">分类数据集</td>
+<td style="text-align:left">图片 ↔ 类别标签</td>
+<td style="text-align:left">粗粒度语义锚点</td>
+</tr>
+<tr>
+<td style="text-align:left">图像编辑</td>
+<td style="text-align:left">参考图 + 编辑指令 ↔ 编辑后图，<strong>并把参考图作为显式负例</strong></td>
+<td style="text-align:left">参考图和目标图天然接近，是最难负例</td>
+</tr>
+<tr>
+<td style="text-align:left">文档问答</td>
+<td style="text-align:left">问题 ↔ 对应页面图像</td>
+<td style="text-align:left">视觉文档检索的“正样本”</td>
+</tr>
+<tr>
+<td style="text-align:left">VQA</td>
+<td style="text-align:left">图片 + 问题 ↔ 文本答案</td>
+<td style="text-align:left">多模态问答式检索</td>
+</tr>
+<tr>
+<td style="text-align:left">组合检索</td>
+<td style="text-align:left">参考图 + 修改描述 ↔ 目标图</td>
+<td style="text-align:left">对应 CIRR 等组合图像检索任务</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-2-覆盖面：109-个精选数据集-13-个网页池">2.2 覆盖面：109 个精选数据集 + 13 个网页池</h3>
+<ul>
+<li><strong>109 个精选公开数据集</strong>，合计约 <strong>5100 万条</strong> query–target 记录。其中很关键的一块是<strong>补覆盖</strong>：MMEB-V2 的 36 个图像任务里有 16 个没有官方训练集（被标为 OOD），作者从这些任务底层原始数据集的公开训练划分出发，<strong>为其中 13 个任务构造了“同源训练集”</strong>（比如 VizWiz、Visual7W-Pointing 就按 MMEB-V2 的配对规则自行构造），再辅以 GeoDE、OpenStreetView-5M、MapQA、VisualNews 等外部来源扩展域覆盖。论文如实说明：<strong>只有真正没有同源数据的 3 个任务（ImageNet-A、ImageNet-R、ObjectNet）才是严格零样本</strong>。</li>
+<li><strong>13 个网页池数据集</strong>（DataComp-1B，约 2 亿张图 → 1.47B 条记录，主要是用 Gemma 4 合成生成的检索描述与问答）。这块<strong>故意和精选混合池分开管理</strong>：0.8B/2B/4B 完全不用它（在 2B 匹配对照下没有收益），<strong>只有 9B 在阶段 1 从 33.1M 对里取了 700 万对，阶段 2 完全不用</strong>。</li>
+</ul>
+<h3 id="2-3-采样调度：让“配比”而不是“数据量”决定训练分布">2.3 采样调度：让“配比”而不是“数据量”决定训练分布</h3>
+<p>这是最值得国内团队照抄的一段设计：</p>
+<ol>
+<li><strong>每步只从一个数据集抽一个 mini-batch</strong>，数据集按配置的采样权重被抽中；</li>
+<li><strong>每个数据集最多重复 6 遍（pass cap）</strong>，超出权重的部分在同任务家族内重新分配给没到上限的数据集；</li>
+<li><strong>每个数据集配置独立的 batch size（512～8,192 对）</strong>，小数据集给小 batch，保证它也能拿到足够的梯度步数。</li>
+</ol>
+<p>论文 Figure 3 给出了很直观的对比：<strong>数据记录的体量与最终被抽中呈现（presented pairs）的份额严重不成比例</strong>。比如：</p>
+<ul>
+<li>图像编辑家族占了 5100 万条记录中的 45%，但最终 2B 阶段 1 只出现 3% 的采样份额（大的编辑语料只跑了 0.03 遍）；</li>
+<li>最小的 MMEB 子集可以跑满 6 遍；</li>
+<li>最终 2B 阶段 1 共呈现 <strong>26.1M 对</strong>（阶段 2 又呈现 <strong>9.7M 对</strong>），和 5100 万条的原始库存并不是一回事。</li>
+</ul>
+<p>反例也很能说明问题：论文附录拿一个“30 个基准数据集”的参考混合跑同样的 26.1M 对预算——因为只有 104.5 万条记录、又被 6 遍上限卡住，实际只能靠“每条约 25 次重复”硬填，效果直接差了 12 分（后面消融章节细说）。</p>
+<h3 id="2-4-防污染：一套可以直接搬进自己数据管线的“查重流水线”">2.4 防污染：一套可以直接搬进自己数据管线的“查重流水线”</h3>
+<p>训练集混进测试集，是所有检索团队最怕也最常见的隐形事故。OpenEmbed 的做法是四重匹配：</p>
+<ol>
+<li><strong>源标识符</strong>（source id）；</li>
+<li><strong>图片精确哈希</strong>；</li>
+<li><strong>感知近重复（perceptual near-duplicate）</strong>——重编码、缩放、裁剪后的图也能抓到（论文感知匹配器在 0.5~2 倍缩放上召回 &gt;0.995，2% 裁剪 0.98，手工审计 167 个命中 100% 精确）；</li>
+<li><strong>归一化文本</strong>匹配。</li>
+</ol>
+<p>然后按数据性质区分处理策略：</p>
+<ul>
+<li><strong>精选任务数据集</strong>：只剔除“完全复现测试项的精确副本”（共 5,624 条：完全相同或反转的 query–target 对、单独测试图、长 caption 等），保留“同图片但不同问题/不同任务”的记录（41,566 条）；</li>
+<li><strong>网页池、ImageNet-21k、Places365、图像编辑语料</strong>：<strong>从严</strong>，凡是被标记撞车的记录一律删除，无论问题是否相同；</li>
+<li><strong>17 个新增视觉文档数据集</strong>：在构建时就对全部 VisDoc 测试页面与查询做了过滤（0 匹配）；</li>
+<li>ViDoRe V3 上即使有 31 条法语记录共享了 25 个页面、牵连 7 个测试查询，重算后 8 数据集均值变化也最多 0.04 分。</li>
+</ul>
+<p>论文里有一个<strong>特别值得所有做评测的人细读的案例——ScienceQA</strong>：</p>
+<blockquote>
+<p>公开训练集里原样出现了 305 条 ScienceQA 测试题。OpenEmbed 把这些重复项从评测中剔除后剩 695 条干净样本：在重复的 305 条上，<code>WeMM-Embedding-2B</code> 拿到 98.0%，OpenEmbed 只有 52.8%；而在 695 条干净样本上，两者是 <strong>72.4% vs 72.1%</strong>。也就是说，<strong>所谓 14 分的“任务差距”，有 13.8 分都来自那 305 条重复题</strong>（其中 143 条在问美国州首府，WeMM 100% vs OpenEmbed 42%）。</p>
+</blockquote>
+<p>这个案例的工程含义很直白：<strong>如果你直接拿公开榜单的全量测试集评估自己的模型，很可能是在用别人的数据泄漏来惩罚自己。</strong> 做内部评测集时，查重不是可选项。</p>
+<h3 id="2-5-数据许可清单：开源≠随便商用">2.5 数据许可清单：开源≠随便商用</h3>
+<p>论文附录 L 明确列出了 109 个精选数据集的许可分布（不是法律意见）：48 个许可宽松或自有标注、14 个是第三方图片上的开放标注、<strong>21 个带非商业/仅研究/禁止再分发限制</strong>、26 个未声明协议。发布策略也分开：</p>
+<ul>
+<li>条款允许的直接分发图片；</li>
+<li>不允许的只发<strong>源 ID / URL / 裁剪框 / SHA-256 校验值</strong>，由加载器从上游拉取；</li>
+<li>来源于 NC/NS 的记录自带“仅研究使用”限制，并接受下架请求；</li>
+<li>网页池只发 image ID、URL、alt 文本、重新生成的 caption 与合成问答，<strong>不再分发网页图片</strong>。</li>
+</ul>
+<blockquote>
+<p>对企业的直接提醒：<strong>模型权重是 CC BY-NC 4.0（非商用），代码是 Apache-2.0，训练数据按数据集各自条款发布（含 NC/NS 子集）</strong>。拿来做研究、做基线复现没问题；如果要用到商业产品，请先走授权流程，或者只借鉴它的方法论和许可干净的数据子集去微调你自己有商业授权的底座。</p>
+</blockquote>
+<hr>
+<h2 id="03-模型架构与输出协议：一个-Encoder-吃八种输入格式">03. 模型架构与输出协议：一个 Encoder 吃八种输入格式</h2>
+<p>模型架构本身非常克制，没有花哨改动：</p>
+<ul>
+<li>底座：<strong>Qwen3.5</strong>（语言骨干是 Gated DeltaNet 线性注意力与全注意力交错）；</li>
+<li>输入格式：<strong>每条输入格式化为一个单独的 user turn，末尾放一个专用的 <code>&lt;embedding&gt;</code> token</strong>；</li>
+<li>向量提取：取该 <code>&lt;embedding&gt;</code> 位置的<strong>最后一层隐状态</strong>，做 L2 归一化，得到满宽向量；</li>
+<li><strong>MRL 套娃</strong>：取前 <code>d</code> 维后重新归一化即为紧凑向量，无需额外训练；论文中在阶段 1 同时监督 <code>64 / 128 / 256 / 512 / 1024 / 1536 / 2048</code> 七个宽度（等权平均），阶段 2 只算满宽；</li>
+<li>视觉 token 预算：普通图片 ≤ <strong>1024</strong> 个视觉 token，文档页面 ≤ <strong>1280</strong> 个（评测时协议上限更高，但论文实测按训练预算截断总成绩变化 &lt;0.1 分）。</li>
+</ul>
+<p><strong>同一个编码器可以处理八种检索方向</strong>：文搜文、文搜图（视觉文档页）、图搜文、图搜图、文搜“图文”、图文搜文、图文搜图（组合图像检索）、图文搜“图文”（实体检索）。</p>
+<h3 id="3-1-一个被很多团队忽略的坑：训练与推理必须“逐-token-对齐”">3.1 一个被很多团队忽略的坑：训练与推理必须“逐 token 对齐”</h3>
+<p>论文附录 A 花了很大篇幅修评测代码（基于 Qwen3-VL-Embedding 发布的 MMEB-V2 代码库），为了和训练格式完全一致，专门改了四处：</p>
+<ol>
+<li>把任务指令放到<strong>图片之后的 user turn</strong> 里（且不带结尾句号），而不是放在 system turn；</li>
+<li><strong>去掉生成提示</strong>（generation prompt），让池化用的结束 token 紧跟在输入后面；</li>
+<li>图片尺寸边界改成 WeMM-Embedding 的像素范围（65,536～8,388,608 像素，最多 8,192 视觉 token）；</li>
+<li><strong>每次前向先重置缓存的旋转位置偏移</strong>，避免纯文本 batch 继承上一个图片 batch 的偏移量——这是个很隐蔽的 bug，纯文本任务很容易被图片任务“污染”。</li>
+</ol>
+<p>同时，评测代码里还保留了候选侧的指令（文搜图、grounding 匹配都会用到）。改完之后他们才能把 <code>WeMM-Embedding</code> 三个尺寸的分数复现到 0.07 分以内。</p>
+<blockquote>
+<p><strong>工程启示</strong>：线上编码服务、离线建库任务、离线评测脚本，<strong>三者必须共用同一套输入模板</strong>；模板里的一个句号、一个 turn 位置，都足以让离线分数和线上效果对不上。</p>
+</blockquote>
+<hr>
+<h2 id="04-两阶段训练配方：对比学习铺底，解耦蒸馏精修">04. 两阶段训练配方：对比学习铺底，解耦蒸馏精修</h2>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph S1[&quot;Stage 1：对比学习（广度铺底）&quot;]
+        P1[&quot;26.1M 精选配对&lt;br/&gt;7,862 步 · 峰值 lr 3e-4&quot;]
+        L1[&quot;可训练：LLM 全线性层 LoRA r=64&lt;br/&gt;视觉塔 24 个 block LoRA r=64, α=2&quot;]
+        LOSS1[&quot;InfoNCE + 假负例屏蔽&lt;br/&gt;+ Matryoshka 七宽度&lt;br/&gt;+ 显式难负例&quot;]
+        P1 --&gt; L1 --&gt; LOSS1
+    end
+
+    subgraph S2[&quot;Stage 2：解耦知识蒸馏（精度精修）&quot;]
+        T[&quot;离线教师缓存（一次性 ~1,420 chip-hours）&lt;br/&gt;Qwen3-VL-Embedding-8B × 51 数据集&lt;br/&gt;WeMM-Embedding-9B × 24 数据集&quot;]
+        P2[&quot;9.7M 配对 · 4,753 步 × 2,048 对&lt;br/&gt;峰值 lr 1e-4&quot;]
+        L2[&quot;LLM adapter 加宽 64 → 256（zero-init 保等价）&lt;br/&gt;视觉 adapter 继续训练&quot;]
+        LOSS2[&quot;InfoNCE + λ·解耦 KL（λ=0.5, τ_t=0.02）&lt;br/&gt;4 个任务组各一个可学习温度&quot;]
+        T --&gt; LOSS2
+        P2 --&gt; L2 --&gt; LOSS2
+    end
+
+    S1 --&gt; S2
+    S2 --&gt; OUT[&quot;最终模型：0.8B / 2B / 4B / 9B&quot;]</code></pre>
+<h3 id="4-1-阶段-1：对比学习-一堆“防误伤”细节">4.1 阶段 1：对比学习 + 一堆“防误伤”细节</h3>
+<p>每个 batch 有 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>c</mi><msub><mi>t</mi><mi>i</mi></msub></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(q_i, c_{t_i})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0001em;vertical-align:-0.2501em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2501em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>，候选池 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">C</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathcal{C}_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0583em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0583em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 由 batch 内全部 target 加上该 query 的显式负例组成：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>nce</mtext></msub><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mi>log</mi><mo>⁡</mo><mfrac><mrow><mi>exp</mi><mo>⁡</mo><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mi>s</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>c</mi><msub><mi>t</mi><mi>i</mi></msub></msub><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mi>τ</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><mrow><munder><mo>∑</mo><mrow><mi>c</mi><mo>∈</mo><msub><mi mathvariant="script">C</mi><mi>i</mi></msub><mo>∖</mo><msub><mi mathvariant="script">D</mi><mi>i</mi></msub></mrow></munder><mi>exp</mi><mo>⁡</mo><mtext> ⁣</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mi>s</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo separator="true">,</mo><mi>c</mi><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mi>τ</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{nce}} = -\frac{1}{N}\sum_{i=1}^{N}\log\frac{\exp\!\big(s(q_i,c_{t_i})/\tau\big)}{\sum_{c\in\mathcal{C}_i\setminus\mathcal{D}_i}\exp\!\big(s(q_i,c)/\tau\big)}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">nce</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.106em;vertical-align:-1.2777em;"></span><span class="mord">−</span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.59em;"><span style="top:-2.26em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2253em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">c</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathcal mtight" style="margin-right:0.0583em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:-0.0583em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">∖</span><span class="mord mtight"><span class="mord mathcal mtight" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:-0.0278em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4747em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">exp</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord mathnormal">s</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">c</span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.74em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">exp</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord mathnormal">s</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2501em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2147em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>看似标准，但工程上的细节才是重点：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">细节点</th>
+<th style="text-align:left">具体做法</th>
+<th style="text-align:left">为什么重要</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>假负例屏蔽 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="script">D</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathcal{D}_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></strong></td>
+<td style="text-align:left">屏蔽与正样本相同、同 query 的其它正例、以及用 stop-gradient 模型向量算出的近重复（余弦阈值 0.96/0.97）</td>
+<td style="text-align:left">batch 内其他样本的 target 可能碰巧也匹配当前 query，不屏蔽就是拿正确答案当反例惩罚</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>显式负例不过滤</strong></td>
+<td style="text-align:left">显式负例豁免近重复过滤，必须留在分母里</td>
+<td style="text-align:left">图像编辑任务的“源图”天生和目标图高度相似，这是刻意构造的难负例</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>可学习温度</strong></td>
+<td style="text-align:left">初始 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mn>0</mn></msub><mo>=</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">\tau_0=0.05</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.05</span></span></span></span>，logit scale 上限 50</td>
+<td style="text-align:left">避免温度漂移导致的训练不稳</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>难负例来源</strong></td>
+<td style="text-align:left">8 个文档数据集每行配 1 个难负例页；4 个 VQA 集（DocVQA、InfographicsVQA、ChartQA、TextVQA）用 Qwen3-VL-Embedding-8B 挖硬负例（已排除等价答案）；其余用数据源自带负例</td>
+<td style="text-align:left">“负例质量”比“负例数量”更重要</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>LoRA 配置</strong></td>
+<td style="text-align:left">LLM 所有线性层 LoRA <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">r=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span>；视觉塔 24 个 block 上 LoRA <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">r=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span>、<strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\alpha=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>（即 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo>=</mo><mn>1</mn><mi mathvariant="normal">/</mi><mn>32</mn></mrow><annotation encoding="application/x-tex">\alpha/r=1/32</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/32</span></span></span></span>）</strong></td>
+<td style="text-align:left">视觉特征不能改得太狠（下面消融会讲）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>数据批次</strong></td>
+<td style="text-align:left">每步只来自一个数据集，batch 512~8,192</td>
+<td style="text-align:left">小数据集也能获得足够更新步数</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-2-阶段-2：解耦蒸馏（论文最值得学的方法论）">4.2 阶段 2：解耦蒸馏（论文最值得学的方法论）</h3>
+<p>先看为什么普通 KL 蒸馏在向量检索上“不够用”：</p>
+<p>标准 KL 对齐教师与学生的候选分布时，负例部分的梯度会被 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mtext>正</mtext><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(1 - p_t(\text{正}))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord text"><span class="mord cjk_fallback">正</span></span><span class="mclose">))</span></span></span></span> 这个因子压制。<strong>当老师对正确答案非常自信时，<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mn>1</mn><mo>−</mo><msub><mi>p</mi><mi>t</mi></msub></mrow><mo>≈</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">{1 - p_t} \approx 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，学生对“其他候选之间怎么排序”几乎得不到监督。</strong> 而检索恰恰最吃“把第 2 名和第 50 名区分开”的能力。</p>
+<p>论文采用<strong>解耦知识蒸馏（Decoupled KD）</strong>，把分布对齐拆成两件事分别监督：</p>
+<ol>
+<li><strong>正样本 vs 其余的二分类</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">(</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mtext> </mtext><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">(</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">b(p) = (p(t_i),\, 1 - p(t_i))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">))</span></span></span></span>；</li>
+<li><strong>负例内部的相对排序</strong>：把其余候选重新归一化后得到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>p</mi><mo>^</mo></mover><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><mi>p</mi><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">(</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat p(k) = p(k) / (1 - p(t_i))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mclose">)</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">))</span></span></span></span>，再对齐分布；</li>
+</ol>
+<p>然后用<strong>对称 KL</strong> 汇总：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>D</mi><mo stretchy="false">(</mo><mi>p</mi><mo separator="true">,</mo><msup><mi>p</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">)</mo><mo>=</mo><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">L</mi></mrow><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mi>b</mi><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo><mtext> </mtext><mi mathvariant="normal">∥</mi><mtext> </mtext><mi>b</mi><mo stretchy="false">(</mo><msup><mi>p</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo><mo>+</mo><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">L</mi></mrow><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mover accent="true"><mi>p</mi><mo>^</mo></mover><mtext> </mtext><mi mathvariant="normal">∥</mi><mtext> </mtext><msup><mover accent="true"><mi>p</mi><mo>^</mo></mover><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">D(p, p&#x27;) = \mathrm{KL}\big(b(p)\,\|\,b(p&#x27;)\big) + \mathrm{KL}\big(\hat p\,\|\,\hat p&#x27;\big)
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0519em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathrm">KL</span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord mathnormal">b</span><span class="mopen">(</span><span class="mord mathnormal">p</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∥</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">)</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathrm">KL</span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∥</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>kd</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">∣</mi><mi mathvariant="script">R</mi><mi mathvariant="normal">∣</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi mathvariant="script">R</mi></mrow></munder><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">[</mo><mi>D</mi><mo stretchy="false">(</mo><msub><mi>p</mi><mi>t</mi></msub><mo separator="true">,</mo><msub><mi>p</mi><mi>s</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mi>D</mi><mo stretchy="false">(</mo><msub><mi>p</mi><mi>s</mi></msub><mo separator="true">,</mo><msub><mi>p</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">]</mo><mo separator="true">,</mo><mspace width="2em"/><mi mathvariant="script">L</mi><mo>=</mo><msub><mi mathvariant="script">L</mi><mtext>nce</mtext></msub><mo>+</mo><mi>λ</mi><mtext> </mtext><msub><mi mathvariant="script">L</mi><mtext>kd</mtext></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{kd}} = \frac{1}{|\mathcal{R}|}\sum_{i\in\mathcal{R}}\big[D(p_t, p_s) + D(p_s, p_t)\big],\qquad \mathcal{L} = \mathcal{L}_{\text{nce}} + \lambda\,\mathcal{L}_{\text{kd}}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">kd</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.6431em;vertical-align:-1.3217em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathcal">R</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord mathcal mtight">R</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size1">[</span></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">]</span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">nce</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">kd</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">\lambda = 0.5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.5</span></span></span></span>，教师温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>τ</mi><mi>t</mi></msub><mo>=</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">\tau_t = 0.02</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.02</span></span></span></span>，并且<strong>按任务组（分类、文档、纯文本、其他）各学一个学生温度</strong>。显式负例没有教师缓存向量，所以只进 Eq.1，不进蒸馏项。</p>
+<h3 id="4-3-教师选择：更强的教师-≠-更好的老师">4.3 教师选择：更强的教师 ≠ 更好的老师</h3>
+<p>这一节是论文最有“实证科学味道”的地方：</p>
+<ul>
+<li><strong>75 个数据集参与蒸馏</strong>：24 个用 <code>WeMM-Embedding-9B</code> 当老师，51 个用 <code>Qwen3-VL-Embedding-8B</code>；其余 34 个（图像编辑、grounding、VizWiz 等）不用蒸馏。分配依据是教师在各域的准确度和学生对教师的实际增益，<strong>不是按参数大小一刀切</strong>；</li>
+<li><strong>反直觉发现</strong>：9B 教师的 MMEB-V2 综合分（81.44）高于 8B 教师（79.97），但教出来的 2B 学生反而比 8B 教师的学生低 0.5 分——差距几乎全在 ImageNet-A（52.8 vs 67.5），因为 8B 教师在 ImageNet-A 上本身比阶段 1 高 28.4 分，而 9B 教师只高 18.4 分；</li>
+<li><strong>教师偏差会被传染</strong>：8B 教师在 Country211 上把所有图都偏向预测 Costa Rica（27 次），蒸馏后学生也出现同样倾向（22 次），学生错误与教师错误重合的比例从 13% 翻倍到 26%；</li>
+<li>全量都用 9B 教师反而会掉 0.66 分（见负结果表）。</li>
+</ul>
+<blockquote>
+<p><strong>工程启示</strong>：如果团队要做蒸馏，<strong>“选教师”应当按领域、按样本做匹配</strong>，并在校准集上验证“教师比学生强多少”，而不是只挑总分最高的那个。</p>
+</blockquote>
+<h3 id="4-4-工程小技巧：Adapter-加宽怎么做到“零损失衔接”">4.4 工程小技巧：Adapter 加宽怎么做到“零损失衔接”</h3>
+<p>阶段 2 要把 LLM 的 LoRA 从 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">r=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span> 扩到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>256</mn></mrow><annotation encoding="application/x-tex">r=256</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">256</span></span></span></span>。论文的做法很干净：</p>
+<ul>
+<li>原 LoRA 的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>U</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><mi>d</mi><mo>×</mo><mi>r</mi></mrow></msup></mrow><annotation encoding="application/x-tex">U \in \mathbb{R}^{d\times r}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7224em;vertical-align:-0.0391em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">d</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span></span></span></span></span></span></span></span></span> 按列扩充新的列；<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><mi>r</mi><mo>×</mo><mi>m</mi></mrow></msup></mrow><annotation encoding="application/x-tex">V \in \mathbb{R}^{r\times m}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7224em;vertical-align:-0.0391em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7713em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7713em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight">m</span></span></span></span></span></span></span></span></span></span></span></span> 在末尾<strong>补零初始化的行</strong>；<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 同比例缩放；</li>
+<li>这样<strong>第 0 步的前向输出与阶段 1 完全等价</strong>，相当于给模型增加了容量但不破坏已学到的函数，可以无缝续训。</li>
+</ul>
+<p>这种“热插拔扩宽”在其他持续训练场景（例如先小 rank 试跑再放大）也很实用。</p>
+<hr>
+<h2 id="05-系统优化：训练吞吐也是“模型配方”的一部分">05. 系统优化：训练吞吐也是“模型配方”的一部分</h2>
+<p>论文在附录 I 用一整节讲了他们怎么把训练速度提上来。这部分的启示是：<strong>在同等算力预算下，系统优化决定了你能否把“匹配对照消融”做完。</strong> 作者做了大量控制变量实验，如果没有足够的吞吐，根本跑不起几十组消融。</p>
+<p>单个 4,096 对、2B 模型的训练 step（32 张 TPU v5p）延迟变化：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置</th>
+<th style="text-align:center">单步延迟</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">初始多机实现</td>
+<td style="text-align:center">42.5 s</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 并行宿主数据加载 + 按数据集固定形状分桶（缓存 XLA 编译）</td>
+<td style="text-align:center">10.4 s</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 暂存激活的 GradCache、自定义 Pallas kernel、设备预取</td>
+<td style="text-align:center"><strong>5.8 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>核心几个手段：</p>
+<ol>
+<li><strong>两遍 GradCache</strong>：先做一遍无梯度前向，缓存“向量级”的损失梯度，再做微批次反向传播；这样大 batch 的对比学习不会把训练内存撑爆（我们之前拆解的 <a href="/papers/2026/02/18/VLM2Vec-V2/">VLM2Vec-V2</a> 也棒过同一个思路）；</li>
+<li><strong>按数据集固定形状分桶</strong>：文档等变长输入按数据集打包成固定 shape，配合缓存好的 XLA 编译结果，避免每一步重新编译；</li>
+<li><strong>自定义 Pallas FlashAttention-2 反向 kernel</strong>：在视觉塔 LoRA 反传时，dense attention 有 6~7 倍的单 block 开销；自己写了分离 dK/dV 与 dQ 的 Pallas 反向 kernel。单张 v5p 上视觉自注意力 fwd+bwd 从 <strong>15.7 ms 降到 6.7 ms</strong>，24 个 block 都加适配后的整步从 77.7 s 降到 58.9 s（相对冻结视觉塔仍有 2.3~3.7 倍开销），且前向 loss 逐位一致、梯度相对 L2 误差与 float64 对比为 0.074 vs 0.072；</li>
+<li>9B 的视觉塔有 27 个 block、注意力头维度是 72 维，与这个 64 维头的 kernel 不匹配，所以 9B 退回 dense attention。</li>
+</ol>
+<p><strong>算力账本（TPU v5p chip-hours）</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:center">阶段 1</th>
+<th style="text-align:center">阶段 2</th>
+<th style="text-align:left">小时数（32/64 卡）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">0.8B</td>
+<td style="text-align:center">430</td>
+<td style="text-align:center">240</td>
+<td style="text-align:left">13.3 h / 7.5 h</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>2B</strong></td>
+<td style="text-align:center"><strong>780</strong></td>
+<td style="text-align:center"><strong>475</strong></td>
+<td style="text-align:left"><strong>24.3 h / 14.9 h（合计约 40 h）</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">4B</td>
+<td style="text-align:center">1,570</td>
+<td style="text-align:center">960</td>
+<td style="text-align:left">24.5 h / 15 h</td>
+</tr>
+<tr>
+<td style="text-align:left">9B</td>
+<td style="text-align:center">2,640</td>
+<td style="text-align:center">1,880</td>
+<td style="text-align:left">41 h / 29 h</td>
+</tr>
+<tr>
+<td style="text-align:left">教师向量离线缓存（一次性）</td>
+<td style="text-align:center">—</td>
+<td style="text-align:center">—</td>
+<td style="text-align:left">合计约 <strong>1,420 chip-hours</strong></td>
+</tr>
+</tbody>
+</table>
+<p>另外评测是在 8 张 RTX A5000（每模型 30~50 分钟）或 2 张 RTX A6000 上跑的。最后一行值得注意：<strong>离线教师缓存的一次性成本，差不多相当于再训一个 2B 模型</strong>，但换来的是阶段 2 训练时不跑任何教师前向，长期做多组蒸馏实验反而更省。</p>
+<hr>
+<h2 id="06-受控实验：哪些设计真的有用，哪些是白忙？">06. 受控实验：哪些设计真的有用，哪些是白忙？</h2>
+<p>论文第 5 节与附录 D/E/F/G 做了一整套<strong>单变量控制实验</strong>，并且明确用 paired standard error（配对标准误）做显著性判断，小于约 0.3 分视为噪声。这些表格对各团队做技术决策的价值甚至高于主榜成绩。</p>
+<h3 id="6-1-数据混合：同样的预算，改配方就-12-分">6.1 数据混合：同样的预算，改配方就 +12 分</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比（相同基座、相同配方、相同 26.1M 对预算）</th>
+<th style="text-align:center">图像</th>
+<th style="text-align:center">视觉文档</th>
+<th style="text-align:center">ViDoRe V3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">30 个基准数据集的参考混合</td>
+<td style="text-align:center">65.29</td>
+<td style="text-align:center">74.43</td>
+<td style="text-align:center">46.31</td>
+</tr>
+<tr>
+<td style="text-align:left">OpenEmbed 精选混合</td>
+<td style="text-align:center"><strong>77.34</strong></td>
+<td style="text-align:center"><strong>78.20</strong></td>
+<td style="text-align:center"><strong>52.80</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">差值</td>
+<td style="text-align:center"><strong>+12.05</strong></td>
+<td style="text-align:center"><strong>+3.81</strong></td>
+<td style="text-align:center"><strong>+6.52</strong></td>
+</tr>
+</tbody>
+</table>
+<p>拆开看图像那 12 分的来源：<strong>78% 来自新增同源训练集的 13 个 OOD 任务（+26.14 分）</strong>，20 个共享的分布内任务 +3.31，3 个无同源数据的零样本任务 +9.27。而且参考混合因为记录太少，每条被重复了约 25 次，在训练最后三分之一里自身还掉了 0.82 分。</p>
+<p><strong>从最终 2B 配方里拿掉这 13 个任务的同源训练集</strong>：阶段 1 图像分掉 7.36（其中那 13 个任务掉 19.0，其余 23 个只掉 0.8），阶段 2 结束后仍差 4.46。可见“<strong>数据覆盖面带来的增益，蒸馏只能补回一部分</strong>”。</p>
+<h3 id="6-2-视觉塔适配：小-alpha-的-LoRA-才是甜点">6.2 视觉塔适配：小 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 的 LoRA 才是甜点</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">对比</th>
+<th style="text-align:center">图像</th>
+<th style="text-align:center">视觉文档</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">视觉塔 LoRA − 冻结（阶段 1）</td>
+<td style="text-align:center"><strong>+1.24 (0.31)</strong></td>
+<td style="text-align:center"><strong>+0.37 (0.24)</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">视觉塔 LoRA − 冻结（阶段 2）</td>
+<td style="text-align:center"><strong>+0.68 (0.28)</strong></td>
+<td style="text-align:center"><strong>+0.34 (0.21)</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">全量微调 − LoRA（阶段 1）</td>
+<td style="text-align:center">−0.58 (0.26)</td>
+<td style="text-align:center">−0.11 (0.29)</td>
+</tr>
+</tbody>
+</table>
+<p>更细的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 扫描（8.2M 对 lean recipe，24 个视觉 block 都是 rank-64 适配器）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">视觉塔 LoRA 的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">r=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span>）</th>
+<th style="text-align:center">相对冻结视觉塔的图像分变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">\alpha=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span>（即 LLM 侧常用的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha/r=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>）</td>
+<td style="text-align:center">−0.16 (0.24)</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>16</mn></mrow><annotation encoding="application/x-tex">\alpha=16</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span></span></span></span>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo>=</mo><mn>1</mn><mi mathvariant="normal">/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">\alpha/r=1/4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/4</span></span></span></span>）</td>
+<td style="text-align:center">+0.59 (0.25)</td>
+</tr>
+<tr>
+<td style="text-align:center"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>6.4</mn></mrow><annotation encoding="application/x-tex">\alpha=6.4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">6.4</span></span></span></span>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo>=</mo><mn>1</mn><mi mathvariant="normal">/</mi><mn>10</mn></mrow><annotation encoding="application/x-tex">\alpha/r=1/10</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/10</span></span></span></span>）</td>
+<td style="text-align:center">+0.77 (0.30)</td>
+</tr>
+<tr>
+<td style="text-align:center"><strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\alpha=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo>=</mo><mn>1</mn><mi mathvariant="normal">/</mi><mn>32</mn></mrow><annotation encoding="application/x-tex">\alpha/r=1/32</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/32</span></span></span></span>）</strong></td>
+<td style="text-align:center"><strong>+0.79 (0.24)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>原因很直观：<strong>视觉特征已经高度成熟，适配时要“轻轻推”，用语言模型的尺度直接改会把视觉表征改坏</strong>。另外，互换两个模型的视觉塔权重做“无训练换塔”实验显示：换塔后两边都掉分（OpenEmbed 从 79.04 掉到 78.56，WeMM 从 79.70 掉到 79.41），说明视觉塔和语言 adapter 是<strong>协同适配</strong>的，不能随便拼接。</p>
+<h3 id="6-3-文档检索：显式负例与解耦蒸馏各管一段">6.3 文档检索：显式负例与解耦蒸馏各管一段</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶梯上的增量改动（2B 累计）</th>
+<th style="text-align:center">图像 Δ</th>
+<th style="text-align:center">视觉文档 Δ</th>
+<th style="text-align:center">ViDoRe V3 Δ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">+ 17 个文档数据集（阶段 1、2 都加）</td>
+<td style="text-align:center">+0.03</td>
+<td style="text-align:center"><strong>+3.80</strong></td>
+<td style="text-align:center">—</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 8 个文档集的显式负例页</td>
+<td style="text-align:center">+0.01</td>
+<td style="text-align:center"><strong>+0.41</strong></td>
+<td style="text-align:center"><strong>+0.49</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">+ 用解耦蒸馏替代标准 KL</td>
+<td style="text-align:center">+0.11</td>
+<td style="text-align:center"><strong>+0.60</strong></td>
+<td style="text-align:center"><strong>+1.52</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">+ 9B 教师覆盖 14 个英文文档集</td>
+<td style="text-align:center">−0.02</td>
+<td style="text-align:center">+0.66</td>
+<td style="text-align:center">−0.60（ViDoRe V3 上反而掉）</td>
+</tr>
+<tr>
+<td style="text-align:left">+ 9B 教师再覆盖 10 个集 + 任务组温度</td>
+<td style="text-align:center">+0.34</td>
+<td style="text-align:center">+0.16</td>
+<td style="text-align:center">—</td>
+</tr>
+</tbody>
+</table>
+<p>注意倒数第二行：<strong>在 MMEB-V2 视觉文档上 +0.66 的改动，在留出的 ViDoRe V3 上反而是 −0.60</strong>——这正说明了留出基准的重要性，局部最优不一定能泛化。</p>
+<h3 id="6-4-蒸馏的真实贡献：必须用“匹配对照”才能看清">6.4 蒸馏的真实贡献：必须用“匹配对照”才能看清</h3>
+<p>很多论文会把“多训了一个阶段”的收益算到新方法头上。OpenEmbed 特意做了<strong>匹配对照</strong>：让阶段 2 用完全相同的数据、步数、加宽的 adapter 和初始化，<strong>只是把蒸馏损失关掉</strong>。</p>
+<p>结果很有意思：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">相对“不蒸馏的阶段 2 对照”</th>
+<th style="text-align:center">图像增益</th>
+<th style="text-align:center">视觉文档增益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">0.8B</td>
+<td style="text-align:center">+2.58</td>
+<td style="text-align:center">+2.63</td>
+</tr>
+<tr>
+<td style="text-align:left">2B</td>
+<td style="text-align:center">+2.35</td>
+<td style="text-align:center">+2.49</td>
+</tr>
+<tr>
+<td style="text-align:left">4B</td>
+<td style="text-align:center">+2.16</td>
+<td style="text-align:center">+2.82</td>
+</tr>
+<tr>
+<td style="text-align:left">9B</td>
+<td style="text-align:center">+1.79</td>
+<td style="text-align:center">+2.58</td>
+</tr>
+</tbody>
+</table>
+<p>而那个<strong>不蒸馏的对照</strong>本身，成绩比阶段 1 还要低（图像 −0.4~−0.8，文档 0.0~−0.3）。也就是说：<strong>没有蒸馏，纯靠继续做对比学习不仅没收益，还会轻微过拟合/掉点</strong>；蒸馏才是阶段 2 的驱动力。</p>
+<p>蒸馏最大的“雪中送炭”发生在<strong>没有同源训练数据的分布外任务</strong>上：在 ImageNet-A、ImageNet-R、ObjectNet 这三个零样本任务上，蒸馏相对对照平均 <strong>+8.2~+9.4 分</strong>（其余 33 个任务只有 +1.2~+2.0）；2B 的 ImageNet-A 从“不蒸馏 47.0”直接被拉到“蒸馏 68.7”。论文的解读是：<strong>教师的相似度分布把细粒度的视觉结构关系迁移给了学生，即使没有直接监督数据。</strong></p>
+<h3 id="6-5-其他有价值的发现与“负结果”">6.5 其他有价值的发现与“负结果”</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">实验</th>
+<th style="text-align:left">结果</th>
+<th style="text-align:left">工程含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">网页池（DataComp-1B 合成语料）</td>
+<td style="text-align:left">8.2M 对预算下<strong>反而有害</strong>（去掉 +0.72）；24.6M 对时才 +0.45；阶段 2 后差异可忽略</td>
+<td style="text-align:left">合成/网页数据不是万能药，低预算时先做精选数据</td>
+</tr>
+<tr>
+<td style="text-align:left">固定对数、把 batch 从 4096 减到 2048 翻倍更新步数</td>
+<td style="text-align:left">HatefulMemes +5.0、ScienceQA +3.7</td>
+<td style="text-align:left">小数据集缺的是<strong>梯度步数</strong>，不是“喂进去多少对”</td>
+</tr>
+<tr>
+<td style="text-align:left">阶段 2 加 8,192 条历史正例队列当额外负例</td>
+<td style="text-align:left">−0.42</td>
+<td style="text-align:left">这类“负例回放”在检索场景未必有效</td>
+</tr>
+<tr>
+<td style="text-align:left">阶段 2 单步 4,096 对（原 2,048）</td>
+<td style="text-align:left">−0.26</td>
+<td style="text-align:left">更大 batch 不一定更好</td>
+</tr>
+<tr>
+<td style="text-align:left">9B 教师覆盖全部数据集</td>
+<td style="text-align:left">−0.66</td>
+<td style="text-align:left">教师要按域选</td>
+</tr>
+<tr>
+<td style="text-align:left">文档页面视觉 token 上限放开到 2,048</td>
+<td style="text-align:left">−0.08 / +0.12</td>
+<td style="text-align:left">加视觉 token 不是免费收益</td>
+</tr>
+<tr>
+<td style="text-align:left">阶段 1 把 2B 的 26.1M 对翻倍到 52.2M</td>
+<td style="text-align:left">阶段 1 −0.54，阶段 2 后 −0.05</td>
+<td style="text-align:left">精选数据下，<strong>多做一轮不如把配方做对</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-6-紧凑嵌入：64-维的性价比">6.6 紧凑嵌入：64 维的性价比</h3>
+<p>用前 64/2048 维时，2B 的图像分是 <strong>75.2</strong>，比 <code>WeMM-Embedding-2B</code> 在 64 维的 74.3 高 0.9 分、比 Qwen3-VL-2B 的 66.8 高 8.4 分，已经追平 Qwen3-VL-2B 满宽（75.0）；视觉文档在 64 维是 <strong>68.1 vs 61.2</strong>（+6.9），<strong>索引存储省 32 倍</strong>。对向量库内存敏感的团队，这个点非常值得做：<strong>低成本粗召回用 64 维，精排再用全宽向量</strong>。</p>
+<hr>
+<h2 id="07-软件工程落地：谁能用、怎么用、要避开哪些坑">07. 软件工程落地：谁能用、怎么用、要避开哪些坑</h2>
+<h3 id="7-1-三类团队怎么参考它">7.1 三类团队怎么参考它</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">你的角色</th>
+<th style="text-align:left">最值得从这篇论文带走什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>做多模态检索 / 企业 RAG 的工程团队</strong></td>
+<td style="text-align:left">推理协议（<code>&lt;embedding&gt;</code> token + 统一模板）、MRL 分级存储（64 维粗召回 + 全宽精排）、与 <code>WeMM-Embedding-Omni</code> 的选型边界、训练/推理 token-for-token 对齐</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>要训练私有领域 Embedding 的算法/数据团队</strong></td>
+<td style="text-align:left">整套可复现配方：统一 schema、采样权重 + 6 遍上限、难负例构造、假负例屏蔽、两阶段（对比 + 解耦蒸馏）、离线教师向量缓存、adapter 加宽保等价</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>做评测与数据治理的团队</strong></td>
+<td style="text-align:left">四重污染扫描（ID/哈希/感知/文本）、ScienceQA 式“剥离污染后重新打分”、held-out 基准纪律、匹配对照消融 + 配对标准误</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-2-一个可以直接参考的服务架构">7.2 一个可以直接参考的服务架构</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph Offline[&quot;离线建库&quot;]
+        Raw[&quot;PDF 页面 / 图片 / 文档截图&quot;] --&gt; Pre[&quot;统一预处理&lt;br/&gt;页图渲染 + token 预算 ≤1280&quot;]
+        Pre --&gt; EncOff[&quot;OpenEmbed 批量编码&lt;br/&gt;输出全宽向量 + 64 维前缀&quot;]
+        EncOff --&gt; Idx[&quot;向量库（Milvus / Qdrant / pgvector）&lt;br/&gt;64 维内存索引 + 磁盘全宽向量&quot;]
+    end
+
+    subgraph Online[&quot;在线查询&quot;]
+        Q[&quot;用户多模态查询&quot;] --&gt; Tpl[&quot;与训练一致的输入模板&lt;br/&gt;任务指令 + 内容 + &lt;embedding&gt;&quot;]
+        Tpl --&gt; EncOn[&quot;OpenEmbed 在线编码&quot;]
+        EncOn --&gt; S[&quot;余弦相似度检索&quot;]
+        S --&gt; Idx
+        Idx --&gt; TopK[&quot;Top-K 粗召回&quot;]
+        TopK --&gt; Rerank[&quot;（可选）重排 / 全宽精确内积&quot;]
+        Rerank --&gt; Out[&quot;返回页面/图片&quot;]
+    end</code></pre>
+<p>实际落地时几条建议：</p>
+<ol>
+<li><strong>离线与在线共用同一套模板代码</strong>，并在 CI 里加一个“模板一致性”断言测试（输入 token 化后必须与训练格式完全一致）；</li>
+<li><strong>分级存储</strong>：只把 MRL 截断后的 64~256 维放进内存 HNSW 做粗召回，Top-200 再从 SSD 读全宽向量精确重算；对亿级底库很划算；</li>
+<li><strong>混合检索</strong>：向量召回 + BM25/关键词扩展 + 可选 Cross-Encoder 重排，一般比纯向量稳；</li>
+<li><strong>先测再选</strong>：用团队自己的 100~500 条真实 query 做评测集，指标用 Hit@1 / nDCG@10，固定模板、固定分辨率预算，<strong>别相信跨论文的榜单总分</strong>；</li>
+<li><strong>合规前置</strong>：如果项目要商用，<strong>不要直接把 OpenEmbed 权重放进生产</strong>（CC BY-NC 4.0），先用它做基线、做研究、做方法论验证；或者只在许可干净（48 个 permissive 或自有标注）的数据子集上训练。</li>
+</ol>
+<h3 id="7-3-与-WeMM-Embedding-Omni-的对照：不是替代关系">7.3 与 <code>WeMM-Embedding-Omni</code> 的对照：不是替代关系</h3>
+<p>我们之前拆解过腾讯的 <a href="/papers/2026/12/17/WeMM-Embedding-Omni/">WeMM-Embedding-Omni</a>。两者发布时间只差一周，经常被拿来比较，这里给一个清楚的边界：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">维度</th>
+<th style="text-align:left">OpenEmbed</th>
+<th style="text-align:left">WeMM-Embedding-Omni-3B</th>
+<th style="text-align:left">结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">重叠能力：图像 / 视觉文档</td>
+<td style="text-align:left">2B：79.1 / 80.5；9B：81.1 / 82.4（MMEB-V2）</td>
+<td style="text-align:left">3B：78.2 / 80.8（MMEB-v3）</td>
+<td style="text-align:left"><strong>同档位水平</strong>；但评测集版本与协议不同，1 分以内应视为噪声</td>
+</tr>
+<tr>
+<td style="text-align:left">全模态能力</td>
+<td style="text-align:left">文本 + 图像 + 视觉文档，<strong>不支持音频/视频/Agent 任务</strong></td>
+<td style="text-align:left">文本、图像、视觉文档、音频、音视频、Agent 全支持</td>
+<td style="text-align:left"><strong>Omni 单向领先</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">开源/可复现</td>
+<td style="text-align:left">数据、代码、配方、教师向量全放</td>
+<td style="text-align:left">仅权重 + 代码</td>
+<td style="text-align:left"><strong>OpenEmbed 领先</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">许可</td>
+<td style="text-align:left">权重 <strong>CC BY-NC 4.0（非商用）</strong></td>
+<td style="text-align:left">权重 <strong>Apache-2.0（可商用）</strong></td>
+<td style="text-align:left"><strong>Omni 更适合商用</strong></td>
+</tr>
+<tr>
+<td style="text-align:left">部署生态</td>
+<td style="text-align:left">训练用 JAX/Flax + TPU；推理侧已支持 Sentence Transformers（transformers ≥5.15）与 vLLM pooling 服务</td>
+<td style="text-align:left">vLLM / SGLang / GGUF / FP8 齐全</td>
+<td style="text-align:left"><strong>Omni 更适合生产</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>特别提醒：在 <strong>MMEB-v3 总榜</strong>上 OpenEmbed-2B 只有 30 分左右，这不是它视觉差，而是<strong>它不支持的音频/视频/文本/Agent 任务全部按 0 分计入</strong>——这是考卷不同，不能直接比总分。</p>
+</blockquote>
+<h3 id="7-4-即使你永远不用它的权重，也可以照抄这-10-条">7.4 即使你永远不用它的权重，也可以照抄这 10 条</h3>
+<ol>
+<li><strong>统一数据 schema</strong>：<code>query / target / negatives / instruction / provenance</code>，先定契约再接数据；</li>
+<li><strong>采样权重 + 重复上限</strong>：让“配比”决定训练分布，而不是让大数据集淹没小数据集；</li>
+<li><strong>小数据集给小 batch</strong>：保证梯度步数而不是只堆数据量；</li>
+<li><strong>难负例靠构造</strong>：同文档其它页、编辑源图、强模型挖出的近似候选项；</li>
+<li><strong>假负例屏蔽 + 显式负例豁免</strong>：别把同 batch 的巧合匹配当反例惩罚；</li>
+<li><strong>蒸馏用离线缓存</strong>：教师向量提前算好，训练时零教师前向；选教师按域验证增益；</li>
+<li><strong>解耦 KL</strong>：正负二分类 + 负例内部排序分开对齐，避免强教师把负例梯度压没；</li>
+<li><strong>LoRA 加宽保等价</strong>：扩 adapter 时零初始化新增维度 + 同比缩放 α，step 0 无损衔接；</li>
+<li><strong>训练/推理模板必须逐 token 对齐</strong>，并用 CI 守住；</li>
+<li><strong>消融要用匹配对照 + 留出基准 + 配对标误</strong>，&lt;0.3 分的差异不要当真；污染扫描是基础设施不是可选项。</li>
+</ol>
+<h3 id="7-5-复现与成本心理预期">7.5 复现与成本心理预期</h3>
+<p>想完整复现 2B（从公开数据处理到两阶段训练）：2B 的官方算力是 780 + 475 ≈ 1,255 chip-hours（32 张 TPU v5p 约 40 小时），加上一次性的教师向量缓存约 1,420 chip-hours。论文没有给出 GPU 换算，但这套成本对个人/小团队并不便宜，<strong>更现实的路径是：用论文放出的统一数据 + 缓存教师向量，只做阶段 1/阶段 2 的小规模 LoRA 微调（例如 0.8B 或 2B 的领域增量训练）</strong>，或者在许可允许的自有数据上重新配比训练。对大多数国内团队而言，GradCache、固定形状分桶、离线教师缓存这些<strong>系统模式</strong>才是可以直接迁移到现有训练框架里的部分。</p>
+<hr>
+<h2 id="08-局限与批判性阅读">08. 局限与批判性阅读</h2>
+<p>论文自己在第 7 节与附录给出了不少诚实的边界，选型时需要一并考虑：</p>
+<ol>
+<li><strong>教师仍是闭源后训练</strong>：虽然两个教师模型权重是开源的（Apache-2.0），但它们的后训练数据不公开；底座 Qwen3.5 的预训练资产也不在本次开放范围内。</li>
+<li><strong>模态边界</strong>：训练只覆盖文本、图像、文档页，<strong>没有专门训练视频和音频</strong>（官方 README 说明模型虽然“接受”视频输入，但未在视频上训练，视频分数只是零样本、未进论文）；有音视频检索需求请直接看 <code>WeMM-Embedding-Omni</code>、<code>EmbeddingGemma 2</code>、<code>Qwen3-VL-Embedding</code> 等。</li>
+<li><strong>能力短板</strong>：在 MIEB 组合性任务（ARO 词序、属性绑定）上落后于 WeMM/Qwen；论文也承认 curated mixture 里<strong>没有合成文本扰动负例</strong>，这是后续可以补的方向。</li>
+<li><strong>评测口径与独立复现</strong>：MMEB-V2 没有验证集，配方是在 MMEB-V2 上开发出来的；一些基线分数是作者用自己的 pipeline 复跑或从公开结果重算的；<strong>目前还没有第三方独立复现报告</strong>。</li>
+<li><strong>许可与数据条款</strong>：权重 CC BY-NC 4.0 非商用；训练数据有 21 个 NC/研究限制子集、26 个未声明协议；网页池复现依赖上游 URL 可用性；不同上游源的重编码也会带来细微差异。</li>
+<li><strong>“完全开源”的边界</strong>：开放的是<strong>后训练</strong>材料（数据、配方、代码、权重、教师向量），不是基座预训练。</li>
+</ol>
+<hr>
+<h2 id="09-总结：给软件工程师的-5-条启示">09. 总结：给软件工程师的 5 条启示</h2>
+<ol>
+<li><strong>“开源配方”本身正在成为稀缺资产</strong>：只放权重的时代，团队只能调 prompt、换模型；像 OpenEmbed 这样把数据契约、采样权重、污染清单、教师缓存全放出来的工作，才真正让“方法论迁移”成为可能。哪怕只把它当一份“怎么训私有向量模型的说明书”，也非常值得读。</li>
+<li><strong>数据配比比数据堆量值钱得多</strong>：同样的预算、同样的模型，换一份精选混合就 +12 分；而且“<strong>把 13 个缺训练集的任务补上同源数据</strong>”就贡献了图像增益的 78%。数据工程不是脏活累活，它是模型能力的主来源。</li>
+<li><strong>蒸馏要讲方法，也要讲工程</strong>：解耦 KL 解决“强教师把负例梯度压没”的问题；离线教师缓存把昂贵的一次性成本挪出训练循环；按域选教师比用最强教师更有效。这三条都可以直接迁移到自己的蒸馏流水线。</li>
+<li><strong>训练和评测的对齐是系统问题</strong>：模板的 user turn 位置、结尾 token、图片预算、旋转位置缓存，任何一处不一致都会让线下指标失真；而污染扫描（ID/哈希/感知/文本）更是所有检索团队的基础设施。ScienceQA 那个 13.8 分的案例值得贴在每个人工评测平台上。</li>
+<li><strong>选型先看边界再看分数</strong>：OpenEmbed 是“可复现性”的胜利，不是“全模态”的胜利；权重 CC BY-NC 4.0 也决定了它更适合研究/基线/方法论借鉴，而不是直接替换商用的 <code>WeMM-Embedding-Omni-3B</code>。在重叠的图像与视觉文档能力上两者同档；要不要引入它，取决于你更看重<strong>完全开放可复现</strong>，还是<strong>全模态 + 可商用 + 生产生态</strong>。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2/" rel="tag"># 向量检索</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%A4%A7%E6%A8%A1%E5%9E%8B/" rel="tag"># 多模态大模型</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E7%9F%A5%E8%AF%86%E8%92%B8%E9%A6%8F/" rel="tag"># 知识蒸馏</a>
+              <a href="/tags/%E5%AF%B9%E6%AF%94%E5%AD%A6%E4%B9%A0/" rel="tag"># 对比学习</a>
+              <a href="/tags/%E6%95%B0%E6%8D%AE%E5%B7%A5%E7%A8%8B/" rel="tag"># 数据工程</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E7%A8%8B/" rel="tag"># 系统工程</a>
+              <a href="/tags/OpenEmbed/" rel="tag"># OpenEmbed</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/misc/2026/12/27/AIReverseEngineer/" rel="next" title="如何用 AI Agent 逆向拆解任何东西">
+                  如何用 AI Agent 逆向拆解任何东西 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">975k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">59:05</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>

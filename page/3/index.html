@@ -127,7 +127,7 @@
 
 
 <nav class="site-nav">
-  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">570</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">181</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">572</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">183</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
   </ul>
 </nav>
 
@@ -164,7 +164,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">181</span>
+          <span class="site-state-item-count">183</span>
           <span class="site-state-item-name">日志</span>
         </a>
       </div>
@@ -174,7 +174,7 @@
       </div>
       <div class="site-state-item site-state-tags">
           <a href="/tags/">
-        <span class="site-state-item-count">570</span>
+        <span class="site-state-item-count">572</span>
         <span class="site-state-item-name">标签</span></a>
       </div>
   </nav>
@@ -191,6 +191,261 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/CodecSight/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/23/CodecSight/" class="post-title-link" itemprop="url">【论文分享】向视频压缩码流“借信号”：CodecSight 如何用 I 帧/P 帧与运动矢量，把流式 VLM 多路并发吞吐拉高 3.3 倍</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 12:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T12:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>10k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>38 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>做视频监控、直播审核或无人值守巡检的团队，迟早会撞上一堵很现实的墙：<strong>明明 GPU 还闲着不少，但流式视频理解服务的并发路数，同时只能撑住 3~4 路。</strong></p>
+<p>不是公司买不起卡。真正的麻烦在于，流式 VLM（Vision-Language Model，视觉语言模型）服务有一个非常“反工程直觉”的执行模式：</p>
+<ul>
+<li>为了“有界上下文”，系统用<strong>滑动窗口</strong>看视频：每 8 秒来一个新窗口，每次把最近 40 秒（80 帧）全部重新送进模型；</li>
+<li>于是<strong>昨天已经编码过的 32 秒画面，今天又原封不动地编码了一遍</strong>；</li>
+<li>窗口内帧与帧之间高度相似（论文实测，即使间隔 8 秒，约 70% 的对应图像块余弦相似度仍在 0.75 以上），<strong>模型一遍遍地在看“几乎没变的画面”</strong>；</li>
+<li>首字延迟（TTFT）里 57%~77% 花在 LLM 的 Prefill（预填充）上，ViT 视觉编码也占 5%~12%。窗口一重叠、并发一上来，吞吐不但不涨，反而在 3~4 路时就饱和甚至下跌。</li>
+</ul>
+<p>来自<strong>新加坡南洋理工大学（NTU）、A*STAR IAIC、佐治亚理工学院</strong>的团队给出了一个非常“系统论文”的答案——<strong>CodecSight</strong>。它最妙的地方不在于发明了多复杂的剪枝算法，而在于<strong>换了一个信息源</strong>：</p>
+<blockquote>
+<p><strong>视频压缩码流早就帮你算好了“哪里动了、哪里没动、哪些帧是完整的”。我们根本不用让大模型自己再算一遍，直接把视频编解码器（Codec）的元数据当作贯穿 ViT 和 LLM 两个阶段的“共享运行时信号”就行。</strong></p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>CodecSight: Leveraging Video Codec Signals for Efficient Streaming VLM Inference</em><br>
+<strong>论文编号</strong>：arXiv:2604.06036（v1: 2026-04-07，本笔记依据 v4: 2026-09-15；最新为 v5: 2026-12-09）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2604.06036">https://arxiv.org/abs/2604.06036</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2604.06036v4">https://arxiv.org/html/2604.06036v4</a><br>
+<strong>作者团队</strong>：Yulin Zou, Wenyan Chen, Yan Chen, Anya Rajan, JooYoung Park, Shivaraman Nitin, Luo Tao, Francisco Romero, Dmitrii Ustiugov（NTU Singapore、A*STAR IAIC、Georgia Institute of Technology）<br>
+<strong>开源状态</strong>：论文正文注明“发表后开源代码”；基于 vLLM 实现，主体为 6.1K 行 Python<br>
+<strong>核心领域</strong>：Streaming Video VLM Serving、Codec Metadata、Selective Visual Encoding、KV Cache Reuse、vLLM<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>多路并发能力最高 ×3.3</strong>：在 3 个 VLM、4 个视频数据集上，可持续并发流数从 Full Compute 的 3 / 3 / 2 路提升到 10 / 9 / 6 路；</li>
+<li><strong>首字延迟平均最高 ×5.3</strong>：相对最强基线，平均 TTFT 加速 2.94×~5.28×（平均 3.55×），比 CacheBlend / VLCache 还快 1.73×~2.94×；</li>
+<li><strong>执行算力最高 -93%</strong>：New KV 体积降低 86%~90%，执行 FLOPs 降低 86%~93%；</li>
+<li><strong>质量代价可控</strong>：全任务最大质量下降 4.64 个百分点（UCF-Crime/XD-Violence 只掉 0.07~3.37 p.p.，XD-Violence 三个模型均在 0.21 p.p. 内）；运行时控制开销仅占 TTFT 的 4%~10%；</li>
+<li><strong>零训练、零离线 Profiling、跨模型通用</strong>：不改模型权重、不做数据集校准，同一套剪枝策略适配 LLaVA-OneVision、InternVL3、Qwen3-VL 三种差异很大的视觉布局，H.265 上也能直接复用（用时略降 17.9%，精度 0.865 vs 0.878）。</li>
+</ul>
+</blockquote>
+<blockquote>
+<p><strong>姊妹篇提示</strong>：同一批作者在 2026 年 12 月发表了后续工作 <strong>Pylon</strong>（arXiv:2612.14823），把“视频码流作为执行抽象”从单路流式窗口扩展到<strong>共享长视频库上的多路并发查询</strong>（关键帧切执行单元共享视觉编码、锚点 + 增量按需恢复 P/B 帧状态）。本文偏“流式滑动窗口 + 免训练剪枝/刷新”，Pylon 偏“多查询并发 + 稀疏锚点缓存 + 选择性 Prefill”，建议对照阅读：<a href="/papers/2026/12/24/Pylon/">《向视频码流的“锚点—增量”借一套执行抽象：Pylon 如何把多路长视频问答的视觉编码与 KV Prefill 省到骨头里》</a>。</p>
+</blockquote>
+<p>本文面向<strong>软件工程师 / 后端架构师 / 推理平台同学</strong>，先把论文的方法论讲成人话（看视频=读码流，码流自带“变化说明书”），再逐层拆解它到底改了 vLLM 的哪些路径、有哪些工程约束和落地坑。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/23/CodecSight/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/FinishStrong/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/papers/2026/12/23/FinishStrong/" class="post-title-link" itemprop="url">【论文分享】起点错了也别摆烂：FinishStrong 如何把“不可逆的起点损失”和“能救回来的收尾”分开算账</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-23 12:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T12:00:00+08:00">2026-12-23</time>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>11k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>41 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <p>做多阶段系统的人，对下面这一幕应该不陌生：</p>
+<blockquote>
+<p>上游模块一旦输出了错误结果，下游模块就跟着“破罐子破摔”，最终整条链路一起崩掉。<br>
+更糟的是，事后做归因时，大家只看最终指标，把上游的错和下游的补救能力混在一张报表里算总账。</p>
+</blockquote>
+<p>这篇来自<strong>武汉大学计算机学院与小红书</strong>的论文，把同样的问题放进了<strong>视频时序定位</strong>（Video Temporal Grounding）任务里，并给出了一个非常克制、工程味道很浓的解法。</p>
+<p>模型需要看一段视频、读一句查询，然后按自回归方式先写出<strong>开始时间</strong>，再写出<strong>结束时间</strong>。作者发现：模型预测结束时间普遍比开始时间差一大截；而且大量结束错误并不是“不会看视频”，而是被自己前面写错的开始时间带偏了。</p>
+<p>更关键的是，现有两种主流后训练方法都教不会模型“坏起点之后如何好好收尾”：</p>
+<ul>
+<li><strong>普通 SFT</strong>：训练时永远给模型完美的 GT 开始时间，模型没练过“自己写歪了怎么办”；</li>
+<li><strong>普通 GRPO</strong>：一条轨迹整体打分，坏起点会把“条件下已经做到最好的终点”一起拖成负分，模型学不到补救。</li>
+</ul>
+<p>论文提出两阶段后训练框架 <strong>FinishStrong</strong>：</p>
+<ol>
+<li><strong>Online-start SFT</strong>：让模型用自己生成的开始时间作为固定上下文，继续用 GT 结束时间监督终点；</li>
+<li><strong>Conditional-tree GRPO</strong>：改成 <code>4 个起点 × 每个起点 3 个终点</code> 的树形采样，起点按分支平均下游奖励评价，终点只在<strong>同一起点分支内部</strong>比较。</li>
+</ol>
+<p>结果在 TimeLens-Bench 上，FinishStrong-9B 拿到 <strong>61.7% 总体 IoU</strong>，略高于 Gemini-3.8-Flash（61.6%）和 Qwen3.8-Max（58.1%）；在“强制给定错误开始时间、只让模型预测结束时间”的共享前缀测试中，把条件结束误差相对 SFT 降低了 <strong>36.5%</strong>。更重要的是：<strong>所有复杂操作只发生在训练期，推理时仍是贪心生成一个开始时间、再生成一个结束时间，不增加任何延迟或搜索开销。</strong></p>
+<p>先给非算法背景读者一个一分钟版本：</p>
+<blockquote>
+<p>模型先写开始时间，再看着这个开始时间写结束时间。训练时总给它正确的开始时间，它就没练过“自己写错了怎么补救”；用强化学习整体打分时，又容易因为开头错了就把后面本来最好的收尾也一起罚掉。<br>
+FinishStrong 的做法就是两步：<strong>第一步，让模型拿自己写出来的（可能错的）开始时间当题面，去练结束时间，但开始时间本身仍按标准答案教；第二步，让它对同一道题试 4 个开头、每个开头接 3 个结尾，开头按“平均下游收益”评价，结尾只在同一个开头内部比谁更好。</strong> 这样“开头错了”会被批评，“但在这个坏开头下把结尾做到最好”会被单独奖励。上线时模型结构不变，仍然一次生成两个时间戳。</p>
+</blockquote>
+<blockquote>
+<p><strong>论文题目</strong>：<em>FinishStrong: Learning to End Well after Imperfect Start in Video Temporal Grounding</em><br>
+<strong>论文编号</strong>：arXiv:2611.01765v1（v1: 2026-11-01，<code>cs.CV</code>）<br>
+<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2611.01765">https://arxiv.org/abs/2611.01765</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2611.01765v1">https://arxiv.org/html/2611.01765v1</a><br>
+<strong>作者团队</strong>：Yuda Zou、Boxiang Zhou、Xin Zhou、Yibo Chen、Dejia Song、Xu Tang、Yao Hu、Yongchao Xu（武汉大学计算机学院、小红书；Yongchao Xu 为通讯作者）<br>
+<strong>开源状态</strong>：论文摘要称代码将开放，截至本笔记整理时 HTML 页面未给出正式仓库链接<br>
+<strong>核心方法</strong>：Online-start SFT（自生成起点作为固定上下文）+ Conditional-tree GRPO（<code>K=4</code> 起点 × <code>M=3</code> 终点分支内信用分配）<br>
+<strong>核心领域</strong>：视频时序定位、自回归多模态大模型、SFT、GRPO、信用分配、后训练<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>TimeLens-Bench 总体 IoU 61.7%</strong>：FinishStrong-9B 略高于 Gemini-3.8-Flash（61.6%），高于 Qwen3.8-Max（58.1%），相对 SFT / GRPO / TimeLens / Video-OPD 等直接基线高约 3.0~5.2 个百分点；</li>
+<li><strong>坏起点后的收尾能力显著增强</strong>：共享前缀测试的 12 个非零偏移平均 cIoU 达 75.80%，条件结束 MAE 从 SFT 的 7.32s 降到 4.65s，降幅约 <strong>36.5%</strong>；</li>
+<li><strong>不是单纯“本来就更强”</strong>：在完美 GT 起点下相对 SFT 的 cIoU 优势为 4.21 点，在错误起点条件下扩大到 13.02 点，额外多出 8.81 点条件恢复优势；</li>
+<li><strong>训练拓扑成本可控</strong>：<code>4×3</code> 树形采样的总生成量与标准 GRPO 同组 8 条完整轨迹大致相当，不显著增加采样开销；</li>
+<li><strong>推理零额外开销</strong>：训练期的自生成起点和树形信用分配全部不进入推理，部署仍是单次贪心生成；</li>
+<li><strong>小模型同样有效</strong>：Qwen3.5-2B 从 47.4% 提升到 55.6%，Qwen3.5-4B 从 52.3% 提升到 59.8%，其中 FinishStrong-4B 超过 TimeLens-9B（57.6%）和 Video-OPD-9B（58.7%）。</li>
+</ul>
+</blockquote>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/papers/2026/12/23/FinishStrong/#more" rel="contents">
+                阅读全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -521,233 +776,6 @@
 
 
 
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/23/JevBench/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/papers/2026/12/23/JevBench/" class="post-title-link" itemprop="url">【论文分享】专用决策模型能替代通用大模型吗？Jev 在 13 个基准、19 个 LLM 上的能力边界实测</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-23 09:00:00" itemprop="dateCreated datePublished" datetime="2026-12-23T09:00:00+08:00">2026-12-23</time>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>6.8k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>25 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>在后端系统和 AI 应用里，有大量任务其实并不需要模型“写出一段话”，而是只需要它<strong>从有限选项里选一个</strong>：文本分类、意图识别、内容审核、模型路由、字段归一化、LLM-as-a-Judge 的通过/驳回……这些任务的答案空间是封闭的，用通用大模型当然能做，但贵、慢，而且输出还需要解析和容错。</p>
-<p>于是问题来了：</p>
-<blockquote>
-<p>如果有一个<strong>专门做选择题的模型</strong>，不生成文本、直接返回选项和概率分布，它能不能在工程上替代通用 LLM？哪些任务能，哪些任务不能？</p>
-</blockquote>
-<p>这篇论文就拿 TypeSafe AI 的专用决策模型 <strong>Jev</strong> 当样本，跟 <strong>19 个通用 LLM</strong>（分前沿 / 代表 / 小模型三档）在 <strong>13 个多选题基准</strong>上做了一次系统对比，覆盖知识、推理和多语言三类任务。</p>
-<blockquote>
-<p><strong>论文题目</strong>：<em>Specialized Decision Models vs. General-Purpose LLMs: Benchmarking Jev Across Knowledge, Reasoning, and Multilingual Tasks</em><br>
-<strong>论文编号</strong>：arXiv:2610.11978（v1: 2026-10-08）<br>
-<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.11978">https://arxiv.org/abs/2610.11978</a><br>
-<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.11978">https://arxiv.org/html/2610.11978</a><br>
-<strong>作者团队</strong>：Xing Li、Qingcheng Chang、Jinzhong Ning、Changfeng Xu、Shenlong Zhang、Yijia Zhang（大连海事大学），Ling Luo、Hongfei Lin（大连理工大学）<br>
-<strong>研究对象</strong>：Jev（TypeSafe AI 的“System One”专用决策模型）<br>
-<strong>实验规模</strong>：13 个基准 × 20 个模型（Jev + 19 个 LLM），其中 169 个“模型×基准”格子有 104 个用公开分数、65 个作者自测<br>
-<strong>核心结论</strong>：知识类选择题能追平前沿 LLM，多步计算的数学应用题明显掉队</p>
-</blockquote>
-<p>先给非算法背景读者一个一分钟版本：</p>
-<blockquote>
-<p>Jev 不写“思考过程”，它拿到题目和选项后<strong>直接给每个选项打一个概率</strong>，选概率最高的那个。作者让它和 19 个通用 LLM 同台做 13 套选择题，发现：<strong>考知识、考常识的选择题，它和前沿模型打得有来有回，甚至在 MMLU-Redux 和 ARC-Challenge 上拿了全场第一</strong>；但一碰到需要列式计算的应用题就露馅——MathQA 比前沿中位数低 17.7 分，输给全部 19 个 LLM，连 7B 小模型都打不过。这说明“答案是有限选项”不等于“任务简单”，<strong>会不会一步步算，是专用决策模型和通用推理模型的分水岭</strong>。</p>
-</blockquote>
-<p>本文面向<strong>软件工程师 / 后端架构师 / AI 应用研发</strong>，先把论文的方法论讲成人话，再逐层拆解它对工程选型、路由架构和评测体系的实际意义。</p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/papers/2026/12/23/JevBench/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/22/DiffGround/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="豪豪">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Lewlh's blog">
-      <meta itemprop="description" content="豪豪的博客">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Lewlh's blog">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/papers/2026/12/22/DiffGround/" class="post-title-link" itemprop="url">【论文分享】不训练也能精准定位视频片段：零样本框架 DiffGround 如何用“动作提示 + 语义差分”让大模型交出完整时间段</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">发表于</span>
-
-      <time title="创建时间：2026-12-22 17:10:00" itemprop="dateCreated datePublished" datetime="2026-12-22T17:10:00+08:00">2026-12-22</time>
-    </span>
-
-  
-    <span class="post-meta-break"></span>
-    <span class="post-meta-item" title="本文字数">
-      <span class="post-meta-item-icon">
-        <i class="far fa-file-word"></i>
-      </span>
-      <span class="post-meta-item-text">本文字数：</span>
-      <span>7.2k</span>
-    </span>
-    <span class="post-meta-item" title="阅读时长">
-      <span class="post-meta-item-icon">
-        <i class="far fa-clock"></i>
-      </span>
-      <span class="post-meta-item-text">阅读时长 &asymp;</span>
-      <span>26 分钟</span>
-    </span>
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <p>在视频问答（VideoQA）落地时，工程师很快会碰到一个尴尬的问题：<strong>模型答对了，但它到底看的是哪一段？</strong></p>
-<p>普通 VQA 只需要输出答案；而 <strong>Video Question Grounding（VideoQG，视频问答定位）</strong> 要求模型同时给出答案对应的视频起止时间区间，例如“男孩拿杯子”发生在 <code>12.3s ~ 18.5s</code>。这相当于搜索引擎不仅给你答案，还要附上可核验的引用出处。</p>
-<p>理论上，最稳妥的办法是标注大量 <code>[开始, 结束]</code> 时间段做监督训练。但时间戳标注又贵又吵：不同标注员对“动作前后留几秒缓冲”的标准都不一样。另一条路是零样本方案，直接拿多模态大模型（MLLM）来看视频答题，可现有零样本方法大多是给 VQA 设计的，<strong>定位</strong>并不是它们的强项。</p>
-<p>来自<strong>德克萨斯大学奥斯汀分校（UT Austin）与 Amazon</strong> 的研究团队提出了 <strong>DiffGround</strong>，走了一条很“工程化”的路线：</p>
-<blockquote>
-<p><strong>不训练任何参数、不标注任何时间戳，只调用 2 次现成的大模型，靠“把问题改写成动作描述 + 用向量检索挑帧 + 把稀疏关键帧吸附回离线切好的语义动作段”，就能在零样本 VideoQG 上超过一批有监督方法。</strong></p>
-</blockquote>
-<blockquote>
-<p><strong>论文题目</strong>：<em>DiffGround: Semantic Difference-Guided Zero-Shot Video Question Grounding</em><br>
-<strong>论文编号</strong>：arXiv:2610.25570（v1: 2026-10-18，<code>cs.CV</code>）<br>
-<strong>论文链接</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.25570">https://arxiv.org/abs/2610.25570</a><br>
-<strong>HTML 全文</strong>：<a target="_blank" rel="noopener" href="https://arxiv.org/html/2610.25570v1">https://arxiv.org/html/2610.25570</a><br>
-<strong>作者团队</strong>：Cheng-Han Lee（UT Austin），Amir Salimi、Hsiang-Wei Huang、Che-Chun Su、Min Sun、Cheng-Hao Kuo（Amazon）<br>
-<strong>开源状态</strong>：论文声明计划开源，地址为 <a target="_blank" rel="noopener" href="https://github.com/steven413d/DiffGround">https://github.com/steven413d/DiffGround</a>（整理本文时未见完整代码）<br>
-<strong>核心组件</strong>：Offline Semantic Diff Segmentation、Action Cue Prediction、VLM-guided Keyframe Selection、Online Semantic Diff Refinement<br>
-<strong>核心领域</strong>：Zero-Shot Video Question Grounding、Keyframe Retrieval、Action Segmentation<br>
-<strong>核心战果</strong>：</p>
-<ul>
-<li><strong>零训练、仅 2 次 MLLM 调用</strong>：用冻结的 <code>GPT-4o</code> + <code>SigLIP2</code>，在 NExT-GQA 上 Acc@GQA 从均匀采样基线的 <strong>30.5% 提升到 35.0%</strong>，mIoP 从 38.9% 提升到 42.7%；</li>
-<li><strong>完整时间段定位明显改善</strong>：加入语义差分细化后，NExT-GQA 的 mIoU 从 <strong>19.9% 回到 25.5%</strong>（与均匀采样基线持平），STAR 的 mIoU 从 <strong>7.7% 提升到 20.1%</strong>；</li>
-<li><strong>离线预处理一次计算、多问题复用</strong>：每个视频的 SigLIP2 特征和动作分段只算一次，在线只做检索和推理；</li>
-<li><strong>综合指标超过对比的零样本与有监督方法</strong>：NExT-GQA 8 帧设置下 Acc@GQA 35.0%、STAR 4 帧设置下 Acc@GQA 33.3%，均为表内最高；</li>
-<li><strong>给出了更严格的 Acc@GQA (IoU@0.3) 指标</strong>：细化后该指标从 24.5% 提升到 32.0%，用来证明“区间撑大”确实更贴近真实动作边界。</li>
-</ul>
-</blockquote>
-<p>本文从<strong>软件开发工程师 / 后端架构师视角</strong>，拆解 DiffGround 的方法论、公式含义、伪代码实现、实验账本，并重点回答两个问题：<strong>这套方法原理到底靠不靠谱？如果想低成本验证，应该从哪一步开始？</strong></p>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/papers/2026/12/22/DiffGround/#more" rel="contents">
-                阅读全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
   <nav class="pagination">
     <a class="extend prev" rel="prev" title="上一页" aria-label="上一页" href="/page/2/"><i class="fa fa-angle-left"></i></a><a class="page-number" href="/">1</a><a class="page-number" href="/page/2/">2</a><span class="page-number current">3</span><a class="page-number" href="/page/4/">4</a><span class="space">&hellip;</span><a class="page-number" href="/page/37/">37</a><a class="extend next" rel="next" title="下一页" aria-label="下一页" href="/page/4/"><i class="fa fa-angle-right"></i></a>
   </nav>
@@ -772,14 +800,14 @@
       <i class="fa fa-chart-line"></i>
     </span>
       <span>站点总字数：</span>
-    <span title="站点总字数">948k</span>
+    <span title="站点总字数">975k</span>
   </span>
   <span class="post-meta-item">
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
       <span>站点阅读时长 &asymp;</span>
-    <span title="站点阅读时长">57:27</span>
+    <span title="站点阅读时长">59:05</span>
   </span>
 </div>
 <div class="busuanzi-count">
