@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="给一组从不同角度拍摄同一场景的照片，回答“每张照片的相机在哪、朝哪看、焦距多少、画面里每个像素对应的三维点在哪、同一个点在每张图里出现在什么位置”——这是三维视觉领域几十年来的核心问题，也是传统 SfM（Structure from Motion）+ MVS（Multi-View Stereo） 流水线要解决的问题。 但长期以来，这套流水线的工程体验非常不“软件工程”：  它由特征提取、跨图匹配、">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】把 SfM&#x2F;BA 整条流水线压进 0.2 秒前馈：从软件工程视角深度拆解 CVPR 2025 最佳论文 VGGT 的交替注意力、多任务监督与几何工程落地">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/29/VGGT/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="给一组从不同角度拍摄同一场景的照片，回答“每张照片的相机在哪、朝哪看、焦距多少、画面里每个像素对应的三维点在哪、同一个点在每张图里出现在什么位置”——这是三维视觉领域几十年来的核心问题，也是传统 SfM（Structure from Motion）+ MVS（Multi-View Stereo） 流水线要解决的问题。 但长期以来，这套流水线的工程体验非常不“软件工程”：  它由特征提取、跨图匹配、">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-29T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-29T02:00:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="3D视觉">
+<meta property="article:tag" content="3D重建">
+<meta property="article:tag" content="VGGT">
+<meta property="article:tag" content="多任务学习">
+<meta property="article:tag" content="深度估计">
+<meta property="article:tag" content="点追踪">
+<meta property="article:tag" content="相机位姿">
+<meta property="article:tag" content="系统工程">
+<meta property="article:tag" content="视频理解">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/29/VGGT/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/29/VGGT/","path":"papers/2026/12/29/VGGT/","title":"【论文分享】把 SfM/BA 整条流水线压进 0.2 秒前馈：从软件工程视角深度拆解 CVPR 2025 最佳论文 VGGT 的交替注意力、多任务监督与几何工程落地"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】把 SfM/BA 整条流水线压进 0.2 秒前馈：从软件工程视角深度拆解 CVPR 2025 最佳论文 VGGT 的交替注意力、多任务监督与几何工程落地 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">581</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">185</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E5%85%88%E7%9C%8B%E5%B7%A5%E7%A8%8B%E7%97%9B%E7%82%B9%EF%BC%9A%E4%BC%A0%E7%BB%9F-3D-%E9%87%8D%E5%BB%BA%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%88%E6%85%A2%E5%8F%88%E8%84%86%EF%BC%9F"><span class="nav-text">01. 先看工程痛点：传统 3D 重建为什么又慢又脆？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E7%BB%8F%E5%85%B8-SfM-MVS-%E6%B5%81%E6%B0%B4%E7%BA%BF"><span class="nav-text">1.1 经典 SfM + MVS 流水线</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E5%89%8D%E4%BD%9C%E4%BB%AC%E8%A7%A3%E5%86%B3%E5%88%B0%E5%93%AA%E4%B8%80%E6%AD%A5%E4%BA%86"><span class="nav-text">1.2 前作们解决到哪一步了</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E4%BB%BB%E5%8A%A1%E5%AE%9A%E4%B9%89%E4%B8%8E%E8%BE%93%E5%85%A5%E8%BE%93%E5%87%BA%E5%A5%91%E7%BA%A6%EF%BC%9A%E5%85%88%E6%8A%8A%E6%8E%A5%E5%8F%A3%E7%BA%A6%E5%AE%9A%E5%86%99%E6%B8%85%E6%A5%9A"><span class="nav-text">02. 任务定义与输入输出契约：先把接口约定写清楚</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E5%87%A0%E4%B8%AA%E5%BF%85%E9%A1%BB%E5%88%BB%E5%9C%A8%E8%84%91%E5%AD%90%E9%87%8C%E7%9A%84%E6%8E%A5%E5%8F%A3%E7%BA%A6%E5%AE%9A"><span class="nav-text">2.1 几个必须刻在脑子里的接口约定</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E5%BD%92%E4%B8%80%E5%8C%96%E5%8F%AA%E5%81%9A%E5%9C%A8-GT-%E4%B8%8A%EF%BC%8C%E4%B8%8D%E5%81%9A%E5%9C%A8%E9%A2%84%E6%B5%8B%E4%B8%8A"><span class="nav-text">2.2 归一化只做在 GT 上，不做在预测上</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E6%A8%A1%E5%9E%8B%E6%9E%B6%E6%9E%84%EF%BC%9ADINOv2-%E4%BA%A4%E6%9B%BF%E6%B3%A8%E6%84%8F%E5%8A%9B-%E5%9B%9B%E4%B8%AA%E8%BD%BB%E9%87%8F%E5%A4%B4"><span class="nav-text">03. 模型架构：DINOv2 + 交替注意力 + 四个轻量头</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E5%9B%BE%E5%83%8F-Token-%E5%8C%96%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E7%94%A8-DINOv2-%E8%80%8C%E4%B8%8D%E6%98%AF%E6%99%AE%E9%80%9A%E5%8D%B7%E7%A7%AF%E5%88%87%E5%9D%97%EF%BC%9F"><span class="nav-text">3.1 图像 Token 化：为什么用 DINOv2 而不是普通卷积切块？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%BA%A4%E6%9B%BF%E6%B3%A8%E6%84%8F%E5%8A%9B%EF%BC%88Alternating-Attention%EF%BC%89%EF%BC%9A%E6%A0%B8%E5%BF%83%E6%9E%B6%E6%9E%84%E5%88%9B%E6%96%B0"><span class="nav-text">3.2 交替注意力（Alternating-Attention）：核心架构创新</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-Camera-Head%EF%BC%9A%E7%94%A8-4-%E8%BD%AE%E8%BF%AD%E4%BB%A3%E6%8A%8A%E4%BD%8D%E5%A7%BF%E2%80%9C%E4%BF%AE%E2%80%9D%E5%87%BA%E6%9D%A5"><span class="nav-text">3.3 Camera Head：用 4 轮迭代把位姿“修”出来</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-Depth-Point-Head%EF%BC%9A%E7%BC%93%E5%AD%98%E4%B8%AD%E9%97%B4%E5%B1%82%E7%9A%84-DPT-%E7%A8%A0%E5%AF%86%E9%A2%84%E6%B5%8B"><span class="nav-text">3.4 Depth &#x2F; Point Head：缓存中间层的 DPT 稠密预测</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-5-Track-Head%EF%BC%9A%E6%8A%8A%E7%82%B9%E8%BF%BD%E8%B8%AA%E6%8E%A5%E5%88%B0%E5%87%A0%E4%BD%95%E4%B8%BB%E5%B9%B2%E4%B8%8A"><span class="nav-text">3.5 Track Head：把点追踪接到几何主干上</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E8%AE%AD%E7%BB%83%E6%96%B9%E6%B3%95%EF%BC%9A%E5%A4%9A%E4%BB%BB%E5%8A%A1%E6%8D%9F%E5%A4%B1%E3%80%81%E7%BD%AE%E4%BF%A1%E5%BA%A6%E5%AD%A6%E4%B9%A0%E4%B8%8E%E5%9D%90%E6%A0%87%E8%A7%84%E8%8C%83%E5%8C%96"><span class="nav-text">04. 训练方法：多任务损失、置信度学习与坐标规范化</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E6%80%BB%E6%8D%9F%E5%A4%B1"><span class="nav-text">4.1 总损失</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E7%9B%B8%E6%9C%BA%E6%8D%9F%E5%A4%B1"><span class="nav-text">4.2 相机损失</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E6%B7%B1%E5%BA%A6-%E7%82%B9%E5%9B%BE%E6%8D%9F%E5%A4%B1%EF%BC%9A%E8%AE%A9%E6%A8%A1%E5%9E%8B%E8%87%AA%E5%B7%B1%E5%AD%A6%E2%80%9C%E5%93%AA%E9%87%8C%E8%AF%A5%E8%87%AA%E4%BF%A1%E2%80%9D"><span class="nav-text">4.3 深度&#x2F;点图损失：让模型自己学“哪里该自信”</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E8%B7%9F%E8%B8%AA%E6%8D%9F%E5%A4%B1"><span class="nav-text">4.4 跟踪损失</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E7%9C%9F%E5%80%BC%E5%9D%90%E6%A0%87%E5%BD%92%E4%B8%80%E5%8C%96"><span class="nav-text">4.5 真值坐标归一化</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-6-%E8%AE%AD%E7%BB%83%E9%85%8D%E7%BD%AE%E4%B8%8E%E6%95%B0%E6%8D%AE"><span class="nav-text">4.6 训练配置与数据</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C%EF%BC%9A%E5%93%AA%E4%BA%9B%E6%95%B0%E5%AD%97%E6%98%AF%E7%9C%9F%E6%AD%A3%E5%80%BC%E5%BE%97%E5%B7%A5%E7%A8%8B%E8%AE%B0%E4%BD%8F%E7%9A%84%EF%BC%9F"><span class="nav-text">05. 实验结果：哪些数字是真正值得工程记住的？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E7%9B%B8%E6%9C%BA%E4%BD%8D%E5%A7%BF%EF%BC%9A%E5%89%8D%E9%A6%88-0-2-%E7%A7%92-vs-%E4%BC%98%E5%8C%96-10-%E7%A7%92"><span class="nav-text">5.1 相机位姿：前馈 0.2 秒 vs 优化 10 秒</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E8%BF%90%E8%A1%8C%E6%97%B6%E9%97%B4%E4%B8%8E%E6%98%BE%E5%AD%98%EF%BC%9A%E6%8C%89%E5%B8%A7%E6%95%B0%E9%9D%9E%E7%BA%BF%E6%80%A7%E5%A2%9E%E9%95%BF"><span class="nav-text">5.2 运行时间与显存：按帧数非线性增长</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E4%B8%8B%E6%B8%B8%E4%BB%BB%E5%8A%A1%EF%BC%9A%E5%87%A0%E4%BD%95%E7%89%B9%E5%BE%81%E7%A1%AE%E5%AE%9E%E5%8F%AF%E8%BF%81%E7%A7%BB"><span class="nav-text">5.3 下游任务：几何特征确实可迁移</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E4%BB%8E-VGGT-%E5%88%B0-2026%EF%BC%9A%E5%90%8C%E7%B1%BB%E5%9E%8B%E5%BC%80%E6%BA%90%E6%A8%A1%E5%9E%8B%E5%85%A8%E6%99%AF%E4%B8%8E%E9%80%89%E5%9E%8B"><span class="nav-text">06. 从 VGGT 到 2026：同类型开源模型全景与选型</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%85%B3%E9%94%AE%E6%A8%A1%E5%9E%8B%E8%B0%B1%E7%B3%BB"><span class="nav-text">6.1 关键模型谱系</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E9%87%8D%E7%82%B9%E5%B1%95%E5%BC%80%EF%BC%9AVGGT-%CE%A9%E3%80%81DA3%E3%80%81MapAnything"><span class="nav-text">6.2 重点展开：VGGT-Ω、DA3、MapAnything</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E6%B5%81%E5%BC%8F-%E9%95%BF%E8%A7%86%E9%A2%91-%E5%8A%A8%E6%80%81%E5%9C%BA%E6%99%AF%E5%88%86%E6%94%AF"><span class="nav-text">6.3 流式 &#x2F; 长视频 &#x2F; 动态场景分支</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-4-%E8%AE%B8%E5%8F%AF%E4%B8%8E%E9%80%89%E5%9E%8B%E6%8F%90%E9%86%92"><span class="nav-text">6.4 许可与选型提醒</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E4%BB%A3%E7%A0%81%E7%BB%93%E6%9E%84%E3%80%81%E6%9C%80%E5%B0%8F%E5%8F%AF%E8%BF%90%E8%A1%8C%E6%8E%A5%E5%85%A5%E4%B8%8E%E5%9D%90%E6%A0%87%E7%B3%BB%E6%8D%A2%E7%AE%97"><span class="nav-text">07. 代码结构、最小可运行接入与坐标系换算</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E6%9C%80%E5%B0%8F%E6%8E%A8%E7%90%86%E4%B8%8E%E8%A7%A3%E7%A0%81%E4%BB%A3%E7%A0%81"><span class="nav-text">7.1 最小推理与解码代码</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E4%BB%8E-9-%E7%BB%B4%E4%BD%8D%E5%A7%BF%E5%88%B0%E5%86%85%E5%8F%82%EF%BC%8C%E4%BB%8E%E6%B7%B1%E5%BA%A6%E5%88%B0%E4%B8%96%E7%95%8C%E7%82%B9"><span class="nav-text">7.2 从 9 维位姿到内参，从深度到世界点</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-%E7%94%A8-demo-colmap-py-%E8%B5%B0%E4%B8%80%E9%81%8D%E5%AE%8C%E6%95%B4%E7%94%9F%E4%BA%A7%E9%93%BE%E8%B7%AF"><span class="nav-text">7.3 用 demo_colmap.py 走一遍完整生产链路</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-%E5%B7%A5%E7%A8%8B%E6%8E%A5%E5%85%A5%E9%81%BF%E5%9D%91%E6%B8%85%E5%8D%95%EF%BC%88%E4%BB%A3%E7%A0%81%E5%B1%82%E9%9D%A2%EF%BC%89"><span class="nav-text">7.4 工程接入避坑清单（代码层面）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E5%87%A0%E4%BD%95%E4%BE%A7%E8%BD%A6%E6%9E%B6%E6%9E%84%E4%B8%8E%E4%BD%8E%E9%A2%84%E7%AE%97-GPU-%E6%96%B9%E6%A1%88"><span class="nav-text">08. 软件工程落地：几何侧车架构与低预算 GPU 方案</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E6%98%AF%E4%BE%A7%E8%BD%A6%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9B%BF%E6%8D%A2%E5%BA%95%E5%BA%A7"><span class="nav-text">8.1 为什么是侧车而不是替换底座</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E4%BE%A7%E8%BD%A6%E5%AD%98%E4%BB%80%E4%B9%88%EF%BC%9A%E5%8F%AF%E6%A3%80%E7%B4%A2%E7%9A%84%E7%BB%93%E6%9E%84%E5%8C%96%E5%AD%97%E6%AE%B5"><span class="nav-text">8.2 侧车存什么：可检索的结构化字段</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-GPU-%E8%B5%84%E6%BA%90%E8%B4%A6%EF%BC%9A%E4%B8%A5%E6%A0%BC%E6%88%90%E6%9C%AC%E6%8E%A7%E5%88%B6%E4%B8%8B%E6%80%8E%E4%B9%88%E8%B7%91"><span class="nav-text">8.3 GPU 资源账：严格成本控制下怎么跑</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E7%A6%BB%E7%BA%BF%E5%90%9E%E5%90%90%E4%BC%B0%E7%AE%97%E5%85%AC%E5%BC%8F"><span class="nav-text">8.4 离线吞吐估算公式</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-5-%E4%B8%A4%E4%B8%89%E5%91%A8-POC-%E8%B7%AF%E7%BA%BF"><span class="nav-text">8.5 两三周 POC 路线</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E5%B1%80%E9%99%90%E3%80%81%E5%A4%B1%E8%B4%A5%E6%A8%A1%E5%BC%8F%E4%B8%8E%E6%89%B9%E5%88%A4%E6%80%A7%E9%98%85%E8%AF%BB"><span class="nav-text">09. 局限、失败模式与批判性阅读</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#9-1-%E8%AE%BA%E6%96%87%E6%98%8E%E7%A1%AE%E6%89%BF%E8%AE%A4%E7%9A%84%E5%B1%80%E9%99%90"><span class="nav-text">9.1 论文明确承认的局限</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-2-%E5%B7%A5%E7%A8%8B%E4%B8%8A%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E8%A7%86%E7%9A%84%E9%9A%90%E6%80%A7%E9%99%90%E5%88%B6"><span class="nav-text">9.2 工程上容易被忽视的隐性限制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#9-3-%E5%92%8C%E5%85%B6%E4%BB%96%E5%B7%A5%E4%BD%9C%E7%9A%84%E8%BE%B9%E7%95%8C"><span class="nav-text">9.3 和其他工作的边界</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E6%80%BB%E7%BB%93%EF%BC%9A%E7%BB%99%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%9A%84-5-%E6%9D%A1%E5%90%AF%E7%A4%BA"><span class="nav-text">10. 总结：给软件工程师的 5 条启示</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">185</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">581</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/29/VGGT/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】把 SfM&#x2F;BA 整条流水线压进 0.2 秒前馈：从软件工程视角深度拆解 CVPR 2025 最佳论文 VGGT 的交替注意力、多任务监督与几何工程落地 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】把 SfM/BA 整条流水线压进 0.2 秒前馈：从软件工程视角深度拆解 CVPR 2025 最佳论文 VGGT 的交替注意力、多任务监督与几何工程落地
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-29 10:00:00" itemprop="dateCreated datePublished" datetime="2026-12-29T10:00:00+08:00">2026-12-29</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>13k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>48 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>给一组从不同角度拍摄同一场景的照片，回答“每张照片的相机在哪、朝哪看、焦距多少、画面里每个像素对应的三维点在哪、同一个点在每张图里出现在什么位置”——这是三维视觉领域几十年来的核心问题，也是传统 <strong>SfM（Structure from Motion）+ MVS（Multi-View Stereo）</strong> 流水线要解决的问题。</p>
+<p>但长期以来，这套流水线的工程体验非常不“软件工程”：</p>
+<ul>
+<li>它由特征提取、跨图匹配、几何验证、三角化、增量重建、Bundle Adjustment（BA）、稠密重建等一长串步骤组成；</li>
+<li>每一步都有大量手工阈值和失败模式，重复纹理、弱纹理、无重叠视角、光照变化、运动模糊都可能让整条链路断掉；</li>
+<li>跑一张场景动辄十几秒到几分钟，线上实时服务几乎无从谈起；</li>
+<li>相机位姿、深度、点云、点追踪是不同子系统，团队要维护多套模型和胶水代码。</li>
+</ul>
+<p>2025 年 3 月，牛津大学 VGG 与 Meta AI 联合发表的 <strong>VGGT（Visual Geometry Grounded Transformer）</strong> 给出了一个非常有冲击力的答案：<strong>用一个 1.2B 参数的大 Transformer，把 1 张到数百张图像直接前馈映射成相机参数、深度图、点图和跟踪特征，推理耗时压到 0.2 秒级，而且不做任何后处理优化就能超过不少需要慢慢迭代优化的传统方法。</strong> 这篇论文拿到了 <strong>CVPR 2025 最佳论文（Best Paper）</strong>。</p>
+<p>如果你之前读过本栏目的 <a href="/papers/2026/12/28/CoTracker3/">CoTracker3 点追踪拆解</a>、<a href="/papers/2026/12/21/CameraBench/">CameraBench 运镜基准拆解</a> 或 <a href="/papers/2026/12/21/CameraVLM/">CameraVLM 相机运动理解拆解</a>，VGGT 正好是它们共同的“上游几何底座”之一：CoTracker3 与 VGGT 同属牛津 VGG / Meta AI 的研究脉络，VGGT 的跟踪头直接借鉴 CoTracker2；CameraVLM 的相机头是 VGGT 风格的四轮迭代精炼结构；CameraBench 与 2026 年多篇视频运镜论文也把 VGGT 类前馈几何模型作为关键对照或教师模型。</p>
+<blockquote>
+<p><strong>论文题目</strong>：《VGGT: Visual Geometry Grounded Transformer》<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2503.11651" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2503.11651</a><br>
+<strong>HTML 全文</strong>：<a target="_blank" href="https://arxiv.org/html/2503.11651v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2503.11651v1</a><br>
+<strong>项目主页</strong>：<a target="_blank" href="https://vgg-t.github.io/" rel="external nofollow noreferrer noopener">https://vgg-t.github.io/</a><br>
+<strong>开源代码</strong>：<a target="_blank" href="https://github.com/facebookresearch/vggt" rel="external nofollow noreferrer noopener">https://github.com/facebookresearch/vggt</a><br>
+<strong>作者团队</strong>：Jianyuan Wang、Minghao Chen、Nikita Karaev、Andrea Vedaldi、Christian Rupprecht、David Novotny（牛津大学 Visual Geometry Group、Meta AI）<br>
+<strong>会议信息</strong>：arXiv 2025-03-14；CVPR 2025 Best Paper<br>
+<strong>核心方法</strong>：DINOv2 图像 Token 化 + 帧内/全局交替自注意力 Transformer + 多任务预测头（相机、深度、点图、跟踪）+ 多任务弱监督训练<br>
+<strong>核心战果</strong>：</p>
+<ul>
+<li><strong>多视角一次前馈</strong>：1 张、几张到数百张图统一处理，单次前向输出相机内外参、深度、点图、跟踪特征；</li>
+<li><strong>速度与精度</strong>：Re10K/CO3Dv2 相机位姿 AUC@30 达到 <strong>85.3 / 88.2</strong>，约 <strong>0.2 秒</strong>；再接一步 BA 可提升到 <strong>93.5 / 91.8</strong>（约 1.8 秒），显著快于 COLMAP、DUSt3R、MASt3R、VGGSfM v2 等；</li>
+<li><strong>最难摄影测量基准 IMC</strong>：前馈 71.26、加 BA 后 84.91（AUC@10），高于 VGGSfM v2 的 76.82，且前馈仅 0.2 秒；</li>
+<li><strong>下游通用骨干</strong>：替换 CoTracker2 的特征主干后，TAP-Vid RGB-S 的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>δ</mi><mtext>avg</mtext><mtext>vis</mtext></msubsup></mrow><annotation encoding="application/x-tex">\delta_{\text{avg}}^{\text{vis}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2136em;vertical-align:-0.3831em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0379em;">δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8305em;"><span style="top:-2.453em;margin-left:-0.0379em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">avg</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">vis</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3831em;"><span></span></span></span></span></span></span></span></span></span> 从 78.9 提到 84.0；微调做新视角合成，在不知道输入相机参数、只用 20% 训练数据的条件下达到 30.41 PSNR，接近已知相机参数、全量数据的 LVSM（31.71）；</li>
+<li><strong>架构极简</strong>：除交替注意力外几乎没有 3D 专用归纳偏置，靠海量 3D 标注数据把几何能力学出来。</li>
+</ul>
+</blockquote>
+<span id="more"></span>
+<hr>
+<h2 id="01-先看工程痛点：传统-3D-重建为什么又慢又脆？">01. 先看工程痛点：传统 3D 重建为什么又慢又脆？</h2>
+<p>在写代码之前，先理解 VGGT 要替代的敌人是谁。</p>
+<h3 id="1-1-经典-SfM-MVS-流水线">1.1 经典 SfM + MVS 流水线</h3>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;输入 N 张图像&quot;] --&gt; B[&quot;特征提取&lt;br/&gt;SIFT / SuperPoint / ALIKED&quot;]
+    B --&gt; C[&quot;跨图特征匹配&lt;br/&gt;SuperGlue / LightGlue / LoFTR&quot;]
+    C --&gt; D[&quot;几何验证&lt;br/&gt;RANSAC / 对极几何&quot;]
+    D --&gt; E[&quot;增量或全局 SfM&lt;br/&gt;三角化 + 相机位姿&quot;]
+    E --&gt; F[&quot;Bundle Adjustment&lt;br/&gt;非线性最小二乘优化&quot;]
+    F --&gt; G[&quot;MVS 稠密重建&lt;br/&gt;逐像素深度&quot;]
+    G --&gt; H[&quot;点云 / 网格 / 纹理&quot;]</code></pre>
+<p>这条流水线每增加一个环节，就多一份运维、阈值和失败面：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">环节</th>
+<th style="text-align:left">典型失败场景</th>
+<th style="text-align:left">工程后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">特征提取与匹配</td>
+<td style="text-align:left">弱纹理墙面、重复窗户、镜面反射、低光、运动模糊</td>
+<td style="text-align:left">匹配点稀疏或错配，后续全崩</td>
+</tr>
+<tr>
+<td style="text-align:left">几何验证</td>
+<td style="text-align:left">动态物体、遮挡、跨视角变化大</td>
+<td style="text-align:left">外点过滤失效，位姿抖动</td>
+</tr>
+<tr>
+<td style="text-align:left">初始化与增量重建</td>
+<td style="text-align:left">两两视角重叠不足、纯旋转、基线太小</td>
+<td style="text-align:left">无法三角化或漂移</td>
+</tr>
+<tr>
+<td style="text-align:left">Bundle Adjustment</td>
+<td style="text-align:left">大规模场景、非线性、初值差</td>
+<td style="text-align:left">耗时长、内存大、可能陷入局部最优</td>
+</tr>
+<tr>
+<td style="text-align:left">MVS 稠密</td>
+<td style="text-align:left">反光、透明、无纹理</td>
+<td style="text-align:left">深度空洞、点云噪声</td>
+</tr>
+<tr>
+<td style="text-align:left">多任务集成</td>
+<td style="text-align:left">位姿、深度、跟踪各自一套模型</td>
+<td style="text-align:left">服务链路长、版本难对齐</td>
+</tr>
+</tbody>
+</table>
+<h3 id="1-2-前作们解决到哪一步了">1.2 前作们解决到哪一步了</h3>
+<ul>
+<li><strong>COLMAP</strong>：经典增量 SfM + MVS 的事实标准，精度稳但慢、步骤多，对光照和纹理变化敏感。</li>
+<li><strong>DUSt3R（2024）</strong>：第一次把两图无位姿重建做成前馈网络，直接回归成对点图（point map），不再做特征匹配；但它<strong>一次只能处理两张图</strong>，多图要靠额外的全局对齐优化把成对结果拼起来，显存和耗时随场景增长。</li>
+<li><strong>MASt3R（2024）</strong>：在 DUSt3R 基础上增加稠密匹配头，提升了匹配与度量尺度能力，但仍然受限于两两输入 + 后处理对齐。</li>
+<li><strong>VGGSfM（2024）</strong>：把 SfM 做成端到端可微框架，在摄影测量场景超过传统方法，但测试时依然需要可微 BA 等迭代优化。</li>
+</ul>
+<p>VGGT 的思路更激进：<strong>既然大模型已经证明“标准 Transformer + 大规模数据 + 最小归纳偏置”能解决语言和 2D 视觉问题，为什么 3D 重建不行？</strong> 于是它把整个 SfM/MVS 流程压成一个函数：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    A[&quot;输入 N 张图像&quot;] --&gt; B[&quot;VGGT&lt;br/&gt;单次前向 ~0.2s&quot;]
+    B --&gt; C[&quot;相机内外参&quot;]
+    B --&gt; D[&quot;深度图 + 置信度&quot;]
+    B --&gt; E[&quot;点图 + 置信度&quot;]
+    B --&gt; F[&quot;跟踪特征&quot;]
+    C &amp; D --&gt; G[&quot;可选：反投影成 3D 点云&quot;]
+    C &amp; D &amp; F --&gt; H[&quot;可选：BA 精化 / 导出 COLMAP / 接入 Gaussian Splatting&quot;]</code></pre>
+<p>论文的三大贡献可以概括为：</p>
+<ol>
+<li><strong>一个前馈 Transformer</strong>，支持 1 张、几张、甚至数百张图，秒级预测全部关键 3D 属性；</li>
+<li><strong>无需后处理的预测质量</strong>同时超过/持平大量需要慢速优化后处理的 SOTA 方法；</li>
+<li><strong>可直接作为预训练几何骨干</strong>，迁移到点跟踪、新视角合成等下游任务；再接 BA 可进一步刷新 SOTA。</li>
+</ol>
+<hr>
+<h2 id="02-任务定义与输入输出契约：先把接口约定写清楚">02. 任务定义与输入输出契约：先把接口约定写清楚</h2>
+<p>VGGT 的形式化定义非常简洁。输入是 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 张同一场景的 RGB 图像：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>I</mi><mi>i</mi></msub><msubsup><mo stretchy="false">)</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></msubsup><mo separator="true">,</mo><mspace width="2em"/><msub><mi>I</mi><mi>i</mi></msub><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mrow><mn>3</mn><mo>×</mo><mi>H</mi><mo>×</mo><mi>W</mi></mrow></msup></mrow><annotation encoding="application/x-tex">(I_i)_{i=1}^{N}, \qquad I_i \in \mathbb{R}^{3 \times H \times W}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1413em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0785em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0785em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8913em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">3</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight" style="margin-right:0.0813em;">H</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight" style="margin-right:0.1389em;">W</span></span></span></span></span></span></span></span></span></span></span></span></span></p>
+<p>输出是每帧对应的一组 3D 标注：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>f</mi><mrow><mo fence="true">(</mo><mo stretchy="false">(</mo><msub><mi>I</mi><mi>i</mi></msub><msubsup><mo stretchy="false">)</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></msubsup><mo fence="true">)</mo></mrow><mo>=</mo><msubsup><mrow><mo fence="true">(</mo><msub><mi mathvariant="bold">g</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>D</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>P</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>T</mi><mi>i</mi></msub><mo fence="true">)</mo></mrow><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></msubsup></mrow><annotation encoding="application/x-tex">f\left((I_i)_{i=1}^{N}\right) = \left(\mathbf{g}_i, D_i, P_i, T_i\right)_{i=1}^{N}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2413em;vertical-align:-0.35em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size1">(</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0785em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size1">)</span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2809em;vertical-align:-0.2997em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;">)</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9812em;"><span style="top:-2.4003em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输出</th>
+<th style="text-align:left">定义与形状</th>
+<th style="text-align:left">直观含义</th>
+<th style="text-align:left">工程用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold">g</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathbf{g}_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">相机参数，9 维：四元数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">q</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">\mathbf{q}\in\mathbb{R}^4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7335em;vertical-align:-0.1944em;"></span><span class="mord mathbf">q</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span> + 平移 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">t</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mn>3</mn></msup></mrow><annotation encoding="application/x-tex">\mathbf{t}\in\mathbb{R}^3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.674em;vertical-align:-0.0391em;"></span><span class="mord mathbf">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span></span></span></span></span></span></span></span> + 视场 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">f</mi><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mathbf{f}\in\mathbb{R}^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7335em;vertical-align:-0.0391em;"></span><span class="mord mathbf" style="margin-right:0.109em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> 帧的位姿与镜头视场</td>
+<td style="text-align:left">渲染、测量、BA、高斯溅射初始化</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">D_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">深度图 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>×</mo><mi>W</mi></mrow><annotation encoding="application/x-tex">H\times W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span></td>
+<td style="text-align:left">每像素沿相机光轴到场景的深度</td>
+<td style="text-align:left">稠密重建、遮挡判断、深度筛选</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">P_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">点图 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mi>H</mi><mo>×</mo><mi>W</mi></mrow><annotation encoding="application/x-tex">3\times H\times W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span></td>
+<td style="text-align:left">每像素对应的 3D 场景点</td>
+<td style="text-align:left">点云、几何一致性、下游重建</td>
+</tr>
+<tr>
+<td style="text-align:left"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">T_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td style="text-align:left">跟踪特征 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>×</mo><mi>H</mi><mo>×</mo><mi>W</mi></mrow><annotation encoding="application/x-tex">C\times H\times W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span></td>
+<td style="text-align:left">供跟踪模块使用的稠密特征</td>
+<td style="text-align:left">点对应、视频跟踪、动态分析</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-1-几个必须刻在脑子里的接口约定">2.1 几个必须刻在脑子里的接口约定</h3>
+<p>这些约定如果搞错，后面的坐标变换、渲染和度量会全部歪掉：</p>
+<ol>
+<li>
+<p><strong>主点固定在图像中心</strong>：内参只预测视场角 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">f</mi></mrow><annotation encoding="application/x-tex">\mathbf{f}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathbf" style="margin-right:0.109em;">f</span></span></span></span>（水平/垂直 FOV），主点假设为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>W</mi><mi mathvariant="normal">/</mi><mn>2</mn><mo separator="true">,</mo><mi>H</mi><mi mathvariant="normal">/</mi><mn>2</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(W/2, H/2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mord">/2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mord">/2</span><span class="mclose">)</span></span></span></span>，与常见 SfM 框架一致，不预测镜头径向畸变。</p>
+</li>
+<li>
+<p><strong>第一张图就是世界坐标系</strong>：所有相机、点图、深度都以第 1 个相机为参考系，第一帧相机外参被强制为单位位姿（四元数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,0,0,1]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">]</span></span></span></span>、平移 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,0,0]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mclose">]</span></span></span></span>）。除第一帧外，其余帧输入顺序是置换等变的；也就是说，<strong>顺序不是完全无关，第一张图必须是参考帧</strong>。</p>
+</li>
+<li>
+<p><strong>点图是“视点不变”的</strong>：这里容易误解，点图 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">P_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 不是第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> 个相机坐标系里的点，而是统一表达在第 1 个相机坐标系（世界系）中的 3D 点；不同帧观测到的同一 3D 点应该落在同一个坐标上。</p>
+</li>
+<li>
+<p><strong>尺度是规范尺度，不是物理米制</strong>：训练时把 GT 以第一相机为原点、用所有 3D 点到原点的平均欧氏距离作为尺度归一化，并同步归一化相机平移、点图和深度；网络输出的是这个规范尺度下的结果。需要真实米制尺度要另做标定，或者选用 MapAnything / DA3-Metric 这类 metric 模型。</p>
+</li>
+<li>
+<p><strong>OpenCV 相机坐标系</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span> 向右、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">y</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span></span></span> 向下、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> 向前；代码里的 <code>extrinsics</code> 是 camera-from-world（世界到相机）的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">3\times4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span> 矩阵。</p>
+</li>
+<li>
+<p><strong>过完备预测（Over-complete Predictions）</strong>：这些输出在数学上并不独立——从点图 + 相机可以解 PnP 反推位姿，从点图 + 相机也能算出深度。但论文<strong>故意让网络显式预测所有量</strong>，因为多任务监督会互相促进。消融实验（ETH3D 点图 Overall↓）显示：</p>
+<ul>
+<li>同时监督相机、深度、跟踪：<strong>0.709</strong></li>
+<li>去掉相机损失：0.834（明显变差）</li>
+<li>去掉深度损失：0.727</li>
+<li>去掉跟踪损失：0.790</li>
+</ul>
+<p>而且推理时有一个很实用的小技巧：<strong>用独立预测的深度图 + 相机参数反投影得到 3D 点，比直接用点图分支更准</strong>。点图分支在训练时承担“辅助监督/几何正则”的角色，推理时不一定非用不可。</p>
+</li>
+</ol>
+<h3 id="2-2-归一化只做在-GT-上，不做在预测上">2.2 归一化只做在 GT 上，不做在预测上</h3>
+<p>DUSt3R 等前作通常也会把网络预测归一化一下，但 VGGT 的消融发现：<strong>只对 GT 做规范化、让网络自己学着输出这个规范尺度，反而更稳、效果更好</strong>。这相当于把“尺度选择”也变成一个可学习的任务，减少训练期的不稳定。对工程师的启示是：<strong>数据规范和网络输出契约应当在设计阶段就定死，而不是推理时临时归一化</strong>。</p>
+<hr>
+<h2 id="03-模型架构：DINOv2-交替注意力-四个轻量头">03. 模型架构：DINOv2 + 交替注意力 + 四个轻量头</h2>
+<p>VGGT 的架构图（论文 Figure 2）可以用下面这张工程化的数据流概括：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    I[&quot;N 张 RGB 图像&lt;br/&gt;(最长边 518，14 的倍数)&quot;] --&gt; PE[&quot;DINOv2 ViT-L/14 Patchify&lt;br/&gt;每帧 37x37 = 1369 个图像 Token&lt;br/&gt;每 Token 1024 维&quot;]
+    PE --&gt; TOK[&quot;每帧 Token 序列&lt;br/&gt;[Camera Token(1) + Register Token(4) + 图像 Token(1369)]&quot;]
+    TOK --&gt; AA[&quot;24 组 Alternating-Attention Block&lt;br/&gt;每组 = 1 层 Frame-wise Self-Attn + 1 层 Global Self-Attn&lt;br/&gt;共 48 层注意力，16 头，2D RoPE + QK-Norm + LayerScale&quot;]
+    AA --&gt; CH[&quot;Camera Head&lt;br/&gt;取 Camera Token，4 轮迭代精炼&lt;br/&gt;输出 9 维位姿&quot;]
+    AA --&gt; DH[&quot;Depth DPT Head&lt;br/&gt;取第 4/11/17/23 层特征，多尺度融合&lt;br/&gt;输出深度 + 置信度&quot;]
+    AA --&gt; PH[&quot;Point DPT Head&lt;br/&gt;同上，输出点图 + 置信度&quot;]
+    AA --&gt; TH[&quot;Track Head&lt;br/&gt;轻量 DPT 特征图 + CoTracker2 风格相关/迭代&lt;br/&gt;输出查询点轨迹 + 可见性 + 置信度&quot;]</code></pre>
+<h3 id="3-1-图像-Token-化：为什么用-DINOv2-而不是普通卷积切块？">3.1 图像 Token 化：为什么用 DINOv2 而不是普通卷积切块？</h3>
+<p>每张输入图先由自监督预训练好的 <strong>DINOv2 ViT-L/14（带 registers）</strong> 切成 patch token。按默认 518 分辨率计算：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>518</mn><mi mathvariant="normal">/</mi><mn>14</mn><mo>=</mo><mn>37</mn><mo separator="true">,</mo><mspace width="2em"/><mn>37</mn><mo>×</mo><mn>37</mn><mo>=</mo><mn>1369</mn><mtext> token/帧</mtext></mrow><annotation encoding="application/x-tex">518 / 14 = 37, \qquad 37 \times 37 = 1369 \text{ token/帧}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">518/14</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">37</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">37</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">37</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1369</span><span class="mord text"><span class="mord"> token/</span><span class="mord cjk_fallback">帧</span></span></span></span></span></span></p>
+<p>论文也试过普通的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>14</mn><mo>×</mo><mn>14</mn></mrow><annotation encoding="application/x-tex">14\times14</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">14</span></span></span></span> 卷积直接 patchify，结论是：<strong>DINOv2 的预训练特征效果更好、训练更稳定，对学习率/动量等超参更不敏感</strong>。因此代码默认 <code>patch_embed=&quot;dinov2_vitl14_reg&quot;</code>。</p>
+<p>每帧在图像 Token 前面额外拼接：</p>
+<ul>
+<li><strong>1 个 Camera Token</strong>：专门用于汇聚相机位姿信息，最后由 Camera Head 解码；</li>
+<li><strong>4 个 Register Token</strong>：来自 ViT “Vision Transformers Need Registers” 的寄存器技巧，用来吸收全局信息、稳定注意力表达，输出时丢弃。</li>
+</ul>
+<p>一个很有意思且影响接口设计的细节：<strong>第一帧与其余帧使用两套不同的可学习 Camera/Register Token</strong>（首帧一套、其他帧一套）。这让 Transformer 能识别“谁是参考帧”，从而把第 1 帧相机作为世界坐标系原点。代码里 <code>camera_token</code> 与 <code>register_token</code> 都是形状 <code>(1, 2, 1, C)</code> / <code>(1, 2, 4, C)</code> 的参数，第 0 份给首帧，第 1 份给其余帧。</p>
+<h3 id="3-2-交替注意力（Alternating-Attention）：核心架构创新">3.2 交替注意力（Alternating-Attention）：核心架构创新</h3>
+<p>标准 ViT 只有帧内注意力，无法跨图通信；把所有帧的 Token 拼在一起做全局注意力，又会面临计算与显存爆炸。VGGT 的方案是：</p>
+<ul>
+<li><strong>Frame-wise self-attention</strong>：每帧的 1374 个 Token 内部互相看，理解单张图的局部内容与相机/寄存器 Token 的对应关系；</li>
+<li><strong>Global self-attention</strong>：所有帧的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>×</mo><mn>1374</mn></mrow><annotation encoding="application/x-tex">N \times 1374</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1374</span></span></span></span> 个 Token 一起互相看，完成跨视角对应与全局一致性；</li>
+<li>二者<strong>交替堆叠</strong>，默认 24 组，每组一帧内层 + 一全局层；总共 24 个 block，每个 block 包含两种注意力层，等价于 48 层注意力。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">24 组 Block：</span><br><span class="line">  [Frame-wise Self-Attention] -&gt; [Global Self-Attention]</span><br><span class="line">  [Frame-wise Self-Attention] -&gt; [Global Self-Attention]</span><br><span class="line">  ... 重复 24 次</span><br></pre></td></tr></table></figure>
+<p>论文的消融（ETH3D Overall↓，越低越好）非常直接：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">主干方案</th>
+<th style="text-align:right">ETH3D Overall↓</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Cross-Attention 方案</td>
+<td style="text-align:right">1.061</td>
+</tr>
+<tr>
+<td style="text-align:left">仅 Global Self-Attention</td>
+<td style="text-align:right">0.827</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Alternating-Attention</strong></td>
+<td style="text-align:right"><strong>0.709</strong></td>
+</tr>
+</tbody>
+</table>
+<p>为什么交替比纯全局更好？工程直觉是：</p>
+<ol>
+<li><strong>计算与显存</strong>：全局注意力的复杂度随帧数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 增长，做一半层数就省一半成本；论文消融里 cross-attention 随帧数增加运行时增长更猛。</li>
+<li><strong>表达分工</strong>：帧内注意力负责把单帧内部结构整理清楚、完成特殊 Token 与图像 Token 的匹配，全局注意力负责跨帧匹配；交替执行让两种信息流互相校准。</li>
+<li><strong>更稳定</strong>：作者提到 cross-attention 方案在多数探索实验中都不如纯 self-attention。</li>
+</ol>
+<p>其他训练稳定化零件：</p>
+<ul>
+<li><strong>2D RoPE 旋转位置编码</strong>：给图像 patch 提供二维坐标；特殊 Token（Camera/Register）位置编码置 0；</li>
+<li><strong>QK-Norm</strong>：对 Query/Key 做归一化，防止注意力熵坍缩；</li>
+<li><strong>LayerScale</strong>：初始值 0.01，适合深层网络稳定训练；</li>
+<li><strong>梯度检查点（gradient checkpointing）</strong>、bfloat16 训练，均为了显存。</li>
+</ul>
+<p>默认配置：<strong>24 组注意力、特征维度 1024、16 个注意力头、约 1.2B 参数</strong>。</p>
+<h3 id="3-3-Camera-Head：用-4-轮迭代把位姿“修”出来">3.3 Camera Head：用 4 轮迭代把位姿“修”出来</h3>
+<p>Camera Head 只使用每帧的 Camera Token（输出形状 <code>[B, S, C]</code>），采用类似 DiT/AdaIN 的<strong>迭代精炼</strong>结构：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">输入：最后一层输出的 Camera Token t_cam（[B, S, C]）</span><br><span class="line">      LayerNorm 后作为初始 pose token</span><br><span class="line"></span><br><span class="line">for iteration in 1..4:</span><br><span class="line">  1. 第一轮用可学习的 empty_pose_token 作为当前位姿占位；</span><br><span class="line">     后续轮把上一轮预测 detach() 后线性嵌入，避免反向传播穿越迭代</span><br><span class="line">  2. poseLN_modulation 生成 shift / scale / gate</span><br><span class="line">  3. 对 camera token 做自适应 LayerNorm 调制并加残差</span><br><span class="line">  4. 经过 4 层 Transformer Block（在 S 个相机 token 之间做自注意力，</span><br><span class="line">     所以不同帧的相机可以互相参考，保持多视角一致）</span><br><span class="line">  5. 轻量 MLP pose_branch 预测 9 维 Δpose</span><br><span class="line">  6. 累加 Δpose 到当前位姿</span><br><span class="line">  7. activate_pose 做激活（平移/四元数线性，FOV 过 ReLU 保证为正）</span><br><span class="line">输出：4 个阶段的 9 维位姿编码，取最后一个作为最终结果</span><br></pre></td></tr></table></figure>
+<p>9 维编码的顺序在代码里是 <code>[T(3), quat(4), fov_h, fov_w]</code>（论文正文写成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mi mathvariant="bold">q</mi><mo separator="true">,</mo><mi mathvariant="bold">t</mi><mo separator="true">,</mo><mi mathvariant="bold">f</mi><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[\mathbf{q}, \mathbf{t}, \mathbf{f}]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord mathbf">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf" style="margin-right:0.109em;">f</span><span class="mclose">]</span></span></span></span>，只是符号顺序差异）。解码公式：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>pose</mtext><mo>=</mo><mo stretchy="false">[</mo><mi mathvariant="bold">T</mi><mo separator="true">,</mo><mi mathvariant="bold">q</mi><mo separator="true">,</mo><msub><mtext>fov</mtext><mi>h</mi></msub><mo separator="true">,</mo><msub><mtext>fov</mtext><mi>w</mi></msub><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">\text{pose} = [\mathbf{T}, \mathbf{q}, \text{fov}_h, \text{fov}_w]
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">pose</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord mathbf">T</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord text"><span class="mord">fov</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord text"><span class="mord">fov</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span></span></p>
+<p>由视场角反推像素焦距：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>f</mi><mi>x</mi></msub><mo>=</mo><mfrac><mrow><mi>W</mi><mi mathvariant="normal">/</mi><mn>2</mn></mrow><mrow><mi>tan</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mtext>fov</mtext><mi>w</mi></msub><mi mathvariant="normal">/</mi><mn>2</mn><mo stretchy="false">)</mo></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msub><mi>f</mi><mi>y</mi></msub><mo>=</mo><mfrac><mrow><mi>H</mi><mi mathvariant="normal">/</mi><mn>2</mn></mrow><mrow><mi>tan</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mtext>fov</mtext><mi>h</mi></msub><mi mathvariant="normal">/</mi><mn>2</mn><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">f_x = \frac{W/2}{\tan(\text{fov}_w/2)}, \qquad
+f_y = \frac{H/2}{\tan(\text{fov}_h/2)}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">x</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">tan</span><span class="mopen">(</span><span class="mord"><span class="mord text"><span class="mord">fov</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/2</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mord">/2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">tan</span><span class="mopen">(</span><span class="mord"><span class="mord text"><span class="mord">fov</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/2</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mord">/2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>主点仍是 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>W</mi><mi mathvariant="normal">/</mi><mn>2</mn><mo separator="true">,</mo><mi>H</mi><mi mathvariant="normal">/</mi><mn>2</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(W/2, H/2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mord">/2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mord">/2</span><span class="mclose">)</span></span></span></span>。第一帧的外参在推理时强制为单位位姿。</p>
+<p>训练时，4 个迭代阶段的位姿损失用衰减权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>γ</mi><mrow><mi>n</mi><mo>−</mo><mi>i</mi><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\gamma^{n-i-1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0191em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8247em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">i</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span> 加权，后面的阶段权重更大，鼓励“越迭代越准”。</p>
+<h3 id="3-4-Depth-Point-Head：缓存中间层的-DPT-稠密预测">3.4 Depth / Point Head：缓存中间层的 DPT 稠密预测</h3>
+<p>Dense 输出使用 <strong>DPT（Dense Prediction Transformer）</strong> 头：</p>
+<ul>
+<li>从主干缓存 <strong>第 4、11、17、23 层</strong> 的输出（每层是 frame 层和 global 层输出拼接的 2C=2048 维）取图像 patch token；</li>
+<li>经 LayerNorm → 1×1 卷积投影到 256/512/1024/1024 通道；</li>
+<li>手工构造多尺度金字塔：4× 上采样 / 2× 上采样 / 保持 / 2× 下采样；</li>
+<li>从粗到细的 RefineNet 融合，输出回 518 分辨率；</li>
+<li>最终输出通道：
+<ul>
+<li>深度头：<code>output_dim=2</code>（1 个深度 + 1 个置信度），激活 <code>exp</code> 保证深度为正；</li>
+<li>点图头：<code>output_dim=4</code>（xyz + 置信度），激活 <code>inv_log</code>，即 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">sign</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msup><mi>e</mi><mrow><mi mathvariant="normal">∣</mi><mi>x</mi><mi mathvariant="normal">∣</mi></mrow></msup><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\operatorname{sign}(x)(e^{|x|}-1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.138em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">sign</span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∣</span><span class="mord mathnormal mtight">x</span><span class="mord mtight">∣</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span>，动态范围大且原点附近近似线性；</li>
+<li>置信度激活 <code>expp1</code>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><msup><mi>e</mi><mi>x</mi></msup></mrow><annotation encoding="application/x-tex">1 + e^x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6644em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">x</span></span></span></span></span></span></span></span></span></span></span>，恒大于 1；</li>
+</ul>
+</li>
+<li>DPT 头按帧独立计算，代码支持 <code>frames_chunk_size=8</code> 分块，省显存且不影响精度（跨帧关系全在 backbone 里已经处理完）。</li>
+</ul>
+<h3 id="3-5-Track-Head：把点追踪接到几何主干上">3.5 Track Head：把点追踪接到几何主干上</h3>
+<ul>
+<li>一个 <code>feature_only=True, down_ratio=2, features=128</code> 的 DPT 头把 Token 变成半分辨率稠密跟踪特征图；</li>
+<li>后面接 CoTracker2 风格的 <code>BaseTrackerPredictor</code>（7 层相关金字塔、相关半径 4、hidden 384、4 轮迭代细化）：
+<ul>
+<li>在查询帧对查询点做双线性采样得到特征；</li>
+<li>与其余帧特征图做相关（correlation）；</li>
+<li>经自注意力与迭代预测出各帧 2D 坐标、可见性分数与置信度；</li>
+</ul>
+</li>
+<li>训练时总是把查询点放在第 1 帧；虽然推理支持任意查询帧，但<strong>模型架构和训练方式导致查询多帧时要反复跑 backbone</strong>，所以官方 <code>demo_colmap.py</code> 做 BA 时改用 VGGSfM 的 ALIKED+SuperPoint 跟踪器，并在注释里直言这个问题计划在 VGGT v2 解决。</li>
+</ul>
+<p>这也解释了它和 <a href="/papers/2026/12/28/CoTracker3/">CoTracker3</a> 的关系：CoTracker3 是独立的、更轻量的点追踪器（25M 参数、离线 209 μs/帧/点），而 VGGT 的 Track Head 是“用几何主干特征做跟踪”的一体化尝试；两者在工程上是<strong>互补</strong>而非替代。</p>
+<hr>
+<h2 id="04-训练方法：多任务损失、置信度学习与坐标规范化">04. 训练方法：多任务损失、置信度学习与坐标规范化</h2>
+<h3 id="4-1-总损失">4.1 总损失</h3>
+<p>论文的总损失是四项相加：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="script">L</mi><mo>=</mo><msub><mi mathvariant="script">L</mi><mtext>camera</mtext></msub><mo>+</mo><msub><mi mathvariant="script">L</mi><mtext>depth</mtext></msub><mo>+</mo><msub><mi mathvariant="script">L</mi><mtext>pmap</mtext></msub><mo>+</mo><mi>λ</mi><msub><mi mathvariant="script">L</mi><mtext>track</mtext></msub><mo separator="true">,</mo><mspace width="2em"/><mi>λ</mi><mo>=</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">\mathcal{L} = \mathcal{L}_{\text{camera}} + \mathcal{L}_{\text{depth}} + \mathcal{L}_{\text{pmap}} + \lambda \mathcal{L}_{\text{track}}, \qquad \lambda = 0.05
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">camera</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">depth</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">pmap</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">λ</span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">track</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.05</span></span></span></span></span></p>
+<p>相机、深度、点图三项损失量级相近，不需要交叉加权；跟踪损失用 0.05 降权。</p>
+<h3 id="4-2-相机损失">4.2 相机损失</h3>
+<p>论文写的是 Huber 损失：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>camera</mtext></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mrow><mo fence="true">∥</mo><msub><mover accent="true"><mi mathvariant="bold">g</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><msub><mi mathvariant="bold">g</mi><mi>i</mi></msub><mo fence="true">∥</mo></mrow><mi>ϵ</mi></msub></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{camera}} = \sum_{i=1}^{N} \left\| \hat{\mathbf{g}}_i - \mathbf{g}_i \right\|_\epsilon
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">camera</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.106em;vertical-align:-1.2777em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;">∥</span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7079em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathbf" style="margin-right:0.016em;">g</span></span><span style="top:-3.0134em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.25em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.016em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;">∥</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.0017em;"><span style="top:-2.4003em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">ϵ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>源码实际用的是 <strong>L1 损失</strong>，注释说明他们发现 L1 比 smooth L1/L2 更稳定；并且把 9 维拆成平移 / 旋转 / 视场三部分：</p>
+<ul>
+<li>平移：<code>weight_trans=1.0</code>，误差 <code>clamp(max=100)</code> 防炸；</li>
+<li>旋转：<code>weight_rot=1.0</code>；</li>
+<li>视场：<code>weight_focal=0.5</code>；</li>
+<li>4 个精炼阶段按 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>γ</mi><mrow><mi>n</mi><mo>−</mo><mi>i</mi><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\gamma^{n-i-1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0191em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8247em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">i</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span> 加权（默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mo>=</mo><mn>0.6</mn></mrow><annotation encoding="application/x-tex">\gamma=0.6</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.6</span></span></span></span>），最后对阶段平均。</li>
+</ul>
+<p>一个工程细节：只对有效帧（有效点数量 &gt; 100）计算损失，避免空帧/坏帧污染梯度。</p>
+<h3 id="4-3-深度-点图损失：让模型自己学“哪里该自信”">4.3 深度/点图损失：让模型自己学“哪里该自信”</h3>
+<p>深度与点图损失形式一致，采用 <strong>aleatoric uncertainty（偶然不确定性）损失 + 梯度损失</strong>：</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mtext>depth</mtext></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mrow><mo fence="true">∥</mo><msubsup><mi mathvariant="normal">Σ</mi><mi>i</mi><mi>D</mi></msubsup><mo>⊙</mo><mo stretchy="false">(</mo><msub><mover accent="true"><mi>D</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><msub><mi>D</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo fence="true">∥</mo></mrow><mo>+</mo><mrow><mo fence="true">∥</mo><msubsup><mi mathvariant="normal">Σ</mi><mi>i</mi><mi>D</mi></msubsup><mo>⊙</mo><mo stretchy="false">(</mo><mi mathvariant="normal">∇</mi><msub><mover accent="true"><mi>D</mi><mo>^</mo></mover><mi>i</mi></msub><mo>−</mo><mi mathvariant="normal">∇</mi><msub><mi>D</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo fence="true">∥</mo></mrow><mo>−</mo><mi>α</mi><mi>log</mi><mo>⁡</mo><msubsup><mi mathvariant="normal">Σ</mi><mi>i</mi><mi>D</mi></msubsup></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\text{depth}} = \sum_{i=1}^{N}
+\left\| \Sigma_i^D \odot (\hat{D}_i - D_i) \right\|
++ \left\| \Sigma_i^D \odot (\nabla \hat{D}_i - \nabla D_i) \right\|
+- \alpha \log \Sigma_i^D
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">depth</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.106em;vertical-align:-1.2777em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord">Σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⊙</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mopen">(</span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="minner"><span class="mopen"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord">Σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⊙</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mopen">(</span><span class="mord">∇</span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">∇</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.15em;"><span style="top:-3.15em;"><span class="pstrut" style="height:3.8em;"></span><span style="width:0.556em;height:1.8em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.556em" height="1.8em" viewBox="0 0 556 1800"><path d="M145 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v600 v585 h43z
+M367 15 v585 v600 v585 c2.667,10,9.667,15,21,15
+c10,0,16.667,-5,20,-15 v-585 v-600 v-585 c-2.667,-10,-9.667,-15,-21,-15
+c-10,0,-16.667,5,-20,15z M410 15 H367 v585 v600 v585 h43z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.65em;"><span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1383em;vertical-align:-0.247em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord">Σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span></span></span></span></span></p>
+<p>点图损失同理，把 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi></mrow><annotation encoding="application/x-tex">D</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span> 换成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span>、<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi mathvariant="normal">Σ</mi><mi>D</mi></msup></mrow><annotation encoding="application/x-tex">\Sigma^D</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8413em;"></span><span class="mord"><span class="mord">Σ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span></span></span></span></span></span></span></span></span></span></span> 换成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi mathvariant="normal">Σ</mi><mi>P</mi></msup></mrow><annotation encoding="application/x-tex">\Sigma^P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8413em;"></span><span class="mord"><span class="mord">Σ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">P</span></span></span></span></span></span></span></span></span></span></span>。源码里的核心实现（简化）：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># pred, gt: (B, S, H, W, C)</span></span><br><span class="line"><span class="comment"># mask: 有效像素掩码</span></span><br><span class="line"><span class="comment"># conf: 网络预测的逐像素置信度，恒正</span></span><br><span class="line">loss_reg = torch.norm(gt[mask] - pred[mask], dim=-<span class="number">1</span>)</span><br><span class="line">loss_conf = gamma * loss_reg * conf[mask] - alpha * torch.log(conf[mask])</span><br></pre></td></tr></table></figure>
+<p>直觉：</p>
+<ul>
+<li>网络对每个像素输出一个正权重 <code>conf</code>；</li>
+<li>对误差小的像素，损失项 <code>gamma * error * conf - alpha * log(conf)</code> 会自然推高 <code>conf</code>；</li>
+<li>对误差大的像素，压低 <code>conf</code> 更划算；</li>
+<li>但如果没有 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>α</mi><mi>log</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">-\alpha \log</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span></span></span></span> 正则，<code>conf</code> 会推向无穷或零，正则项使最优解大约为 <code>conf ≈ alpha / error</code>——<strong>让模型自己学“哪里可信、哪里不确定”，而不是手写置信度阈值</strong>。</li>
+</ul>
+<p>第二项是<strong>多尺度梯度损失</strong>：对预测和 GT 的空间梯度做一致性约束，保证深度/点图边缘平滑合理；源码中做了 4 个尺度下采样，置信度也参与加权。另外会用分位数过滤 <code>valid_range=0.98</code> 去掉极端离群损失，避免个别坏像素主导梯度。</p>
+<h3 id="4-4-跟踪损失">4.4 跟踪损失</h3>
+<ul>
+<li>对所有查询点的 2D 坐标 L1 误差；</li>
+<li>加 CoTracker2 的可见性 BCE 损失（判断点是否可见）。</li>
+</ul>
+<h3 id="4-5-真值坐标归一化">4.5 真值坐标归一化</h3>
+<p>论文 §3.4 有一段很关键的“数据契约”描述：</p>
+<ol>
+<li>先把所有量表达在第 1 个相机坐标系；</li>
+<li>计算点图 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span> 中所有 3D 点到原点的平均欧氏距离作为尺度；</li>
+<li>用这个尺度归一化相机平移 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">t</mi></mrow><annotation encoding="application/x-tex">\mathbf{t}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6349em;"></span><span class="mord mathbf">t</span></span></span></span>、点图 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span> 和深度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi></mrow><annotation encoding="application/x-tex">D</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span>；</li>
+<li><strong>不对 Transformer 的预测输出做归一化</strong>，而是让它直接从数据里学会这个规范尺度。</li>
+</ol>
+<p>这背后的思想是：场景缩放或换全局参考系不改变图像，所以 3D 重建本身有歧义；与其在推理时临时猜尺度，不如把规范选择固定到训练数据里。</p>
+<h3 id="4-6-训练配置与数据">4.6 训练配置与数据</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">项目</th>
+<th style="text-align:left">配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">模型参数</td>
+<td style="text-align:left">约 1.2B</td>
+</tr>
+<tr>
+<td style="text-align:left">注意力层</td>
+<td style="text-align:left">24 组，每组含 frame-wise + global 两层，共 48 层</td>
+</tr>
+<tr>
+<td style="text-align:left">特征维度 / 头数</td>
+<td style="text-align:left">1024 / 16</td>
+</tr>
+<tr>
+<td style="text-align:left">优化器</td>
+<td style="text-align:left">AdamW</td>
+</tr>
+<tr>
+<td style="text-align:left">峰值学习率</td>
+<td style="text-align:left">2e-4，8K 步 warmup，余弦衰减</td>
+</tr>
+<tr>
+<td style="text-align:left">总迭代</td>
+<td style="text-align:left">160K</td>
+</tr>
+<tr>
+<td style="text-align:left">梯度裁剪</td>
+<td style="text-align:left">1.0</td>
+</tr>
+<tr>
+<td style="text-align:left">精度/显存</td>
+<td style="text-align:left">bfloat16 + 梯度检查点</td>
+</tr>
+<tr>
+<td style="text-align:left">每步帧数</td>
+<td style="text-align:left">每个 batch 共 48 帧；每场景随机采 2–24 帧</td>
+</tr>
+<tr>
+<td style="text-align:left">分辨率</td>
+<td style="text-align:left">长边缩放到 518；随机裁短边 168–518（14 的倍数）；宽高比随机 0.33–1.0</td>
+</tr>
+<tr>
+<td style="text-align:left">数据增强</td>
+<td style="text-align:left">随机颜色抖动、高斯模糊、灰度；同场景内每帧独立做</td>
+</tr>
+<tr>
+<td style="text-align:left">训练硬件</td>
+<td style="text-align:left">64 张 A100，约 9 天</td>
+</tr>
+</tbody>
+</table>
+<p>训练数据是 17 个公开数据集的混合：Co3Dv2、BlendMVS、DL3DV、MegaDepth、Kubric、WildRGB、ScanNet、HyperSim、Mapillary、Habitat、Replica、MVS-Synth、PointOdyssey、Virtual KITTI、Aria Synthetic Environments、Aria Digital Twin，以及一个类似 Objaverse 的合成资产数据集。标注来源包括传感器采集、仿真引擎、SfM 等。</p>
+<p><strong>为什么没有引入可微 BA？</strong> 论文 §5 说得很坦诚：小规模尝试过，效果有希望，但在 PyTorch 里用 Theseus 做可微 BA 会让每步训练慢约 <strong>4 倍</strong>，大规模训练成本太高；自定义加速框架不在本文范围内。作者同时指出，可微 BA 对缺少 3D 标注的无监督训练很有潜力。</p>
+<hr>
+<h2 id="05-实验结果：哪些数字是真正值得工程记住的？">05. 实验结果：哪些数字是真正值得工程记住的？</h2>
+<h3 id="5-1-相机位姿：前馈-0-2-秒-vs-优化-10-秒">5.1 相机位姿：前馈 0.2 秒 vs 优化 10 秒</h3>
+<p>Re10K（unseen）/ CO3Dv2 相机位姿 AUC@30（越高越好）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方法</th>
+<th style="text-align:right">Re10K</th>
+<th style="text-align:right">CO3Dv2</th>
+<th style="text-align:right">时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">COLMAP + SPSG</td>
+<td style="text-align:right">45.2</td>
+<td style="text-align:right">25.3</td>
+<td style="text-align:right">~15s</td>
+</tr>
+<tr>
+<td style="text-align:left">PixSfM</td>
+<td style="text-align:right">49.4</td>
+<td style="text-align:right">30.1</td>
+<td style="text-align:right">&gt;20s</td>
+</tr>
+<tr>
+<td style="text-align:left">PoseDiffusion</td>
+<td style="text-align:right">48.0</td>
+<td style="text-align:right">66.5</td>
+<td style="text-align:right">~7s</td>
+</tr>
+<tr>
+<td style="text-align:left">DUSt3R</td>
+<td style="text-align:right">67.7</td>
+<td style="text-align:right">76.7</td>
+<td style="text-align:right">~7s</td>
+</tr>
+<tr>
+<td style="text-align:left">MASt3R</td>
+<td style="text-align:right">76.4</td>
+<td style="text-align:right">81.8</td>
+<td style="text-align:right">~9s</td>
+</tr>
+<tr>
+<td style="text-align:left">VGGSfM v2</td>
+<td style="text-align:right">78.9</td>
+<td style="text-align:right">83.4</td>
+<td style="text-align:right">~10s</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT（纯前馈）</strong></td>
+<td style="text-align:right"><strong>85.3</strong></td>
+<td style="text-align:right"><strong>88.2</strong></td>
+<td style="text-align:right"><strong>~0.2s</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT + BA</strong></td>
+<td style="text-align:right"><strong>93.5</strong></td>
+<td style="text-align:right"><strong>91.8</strong></td>
+<td style="text-align:right"><strong>~1.8s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>IMC 摄影测量基准（AUC@3°/5°/10°，最难的 SfM 场景之一）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方法</th>
+<th style="text-align:right">AUC@3°</th>
+<th style="text-align:right">AUC@5°</th>
+<th style="text-align:right">AUC@10°</th>
+<th style="text-align:right">时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">COLMAP（SIFT+NN）</td>
+<td style="text-align:right">23.58</td>
+<td style="text-align:right">32.66</td>
+<td style="text-align:right">44.79</td>
+<td style="text-align:right">&gt;&gt;10s</td>
+</tr>
+<tr>
+<td style="text-align:left">MASt3R</td>
+<td style="text-align:right">30.25</td>
+<td style="text-align:right">46.79</td>
+<td style="text-align:right">57.42</td>
+<td style="text-align:right">~9s</td>
+</tr>
+<tr>
+<td style="text-align:left">VGGSfM v2</td>
+<td style="text-align:right">59.32</td>
+<td style="text-align:right">67.78</td>
+<td style="text-align:right">76.82</td>
+<td style="text-align:right">~10s</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT（纯前馈）</strong></td>
+<td style="text-align:right">39.23</td>
+<td style="text-align:right">52.74</td>
+<td style="text-align:right">71.26</td>
+<td style="text-align:right"><strong>0.2s</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT + BA</strong></td>
+<td style="text-align:right"><strong>66.37</strong></td>
+<td style="text-align:right"><strong>75.16</strong></td>
+<td style="text-align:right"><strong>84.91</strong></td>
+<td style="text-align:right"><strong>1.8s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>注意两点：</p>
+<ol>
+<li><strong>纯前馈的 71.26 已经接近甚至局部超过某些需要优化后处理的方法</strong>；再接 BA 达到 84.91，实现 SOTA。</li>
+<li><strong>VGGT + BA 之所以快</strong>，是因为它已经直接预测出 3D 点和位姿，可以作为 BA 的高质量初值，省掉了传统 SfM 里的三角化和迭代初始化。</li>
+</ol>
+<h3 id="5-2-运行时间与显存：按帧数非线性增长">5.2 运行时间与显存：按帧数非线性增长</h3>
+<p>单张 H100、336×518 分辨率、FlashAttention v3 下，<strong>feature backbone</strong> 的推理时间与峰值显存（Table 9）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入帧数</th>
+<th style="text-align:right">1</th>
+<th style="text-align:right">2</th>
+<th style="text-align:right">4</th>
+<th style="text-align:right">8</th>
+<th style="text-align:right">10</th>
+<th style="text-align:right">20</th>
+<th style="text-align:right">50</th>
+<th style="text-align:right">100</th>
+<th style="text-align:right">200</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">时间（s）</td>
+<td style="text-align:right">0.04</td>
+<td style="text-align:right">0.05</td>
+<td style="text-align:right">0.07</td>
+<td style="text-align:right">0.11</td>
+<td style="text-align:right">0.14</td>
+<td style="text-align:right">0.31</td>
+<td style="text-align:right">1.04</td>
+<td style="text-align:right">3.12</td>
+<td style="text-align:right">8.75</td>
+</tr>
+<tr>
+<td style="text-align:left">峰值显存（GB）</td>
+<td style="text-align:right">1.88</td>
+<td style="text-align:right">2.07</td>
+<td style="text-align:right">2.45</td>
+<td style="text-align:right">3.23</td>
+<td style="text-align:right">3.63</td>
+<td style="text-align:right">5.58</td>
+<td style="text-align:right">11.41</td>
+<td style="text-align:right">21.15</td>
+<td style="text-align:right">40.63</td>
+</tr>
+</tbody>
+</table>
+<p>补充说明：</p>
+<ul>
+<li>Camera Head 很轻，约占 backbone 的 <strong>5% 时间</strong>和 <strong>2% 显存</strong>；</li>
+<li>DPT 头平均约 <strong>0.03 秒/帧、0.2GB 显存</strong>；</li>
+<li>推理时可以对 DPT 头按帧分块跑（<code>frames_chunk_size=8</code>），帧间关系已经在 backbone 里处理完；</li>
+<li>论文提到的 0.2 秒主要针对小帧数场景；帧数到 100/200 时，时间与显存都会快速增长，需要按业务控制帧数或使用分块/张量并行；</li>
+<li>2026 年 5 月官方修复了一个“保留多余中间张量”的显存问题，同等显存可多跑约 2–3 倍帧数；VGGT-Ω 进一步把训练显存降到约 30%。</li>
+</ul>
+<h3 id="5-3-下游任务：几何特征确实可迁移">5.3 下游任务：几何特征确实可迁移</h3>
+<p><strong>动态点追踪</strong>：把 CoTracker2 的 backbone 换成 VGGT 预训练特征，在 Kubric 上微调，TAP-Vid 结果：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">方法</th>
+<th style="text-align:right">Kinetics AJ↑</th>
+<th style="text-align:right">Kinetics <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>δ</mi><mtext>avg</mtext><mtext>vis</mtext></msubsup></mrow><annotation encoding="application/x-tex">\delta_{\text{avg}}^{\text{vis}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2136em;vertical-align:-0.3831em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0379em;">δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8305em;"><span style="top:-2.453em;margin-left:-0.0379em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">avg</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">vis</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3831em;"><span></span></span></span></span></span></span></span></span></span>↑</th>
+<th style="text-align:right">RGB-S AJ↑</th>
+<th style="text-align:right">RGB-S <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>δ</mi><mtext>avg</mtext><mtext>vis</mtext></msubsup></mrow><annotation encoding="application/x-tex">\delta_{\text{avg}}^{\text{vis}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2136em;vertical-align:-0.3831em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0379em;">δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8305em;"><span style="top:-2.453em;margin-left:-0.0379em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">avg</span></span></span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">vis</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3831em;"><span></span></span></span></span></span></span></span></span></span>↑</th>
+<th style="text-align:right">DAVIS AJ↑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">CoTracker</td>
+<td style="text-align:right">49.6</td>
+<td style="text-align:right">64.3</td>
+<td style="text-align:right">67.4</td>
+<td style="text-align:right">78.9</td>
+<td style="text-align:right">61.8</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>CoTracker + VGGT</strong></td>
+<td style="text-align:right"><strong>57.2</strong></td>
+<td style="text-align:right"><strong>69.0</strong></td>
+<td style="text-align:right"><strong>72.1</strong></td>
+<td style="text-align:right"><strong>84.0</strong></td>
+<td style="text-align:right"><strong>64.7</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>新视角合成</strong>：修改 VGGT 直接输出目标视角图像，输入 4 个视角但不提供源相机参数，只用约 20% 的 Objaverse 规模数据微调，在 GSO 上 PSNR 30.41 / SSIM 0.949 / LPIPS 0.033，接近已知相机参数、全量数据的 LVSM（31.71 / 0.957 / 0.027）。论文也展示了单张图像重建、油画等 wild 场景的零样本泛化（定性）。</p>
+<hr>
+<h2 id="06-从-VGGT-到-2026：同类型开源模型全景与选型">06. 从 VGGT 到 2026：同类型开源模型全景与选型</h2>
+<p>VGGT 之后，前馈 3D 几何基础模型在 2025–2026 年迅速爆发。很多工程师平时关注 LLM/多模态检索，容易错过这条线；但如果你要做<strong>几何侧车、运镜理解、视频空间分析、机器人/具身感知</strong>，下面这张表值得收藏。</p>
+<h3 id="6-1-关键模型谱系">6.1 关键模型谱系</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">模型</th>
+<th style="text-align:left">时间/会议</th>
+<th style="text-align:right">参数</th>
+<th style="text-align:left">权重/代码许可</th>
+<th style="text-align:left">核心定位与工程备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>DUSt3R</strong></td>
+<td style="text-align:left">2023-12 / CVPR 2024</td>
+<td style="text-align:right">~571M</td>
+<td style="text-align:left">权重 CC BY-NC-SA 4.0</td>
+<td style="text-align:left">两图无位姿点图重建的开山之作；多图仍需全局对齐</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>MASt3R</strong></td>
+<td style="text-align:left">2024-06 / ECCV 2024</td>
+<td style="text-align:right">~689M</td>
+<td style="text-align:left">权重 CC BY-NC-SA 4.0</td>
+<td style="text-align:left">DUSt3R + 稠密匹配/度量尺度；同样两两输入 + 后处理</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGSfM</strong></td>
+<td style="text-align:left">2024 / CVPR 2024</td>
+<td style="text-align:right">—</td>
+<td style="text-align:left">参考仓库</td>
+<td style="text-align:left">首个端到端可微 SfM，在摄影测量场景超过增量 SfM；仍需测试时优化</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Spann3R</strong></td>
+<td style="text-align:left">2024-08 / 3DV 2025</td>
+<td style="text-align:right">基于 DUSt3R</td>
+<td style="text-align:left">参考仓库</td>
+<td style="text-align:left">用外部空间记忆做增量重建</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>CUT3R</strong></td>
+<td style="text-align:left">2025-01 / CVPR 2025</td>
+<td style="text-align:right">~803M</td>
+<td style="text-align:left">权重 CC BY-NC-SA 4.0</td>
+<td style="text-align:left">持久循环状态，流式在线重建</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>MUSt3R</strong></td>
+<td style="text-align:left">2025-03 / CVPR 2025</td>
+<td style="text-align:right">多视图版 DUSt3R</td>
+<td style="text-align:left">参考仓库</td>
+<td style="text-align:left">多视图 + 记忆，离线/在线</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Fast3R</strong></td>
+<td style="text-align:left">2025-01 / CVPR 2025</td>
+<td style="text-align:right">~648M</td>
+<td style="text-align:left">FAIR NC 研究许可</td>
+<td style="text-align:left">千图一次前向，但精度/显存代价大</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT</strong></td>
+<td style="text-align:left">2025-03 / CVPR 2025 Best Paper</td>
+<td style="text-align:right">~1.2B</td>
+<td style="text-align:left">代码商用友好；原权重非商用，商用 checkpoint 需申请</td>
+<td style="text-align:left">多任务里程碑，前馈相机/深度/点图/追踪</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>MonST3R</strong></td>
+<td style="text-align:left">2024-10</td>
+<td style="text-align:right">基于 DUSt3R</td>
+<td style="text-align:left">参考仓库</td>
+<td style="text-align:left">面向动态场景的几何与运动估计</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>π³ (Pi3)</strong></td>
+<td style="text-align:left">2025-07 / ICLR 2026</td>
+<td style="text-align:right">~0.96B</td>
+<td style="text-align:left">代码 BSD-3；权重 CC BY-NC 4.0</td>
+<td style="text-align:left">完全置换等变，无参考帧，约 57 FPS（论文口径）</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Depth Anything 3 (DA3)</strong></td>
+<td style="text-align:left">2025-11 / ICLR 2026 Oral</td>
+<td style="text-align:right">0.08B–1.15B</td>
+<td style="text-align:left"><strong>Small/Base Apache 2.0</strong>；Large/Giant CC BY-NC 4.0</td>
+<td style="text-align:left">普通 DINOv2 + depth-ray；单目/多视图/位姿/3DGS；Small/Base 对低显存友好</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>MapAnything</strong></td>
+<td style="text-align:left">2025-09 / 3DV 2026</td>
+<td style="text-align:right">~1.23B</td>
+<td style="text-align:left">代码 Apache；权重有 Apache 变体</td>
+<td style="text-align:left">12+ 任务统一框架，支持可选相机/深度/位姿输入，输出 metric 3D</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>VGGT-Ω</strong></td>
+<td style="text-align:left">2026-05 / CVPR 2026 Oral</td>
+<td style="text-align:right">1B</td>
+<td style="text-align:left">权重需申请，研究/非商用许可</td>
+<td style="text-align:left">VGGT 续作：单个 dense head、register 代替部分 global attention、静态+动态、15× 监督数据/100× 无监督视频</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Dens3R / Pow3R / FLARE / Matrix3D / OmniVGGT</strong></td>
+<td style="text-align:left">2025</td>
+<td style="text-align:right">~1B 级</td>
+<td style="text-align:left">参考各仓库</td>
+<td style="text-align:left">多几何联合、先验增强、稀疏视角、全流程摄影测量、辅助几何模态注入</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-2-重点展开：VGGT-Ω、DA3、MapAnything">6.2 重点展开：VGGT-Ω、DA3、MapAnything</h3>
+<p><strong>VGGT-Ω（CVPR 2026 Oral）</strong></p>
+<ul>
+<li>核心论点是：<strong>前馈 3D 重建的质量随模型容量和数据规模可预测地提升</strong>；</li>
+<li>架构简化：去掉昂贵的多 dense head 与高分辨率 DPT 卷积，改成<strong>单个 dense prediction head 做多任务监督</strong>；引入 <strong>register attention</strong>，让帧间信息主要通过紧凑的 register Token 交换，部分替代代价高的 global attention；</li>
+<li>训练显存降到 VGGT 的约 <strong>30%</strong>，推理约快 <strong>1.6 倍</strong>；支持<strong>静态和动态场景</strong>；</li>
+<li>监督数据量约为前作 <strong>15 倍</strong>，并加入自监督训练利用海量无标注视频；</li>
+<li>Sintel 相机估计精度提升约 <strong>77%</strong>；</li>
+<li>发布 <code>VGGT-Omega-1B-512</code>（通用）、<code>VGGT-Omega-1B-416-Reproduction</code>（基准复现用）、<code>VGGT-Omega-1B-256-Text-Alignment</code>（文本对齐，输出 <code>text_alignment_embedding</code>）；</li>
+<li>2026-09 因发现潜在的数据污染风险，补做了重训并开源训练代码；<strong>做基准比较时应使用重训的 416 复现 checkpoint</strong>；</li>
+<li>权重申请制 + FAIR 非商用研究许可；同时展示了 register 特征可帮助 VLA 和语言对齐。</li>
+</ul>
+<p><strong>Depth Anything 3（DA3，ICLR 2026 Oral，字节 Seed）</strong></p>
+<ul>
+<li>两个核心简化：① <strong>单个普通 DINOv2 Transformer</strong> 就够，不需要为 3D 设计复杂架构；② 统一 <strong>depth-ray 表示</strong>，用一个预测目标取代复杂的多任务头；</li>
+<li>支持单目深度、多视图深度、pose-conditioned depth、相机位姿估计，Giant 版本还能直接回归 3D Gaussians；</li>
+<li>官方模型卡：
+<ul>
+<li><code>DA3-Small</code> 0.08B / <code>DA3-Base</code> 0.12B：<strong>Apache 2.0</strong>，商用友好；</li>
+<li><code>DA3-Large</code> 0.35B / <code>DA3-Giant</code> 1.15B / <code>DA3Nested-Giant-Large</code> 1.40B：CC BY-NC 4.0；</li>
+<li><code>DA3Metric-Large</code> / <code>DA3Mono-Large</code> 0.35B：Apache 2.0；</li>
+<li>带 <code>-1.1</code> 后缀的是修复训练 bug 后重训版本，优先选用；</li>
+</ul>
+</li>
+<li><code>DA3-Streaming</code> 支持滑窗流式的超长视频推理，官方称可在 &lt;12GB 显存下处理超长序列（老卡 11GB 仍需实测）；</li>
+<li>项目页宣称在相机位姿和几何精度上平均比 VGGT 提升 35.7% / 23.6%，全部只用公开学术数据集训练。</li>
+</ul>
+<p><strong>MapAnything（3DV 2026）</strong></p>
+<ul>
+<li>输入 1 张或多张图像，并可选输入相机内参、位姿、深度、部分重建等几何条件，直接输出 factored metric geometry：深度、局部射线、相机位姿、metric scale；</li>
+<li>一个前馈模型覆盖 12+ 任务：无标定 SfM、多视图立体、单目 metric 深度、相机定位、深度补全等；</li>
+<li>提供了 Apache 2.0 的模型变体，以及统一接口可把 VGGT / DUSt3R / MASt3R / Pi3 / DA3 等接入对比；</li>
+<li>体量约 1.23B，仍偏重，但<strong>如果你需要真实米制尺度或统一多任务后端</strong>，它是值得研究的对象。</li>
+</ul>
+<h3 id="6-3-流式-长视频-动态场景分支">6.3 流式 / 长视频 / 动态场景分支</h3>
+<p>VGGT 类模型处理长视频时显存和延迟随帧数上升，因此 2025–2026 出现了大量流式变体：</p>
+<ul>
+<li><strong>StreamVGGT</strong>：因果跨视角注意力 + KV Cache 的流式版 VGGT；</li>
+<li><strong>STream3R</strong>：把多视图重建写成因果 next-token 预测；</li>
+<li><strong>Point3R</strong>：显式空间指针记忆的流式重建；</li>
+<li><strong>InfiniteVGGT</strong>：滚动 KV Cache，长序列有界显存；</li>
+<li><strong>VGGT-Long / Pi-Long</strong>：长序列分块重建；</li>
+<li><strong>DA3-Streaming</strong>：DA3 官方滑窗流式实现；</li>
+<li><strong>VGGT-SLAM / MASt3R-SLAM</strong>：前馈几何 + SLAM；</li>
+<li><strong>TTT3R / Scal3R / LoGeR</strong>：测试时训练/大尺度重建方向。</li>
+</ul>
+<h3 id="6-4-许可与选型提醒">6.4 许可与选型提醒</h3>
+<ul>
+<li><strong>VGGT</strong>：代码许可较宽松，但默认 <code>VGGT-1B</code> 权重是非商用；2025-07 官方新增 <code>VGGT-1B-Commercial</code>（需填表申请，排除军事用途），原 checkpoint 非商用。</li>
+<li><strong>VGGT-Ω</strong>：当前公开 checkpoint 为研究/非商用，需申请。</li>
+<li><strong>DA3-Small / DA3-Base</strong>：Apache 2.0，是低预算/商用场景最有吸引力的切入口；Large/Giant 非商用。</li>
+<li><strong>MapAnything</strong>：代码 Apache，但默认模型权重非商用，另有 Apache 变体，上线前核对模型卡。</li>
+<li><strong>π³ / DUSt3R / MASt3R / CUT3R 等</strong>：多为 CC BY-NC 或研究许可，不要默认能商用。</li>
+<li>许可证可能随版本更新，<strong>一切以仓库 LICENSE 和 Hugging Face 模型卡为准</strong>，且要连同依赖模型/训练数据一起核对。</li>
+</ul>
+<hr>
+<h2 id="07-代码结构、最小可运行接入与坐标系换算">07. 代码结构、最小可运行接入与坐标系换算</h2>
+<p>仓库结构（以当前 <code>facebookresearch/vggt</code> main 为准）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">vggt/</span><br><span class="line">├── models/</span><br><span class="line">│   ├── vggt.py           # 顶层模型：aggregator + 四个头，forward 返回 dict</span><br><span class="line">│   └── aggregator.py     # DINOv2 patchify + camera/register token + 交替注意力</span><br><span class="line">├── layers/               # ViT 组件：attention、block、rope、patch_embed、</span><br><span class="line">│                         # layer_scale、vision_transformer、mlp</span><br><span class="line">├── heads/</span><br><span class="line">│   ├── camera_head.py    # 4 轮迭代精炼相机头</span><br><span class="line">│   ├── dpt_head.py       # 深度/点图/跟踪特征共用的 DPT 头</span><br><span class="line">│   ├── track_head.py     # CoTracker2 风格跟踪头</span><br><span class="line">│   ├── head_act.py       # exp / inv_log / expp1 等激活</span><br><span class="line">│   └── track_modules/    # 相关金字塔、track refine 等</span><br><span class="line">├── utils/</span><br><span class="line">│   ├── load_fn.py        # 图片 pad/crop 到 518 并记录逆变换</span><br><span class="line">│   ├── pose_enc.py       # 9 维位姿编码 &lt;-&gt; 3x4 外参 / 3x3 内参</span><br><span class="line">│   ├── geometry.py       # 深度反投影、投影、SE3 求逆</span><br><span class="line">│   └── rotation.py       # 四元数/旋转矩阵</span><br><span class="line">├── dependency/           # BA 用的 VGGSfM 跟踪器、pycolmap 转换</span><br><span class="line">├── training/             # 2025-07 开源：loss、trainer、数据与配置</span><br><span class="line">demo_colmap.py            # 前馈 / 前馈+BA，导出 COLMAP</span><br><span class="line">demo_gradio.py            # Web 交互演示</span><br><span class="line">demo_viser.py             # 3D 可视化</span><br><span class="line">visual_util.py</span><br></pre></td></tr></table></figure>
+<h3 id="7-1-最小推理与解码代码">7.1 最小推理与解码代码</h3>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> torch</span><br><span class="line"><span class="keyword">from</span> vggt.models.vggt <span class="keyword">import</span> VGGT</span><br><span class="line"><span class="keyword">from</span> vggt.utils.load_fn <span class="keyword">import</span> load_and_preprocess_images</span><br><span class="line"><span class="keyword">from</span> vggt.utils.pose_enc <span class="keyword">import</span> pose_encoding_to_extri_intri</span><br><span class="line"><span class="keyword">from</span> vggt.utils.geometry <span class="keyword">import</span> unproject_depth_map_to_point_map</span><br><span class="line"></span><br><span class="line">device = <span class="string">&quot;cuda&quot;</span></span><br><span class="line">dtype = torch.bfloat16 <span class="keyword">if</span> torch.cuda.is_available() <span class="keyword">and</span> torch.cuda.get_device_capability()[<span class="number">0</span>] &gt;= <span class="number">8</span> <span class="keyword">else</span> torch.float16</span><br><span class="line"></span><br><span class="line">model = VGGT.from_pretrained(<span class="string">&quot;facebook/VGGT-1B&quot;</span>).to(device).<span class="built_in">eval</span>()</span><br><span class="line"></span><br><span class="line">images = load_and_preprocess_images([<span class="string">&quot;a.png&quot;</span>, <span class="string">&quot;b.png&quot;</span>, <span class="string">&quot;c.png&quot;</span>]).to(device)  <span class="comment"># [N,3,H,W]</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">with</span> torch.no_grad(), torch.cuda.amp.autocast(dtype=dtype):</span><br><span class="line">    pred = model(images[<span class="literal">None</span>])  <span class="comment"># 增加 batch 维 -&gt; [1,N,...]</span></span><br><span class="line">    <span class="comment"># 解码相机：OpenCV 约定，extrinsics 是 camera-from-world</span></span><br><span class="line">    ext, intr = pose_encoding_to_extri_intri(pred[<span class="string">&quot;pose_enc&quot;</span>], images.shape[-<span class="number">2</span>:])</span><br><span class="line">    <span class="comment"># 用深度 + 相机反投影得到世界系 3D 点（通常比 point head 更准）</span></span><br><span class="line">    pts_world = unproject_depth_map_to_point_map(</span><br><span class="line">        pred[<span class="string">&quot;depth&quot;</span>].squeeze(<span class="number">0</span>).cpu().numpy(),</span><br><span class="line">        ext.squeeze(<span class="number">0</span>).cpu().numpy(),</span><br><span class="line">        intr.squeeze(<span class="number">0</span>).cpu().numpy(),</span><br><span class="line">    )  <span class="comment"># [N,H,W,3]</span></span><br><span class="line">    depth_conf = pred[<span class="string">&quot;depth_conf&quot;</span>]  <span class="comment"># [1,N,H,W]</span></span><br></pre></td></tr></table></figure>
+<p>如果按分支单独调用（README 的 Detailed Usage）：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">with</span> torch.no_grad(), torch.cuda.amp.autocast(dtype=dtype):</span><br><span class="line">    images = images[<span class="literal">None</span>]</span><br><span class="line">    aggregated_tokens_list, ps_idx = model.aggregator(images)</span><br><span class="line"></span><br><span class="line">pose_enc = model.camera_head(aggregated_tokens_list)[-<span class="number">1</span>]</span><br><span class="line">extrinsic, intrinsic = pose_encoding_to_extri_intri(pose_enc, images.shape[-<span class="number">2</span>:])</span><br><span class="line"></span><br><span class="line">depth_map, depth_conf = model.depth_head(aggregated_tokens_list, images, ps_idx)</span><br><span class="line">point_map, point_conf = model.point_head(aggregated_tokens_list, images, ps_idx)</span><br></pre></td></tr></table></figure>
+<h3 id="7-2-从-9-维位姿到内参，从深度到世界点">7.2 从 9 维位姿到内参，从深度到世界点</h3>
+<p><code>pose_encoding_to_extri_intri</code> 做的事情：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">pose_enc = [T(3), quat(4), fov_h, fov_w]</span><br><span class="line">R = quat_to_mat(quat)                 # 3x3</span><br><span class="line">extrinsics = [R | T]                  # 3x4, camera-from-world</span><br><span class="line">fx = (W/2) / tan(fov_w / 2)</span><br><span class="line">fy = (H/2) / tan(fov_h / 2)</span><br><span class="line">intrinsics = [[fx, 0, W/2],</span><br><span class="line">              [0, fy, H/2],</span><br><span class="line">              [0,  0,  1 ]]</span><br></pre></td></tr></table></figure>
+<p><code>unproject_depth_map_to_point_map</code> 对每帧逐像素：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">x_cam = (u - cx) * depth / fx</span><br><span class="line">y_cam = (v - cy) * depth / fy</span><br><span class="line">z_cam = depth</span><br><span class="line">P_world = R^T (P_cam - t)</span><br></pre></td></tr></table></figure>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo separator="true">,</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">R, t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">t</span></span></span></span> 是 camera-from-world 外参；因为外参表达“世界→相机”，所以取逆得到“相机→世界”。返回的世界点就在第一台相机坐标系里，尺度是训练学到的规范尺度。</p>
+<h3 id="7-3-用-demo-colmap-py-走一遍完整生产链路">7.3 用 <code>demo_colmap.py</code> 走一遍完整生产链路</h3>
+<p><code>demo_colmap.py</code> 虽然是 demo，但里面的坐标还原和导出细节值得直接抄：</p>
+<ol>
+<li><strong>高分辨率读取 + 记录逆变换</strong>：<code>load_and_preprocess_images_square(paths, 1024)</code> 先把原图按长边居中 padding 成正方形、缩放到 1024，记录每张图原始尺寸和有效区域 <code>[x1,y1,x2,y2,w,h]</code>；推理前再插值到 518。任何 padding/缩放都必须能还原，这是视觉服务最容易出错的地方。</li>
+<li><strong>纯前馈模式</strong>：
+<ul>
+<li>深度 + 外参 + 内参反投影得到 3D 点；</li>
+<li>用 <code>depth_conf &gt;= 5.0</code> 过滤低置信像素；</li>
+<li>随机抽样最多 10 万个点写 COLMAP <code>cameras.bin / images.bin / points3D.bin</code> 和 <code>points.ply</code>；</li>
+<li>再用 <code>rename_colmap_recons_and_rescale_camera</code> 把内参按 <code>原图长边/518</code> 缩放、主点调回原图中心，2D 点坐标去掉 padding 偏移再缩放。</li>
+</ul>
+</li>
+<li><strong><code>--use_ba</code> 模式</strong>：
+<ul>
+<li>先跑 VGGT 得到位姿、深度与初始 3D 点；</li>
+<li>用 VGGSfM 的 ALIKED + SuperPoint 跟踪器生成轨迹（默认 <code>max_query_pts=4096</code>，<code>vis &gt; 0.2</code> 过滤，<code>fine_tracking=True</code>）；</li>
+<li>构造 pycolmap reconstruction；</li>
+<li>调用 <code>pycolmap.bundle_adjustment</code> 做 BA；</li>
+<li>因为 VGGT 已给出很好的初值，不需要传统三角化与迭代初始化，所以整条“VGGT + BA”约 1.8 秒。</li>
+</ul>
+</li>
+<li><strong>导出给下游</strong>：COLMAP 文件可直接喂给 <code>gsplat</code> 训练 3D Gaussian Splatting，或做 mesh/NeRF；<code>points.ply</code> 用于快速点云查看。</li>
+</ol>
+<h3 id="7-4-工程接入避坑清单（代码层面）">7.4 工程接入避坑清单（代码层面）</h3>
+<ul>
+<li><strong>精度</strong>：bfloat16 需要 Ampere（Compute Capability ≥ 8.0）及以上；更老的卡用 float16 或 fp32。1080Ti/2080Ti 没有 Tensor Core/bf16，也不能用 FlashAttention（SDPA 会退回普通实现）。</li>
+<li><strong>输入尺寸</strong>：必须能被 patch size=14 整除；<code>load_and_preprocess_images</code> 提供 <code>crop</code> 和 <code>pad</code> 两种模式，不同尺寸图像会自动 padding 到最大尺寸。demo 固定用正方形 518，但训练时支持 168–518 的多种长宽比，实际可以保持最大边 518、短边为 14 的倍数以省算力。</li>
+<li><strong>EXIF 方向</strong>：手机竖拍图常带旋转 tag，如果 loader 忽略它，几张横着/倒着的图就会让几何模型静默掉点（2026 年研究《Which Way Is Up?》实测 VGGT 在 12 张图中 3 张侧放时 AUC@30 下降约 0.05，且置信度不会可靠报警）。<strong>预处理第一步是按 EXIF 真正转正。</strong></li>
+<li><strong>第一帧参考</strong>：不要随便打乱帧顺序；参考帧模糊、遮挡严重或与其他帧无重叠会影响全局。产品上可让用户指定首帧或自动选最清晰、居中、与其余帧重叠多的帧作为第一帧。</li>
+<li><strong>鱼眼/全景/大畸变</strong>：当前模型只输出 FOV，不预测镜头畸变；鱼眼/全景需先矫正或走专门方案。</li>
+<li><strong>静止镜头</strong>：VGGT 训练分布偏运动场景，对完全静止的视频，运动基元分类/相机变化判断不可靠，需要帧差/光流规则兜底。</li>
+<li><strong>不要把 VGGT Track Head 当大规模 BA 跟踪器</strong>：如 <code>demo_colmap.py</code> 注释，训练时只查询第 1 帧，导致多查询帧要反复跑 backbone；生产 BA 用 VGGSfM 跟踪器或其他 2D 匹配器更划算。</li>
+</ul>
+<hr>
+<h2 id="08-软件工程落地：几何侧车架构与低预算-GPU-方案">08. 软件工程落地：几何侧车架构与低预算 GPU 方案</h2>
+<p>如果你做的是<strong>视频数据特征提取/多模态检索系统</strong>，不一定要把 VGGT 换进主链路；更现实的定位是：<strong>给现有语义向量加一条“几何侧车（geometry sidecar）”</strong>。</p>
+<h3 id="8-1-为什么是侧车而不是替换底座">8.1 为什么是侧车而不是替换底座</h3>
+<p><code>WeMM-Embedding-Omni-3B</code> 这类全模态嵌入模型擅长文本/图像/视频/音频的语义对齐，但：</p>
+<ul>
+<li>它不是为输出相机参数、深度、3D 点云设计的；</li>
+<li>视频向量通常把多帧汇聚成一个全局向量，会压掉镜头运动、空间布局、视角变化等细粒度几何线索；</li>
+<li>通用 VideoLLM 对 pan/tilt/dolly/zoom、左右方向、前后关系等几何问题仍然很弱（见 <a href="/papers/2026/12/21/CameraBench/">CameraBench</a> 和 <a href="/papers/2026/12/21/CameraVLM/">CameraVLM</a> 的实测）。</li>
+</ul>
+<p>所以合理的架构是：</p>
+<pre><code class="highlight mermaid">flowchart LR
+    subgraph Existing[&quot;现有语义链路（保持不变）&quot;]
+        V[&quot;视频&quot;] --&gt; S[&quot;镜头切分 / 抽帧&quot;]
+        S --&gt; E[&quot;WeMM-Embedding-Omni-3B&lt;br/&gt;语义向量&quot;]
+        E --&gt; DB[(&quot;向量库&quot;)]
+        Q[&quot;Query&quot;] --&gt; R&#123;&quot;意图路由&quot;&#125;
+        R --&gt;|纯语义| E
+    end
+
+    subgraph Sidecar[&quot;新增几何侧车（离线异步）&quot;]
+        V --&gt; G[&quot;几何采样&lt;br/&gt;镜头级 8~16 帧&quot;]
+        G --&gt; M[&quot;DA3-Small/Base 或 VGGT-Ω&lt;br/&gt;（独立 GPU worker）&quot;]
+        M --&gt; F[&quot;位姿 / 深度 / 置信度&quot;]
+        F --&gt; X[&quot;派生几何特征&quot;]
+        X --&gt; GEO[(&quot;几何侧车表&lt;br/&gt;camera_motion, depth_stats, quality&quot;)]
+        R --&gt;|几何/混合| GEO
+        GEO --&gt; RR[&quot;过滤 / 重排&quot;]
+        DB --&gt; RR
+    end</code></pre>
+<h3 id="8-2-侧车存什么：可检索的结构化字段">8.2 侧车存什么：可检索的结构化字段</h3>
+<p>每条视频下按 shot/window 存一条 JSON（示例）：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;video_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;v_12345&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;shot_id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;s_003&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;start_sec&quot;</span><span class="punctuation">:</span> <span class="number">6.0</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;end_sec&quot;</span><span class="punctuation">:</span> <span class="number">9.5</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;model&quot;</span><span class="punctuation">:</span> <span class="string">&quot;da3-base&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;model_version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2026-12&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;window_frames&quot;</span><span class="punctuation">:</span> <span class="number">8</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;camera_motion&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;primitives&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;pan_left&quot;</span><span class="punctuation">,</span> <span class="string">&quot;tilt_up&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;confidence&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="attr">&quot;pan_left&quot;</span><span class="punctuation">:</span> <span class="number">0.91</span><span class="punctuation">,</span> <span class="attr">&quot;tilt_up&quot;</span><span class="punctuation">:</span> <span class="number">0.78</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;yaw_rate_deg_s&quot;</span><span class="punctuation">:</span> <span class="number">-18.2</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;pitch_rate_deg_s&quot;</span><span class="punctuation">:</span> <span class="number">5.4</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;roll_rate_deg_s&quot;</span><span class="punctuation">:</span> <span class="number">0.3</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;translation_dir_cam0&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">-0.2</span><span class="punctuation">,</span> <span class="number">0.0</span><span class="punctuation">,</span> <span class="number">0.98</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;translation_speed_rel&quot;</span><span class="punctuation">:</span> <span class="number">0.41</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;zoom_rate&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;is_static&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">false</span></span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;geometry_stats&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;depth_median_rel&quot;</span><span class="punctuation">:</span> <span class="number">0.37</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;depth_p10_rel&quot;</span><span class="punctuation">:</span> <span class="number">0.12</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;depth_p90_rel&quot;</span><span class="punctuation">:</span> <span class="number">0.85</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;depth_conf_mean&quot;</span><span class="punctuation">:</span> <span class="number">1.84</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;near_ratio&quot;</span><span class="punctuation">:</span> <span class="number">0.31</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;horizon_pitch_deg&quot;</span><span class="punctuation">:</span> <span class="number">1.2</span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;quality&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;geometric_conf&quot;</span><span class="punctuation">:</span> <span class="number">0.76</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;low_conf_reason&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">null</span></span></span><br><span class="line">  <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;trajectory_keyframes&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span></span><br><span class="line">    <span class="punctuation">&#123;</span><span class="attr">&quot;t&quot;</span><span class="punctuation">:</span> <span class="number">0.0</span><span class="punctuation">,</span> <span class="attr">&quot;rot&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">]</span><span class="punctuation">,</span> <span class="attr">&quot;trans&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">,</span> <span class="number">0</span><span class="punctuation">]</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="punctuation">&#123;</span><span class="attr">&quot;t&quot;</span><span class="punctuation">:</span> <span class="number">1.5</span><span class="punctuation">,</span> <span class="attr">&quot;rot&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">-14.1</span><span class="punctuation">,</span> <span class="number">3.1</span><span class="punctuation">,</span> <span class="number">0.2</span><span class="punctuation">]</span><span class="punctuation">,</span> <span class="attr">&quot;trans&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="number">-0.02</span><span class="punctuation">,</span> <span class="number">0.0</span><span class="punctuation">,</span> <span class="number">0.11</span><span class="punctuation">]</span><span class="punctuation">&#125;</span></span><br><span class="line">  <span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;geo_fingerprint&quot;</span><span class="punctuation">:</span> <span class="string">&quot;quantized_hash_or_short_vector&quot;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+<p>查询融合建议：</p>
+<ul>
+<li><strong>纯语义 query</strong>：走原 <code>WeMM-Embedding-Omni</code> 召回，零回归；</li>
+<li><strong>纯几何 query</strong>（“所有向左摇镜头的片段”“静止机位”）：直接 metadata 过滤，几乎零 GPU；</li>
+<li><strong>混合 query</strong>（“海边日落向右摇镜头的画面”）：语义 Top-K 召回 + 几何过滤/加权重排：</li>
+</ul>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>score</mtext><mo>=</mo><mi>α</mi><mo>⋅</mo><mtext>semantic_sim</mtext><mo>+</mo><mi>β</mi><mo>⋅</mo><mtext>geo_match</mtext><mo>+</mo><mi>γ</mi><mo>⋅</mo><mtext>quality</mtext></mrow><annotation encoding="application/x-tex">\text{score} = \alpha \cdot \text{semantic\_sim} + \beta \cdot \text{geo\_match} + \gamma \cdot \text{quality}
+</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord text"><span class="mord">score</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9779em;vertical-align:-0.31em;"></span><span class="mord text"><span class="mord">semantic_sim</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0044em;vertical-align:-0.31em;"></span><span class="mord text"><span class="mord">geo_match</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">quality</span></span></span></span></span></span></p>
+<ul>
+<li><strong>空间关系/3D 重建 query</strong>：如果确实需要，再接路线 C（把几何模型结果作为工具调用/结构化 prompt 注入生成式模型）。</li>
+</ul>
+<h3 id="8-3-GPU-资源账：严格成本控制下怎么跑">8.3 GPU 资源账：严格成本控制下怎么跑</h3>
+<p>先记住一个关键事实：<strong>在线检索/查询不需要额外 GPU</strong>；几何特征在离线建索引时抽好，查询时只做字段过滤、向量检索和轻量重排。额外 GPU 成本只发生在离线抽取阶段。</p>
+<p>不同硬件的可行边界（以 2026 年公开模型为准）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">硬件</th>
+<th style="text-align:right">显存</th>
+<th style="text-align:left">可行方案</th>
+<th style="text-align:left">不建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">GTX 1080 Ti / RTX 2080 Ti</td>
+<td style="text-align:right">11GB</td>
+<td style="text-align:left">离线、镜头级 4–8 帧、336–392 分辨率跑 <strong>DA3-Small / DA3-Base</strong>（fp32/fp16 按卡型）；经典 CV 光流/特征匹配兜底</td>
+<td style="text-align:left">VGGT-1B、VGGT-Ω-1B、DA3-Large/Giant、MapAnything、π³ 等 1B 级多帧模型直接上生产</td>
+</tr>
+<tr>
+<td style="text-align:left">RTX 3090 / 4090 / L4 / A10 等</td>
+<td style="text-align:right">24GB</td>
+<td style="text-align:left">DA3-Base/Large；VGGT-Ω 稀疏窗口、降分辨率/帧数；小批量</td>
+<td style="text-align:left">未经压测直接跑 100+ 帧全分辨率</td>
+</tr>
+<tr>
+<td style="text-align:left">A100/H100 80GB</td>
+<td style="text-align:right">80GB</td>
+<td style="text-align:left">VGGT / VGGT-Ω / DA3-Giant 多帧批量，追求精度</td>
+<td style="text-align:left">忽略“帧数-显存”曲线盲上 200 帧</td>
+</tr>
+</tbody>
+</table>
+<p>补充说明：</p>
+<ul>
+<li><strong>为什么 11GB 跑不动 VGGT-1B / VGGT-Ω-1B？</strong> 参数 fp16 只有约 2–2.5GB，但多帧高分辨率全局注意力的激活是大头；而且 1080Ti/2080Ti 没有 FlashAttention（需 sm80+），显存与速度进一步受限。VGGT-Ω 虽把训练显存压到约 30%，但官方推理显存表（A100、624×416 输入、含加载权重）10 帧约 6.7GB、50 帧约 9.7GB、100 帧约 13.4GB，12GB 以下只能小窗口/低分辨率谨慎试，且 2080Ti 的 fp16 计算与老架构带宽都不适合吞吐型服务。</li>
+<li><strong>DA3-Small/Base 是 11GB 卡最现实的候选</strong>：官方模型卡标 0.08B / 0.12B，Small/Base 权重 Apache 2.0；单张 4090 实测（504×336、bf16）Small 峰值约 0.8GB、Base 约 1.4GB；老卡不支持 bf16/flash，实际数字会更高，但留足了多帧窗口和调度余量。</li>
+<li><strong>如果连 DA3-Small/Base 都吃紧</strong>：退到经典 CV 方案——OpenCV 光流/特征匹配估算单应性/本质矩阵/旋转，配合单目深度小模型（如 Depth Anything V2 Small）做深度统计。它对“左摇/右摇/推拉/静止/镜头切换”这类检索足够用，且 CPU 就能跑大部分。</li>
+<li><strong>流式/长视频</strong>：优先参考 DA3-Streaming 的滑窗思路（官方称 &lt;12GB 显存处理超长序列），离线按镜头切分、每 2–4 秒一个窗口，绝不要把整条长视频一次性塞进模型。</li>
+<li><strong>省 GPU 的六种方法</strong>：
+<ol>
+<li>稀疏采样：按镜头/关键帧，窗口 4–8 帧起步，分辨率 336–392 起步；</li>
+<li>只跑需要的头：只做相机运动识别时不跑深度/点图头；</li>
+<li>懒加载补全（lazy enrichment）：先建语义索引，只对高价值/被召回的视频补几何；</li>
+<li>复用现有 GPU：把几何 worker 做成独立队列，在 <code>WeMM-Embedding-Omni-3B</code> 索引任务空闲时段分时复用同一张 1080Ti（避免两个模型长期同时常驻）；</li>
+<li>缓存与去重：按内容哈希只抽一次，重复上传/同源剪辑走缓存；</li>
+<li>只存派生特征：不保存全量深度图/点云，侧车 JSON 每条窗口约 1–3KB。</li>
+</ol>
+</li>
+</ul>
+<h3 id="8-4-离线吞吐估算公式">8.4 离线吞吐估算公式</h3>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">每条视频 GPU 秒数 ≈ 窗口数 × 每窗口 GPU 秒数</span><br><span class="line">每窗口 GPU 秒数 ≈ 模型前向 + 预处理/传输 + 调度开销</span><br><span class="line">窗口数 ≈ 视频时长 / 窗口时长（或镜头数 × 每镜头窗口数）</span><br></pre></td></tr></table></figure>
+<p>参考量级（必须在自己的卡上压测校准）：</p>
+<ul>
+<li>在 24GB 级推理卡上，DA3-Small/Base 处理 8–16 帧窗口可能只需几百毫秒到 1–2 秒（含前后处理）；1080Ti 上慢数倍，2080Ti 介于两者之间；</li>
+<li>一条 60 秒视频、每 2 秒一个窗口 ≈ 30 个窗口；若单窗口 1–2 秒，则单卡约 30–60 秒/视频分钟；</li>
+<li>若 1 万小时视频全量抽取，成本会到数千 GPU 小时量级；只对 10% 重点库或按 4 秒窗口抽，成本直接降一个数量级；</li>
+<li><strong>不要只算 GPU</strong>：视频解码、镜头切分、EXIF 处理、对象存储 IO 是 CPU 成本大头；侧车 JSON 存储很轻，但关键帧缩略图、日志、重试要有容量规划。</li>
+</ul>
+<h3 id="8-5-两三周-POC-路线">8.5 两三周 POC 路线</h3>
+<p><strong>第 1 周：验证收益</strong></p>
+<ul>
+<li>取 50–200 条内部视频 + 50–100 条带相机运动/空间描述的查询；</li>
+<li>用一张 1080Ti/2080Ti，按镜头或 2 秒窗口、8 帧、336–392 分辨率离线跑 DA3-Small/Base；</li>
+<li>先用<strong>规则</strong>从相机位姿算 pan/tilt/roll/zoom/dolly/static，不训练模型；</li>
+<li>对比：只用 <code>WeMM-Embedding-Omni-3B</code> vs 语义召回 + 规则几何过滤的 Recall / 人工相关性。</li>
+</ul>
+<p><strong>第 2 周：接侧车表和路由</strong></p>
+<ul>
+<li>建 <code>video_geometry_sidecar</code> 表及索引字段；</li>
+<li>做 query 意图规则（关键词 + 小模型或复用现有 LLM）：纯语义走原路径，几何/混合走过滤重排；</li>
+<li>纯语义路径保持零变更，保证无回归；监控延迟与召回变化。</li>
+</ul>
+<p><strong>第 3 周：决定是否加码</strong></p>
+<ul>
+<li>规则效果不够 → 用冻结几何模型提取 camera token/轨迹，训练轻量时序分类器（参考 2026 年《Geometry-Guided Camera Motion Understanding in VideoLLMs》的做法：4 层 Transformer + CLS，多标签运动分类 + 轴向互斥约束）；</li>
+<li>需要语义空间中的几何能力 → 再考虑路线 B（几何-语言对比/蒸馏），不要一开始就重训 3B 嵌入模型；</li>
+<li>灰度放量，异步回填现有视频库。</li>
+</ul>
+<hr>
+<h2 id="09-局限、失败模式与批判性阅读">09. 局限、失败模式与批判性阅读</h2>
+<p>论文和后续评测给出了一些必须正视的边界：</p>
+<h3 id="9-1-论文明确承认的局限">9.1 论文明确承认的局限</h3>
+<ol>
+<li><strong>不支持鱼眼或全景图像</strong>：只预测 FOV，不建模畸变；极端广角/全景会退化。</li>
+<li><strong>极端输入旋转/视角变化下性能下降</strong>：手机侧拍照片未按 EXIF 转正、相机翻转、剧烈旋转都会掉点。</li>
+<li><strong>仅支持轻微非刚性运动，大幅非刚性形变会失败</strong>：动态人物、水流、火焰等大形变场景不适合当精确几何测量。</li>
+<li><strong>单视图重建未专门训练</strong>：架构天然支持单图（全局注意力退化成帧内），效果意外不错，但别当核心能力承诺。</li>
+<li><strong>未加入可微 BA</strong>：训练期不做几何优化，依赖数据监督；无标注场景的潜力未在本文兑现。</li>
+</ol>
+<h3 id="9-2-工程上容易被忽视的隐性限制">9.2 工程上容易被忽视的隐性限制</h3>
+<ul>
+<li><strong>0.2 秒的口径</strong>：这是 H100 上小帧数、含 FlashAttention v3 的 feature backbone 时间；DPT 头额外约 0.03 秒/帧、0.2GB；Camera Head 约 5% 时间/2% 显存；<code>VGGT + BA</code> 是约 1.8 秒。<strong>不同硬件、帧数、分辨率下时间会差很多</strong>，不要把论文数字当 SLA。</li>
+<li><strong>显存随帧数非线性增长</strong>：200 帧在 H100 上约 40GB；低显存卡必须控帧数/分辨率/分块。</li>
+<li><strong>首帧参考偏差</strong>：VGGT 以第一帧为世界坐标系，参考帧差会影响全局；π³ 专门做置换等变来消除这个偏差。</li>
+<li><strong>静态场景与低运动场景</strong>：多视图几何需要视差；完全静止或几乎无运动时，相机参数/深度可能不可靠，置信度也未必能可靠报警。</li>
+<li><strong>主点中心假设与无畸变</strong>：带裁剪、黑边、鱼眼、明显镜头畸变的素材要先处理，否则内参和尺度有系统偏差。</li>
+<li><strong>无物理米制尺度</strong>：VGGT 输出规范尺度（scale-agnostic），需要真实距离/尺寸要额外标定或换 metric 模型。</li>
+<li><strong>VGGT Track Head 的训练/推理不一致</strong>：训练只查第 1 帧，多查询帧要重复 backbone；生产 BA 不要直接套 Track Head。</li>
+<li><strong>训练成本极高</strong>：64 张 A100 跑 9 天，普通团队无法从零复现；好在前向权重和 <code>training/</code> 微调代码已开源（默认微调冻结 aggregator，只训 camera + depth 头更省显存）。</li>
+<li><strong>数据与许可</strong>：17 个数据集各有许可；VGGT 原始权重非商用，商用需申请 <code>VGGT-1B-Commercial</code>；VGGT-Ω 权重申请制且研究许可；DA3-Small/Base 才是 Apache 2.0。</li>
+<li><strong>基准污染风险</strong>：VGGT-Ω 曾因潜在数据污染风险重训（2026-09），说明这个领域的评测集与训练集重叠需要审计；做业务评估必须用自有分布测试集。</li>
+<li><strong>“过完备预测”不是万能</strong>：论文实测点图分支不如深度+相机反投影，说明多任务主要是训练期正则价值，推理时应按任务选择最佳分支组合。</li>
+<li><strong>论文比较口径需看版本</strong>：不同论文使用不同分辨率、帧数、是否需要 GT 内参、是否允许测试时优化、是否做尺度对齐；跨论文表格不能直接横比，要做受控复现。</li>
+</ul>
+<h3 id="9-3-和其他工作的边界">9.3 和其他工作的边界</h3>
+<ul>
+<li>想做<strong>相机运动语义理解 + 语言问答</strong>：VGGT 只给几何，语义仍需要 VLM/专用分类器；CameraVLM 的思路是把相机 Token/光流 Token 接入 VLM，或做“几何侧车 + 结构化 prompt 注入”。</li>
+<li>想做<strong>高精动态场景</strong>：VGGT 原始版面向静态场景，动态场景可关注 VGGT-Ω、MonST3R 等。</li>
+<li>想做<strong>点追踪</strong>：CoTracker3 这类专职 25M 点追踪器更轻更专；VGGT 的几何主干适合作为上游特征。</li>
+<li>想做<strong>3D Gaussian Splatting</strong>：<code>demo_colmap.py</code> 导出的 COLMAP 可直接接 gsplat；但注意尺度/坐标系/相机畸变是否满足你的训练器。</li>
+</ul>
+<hr>
+<h2 id="10-总结：给软件工程师的-5-条启示">10. 总结：给软件工程师的 5 条启示</h2>
+<ol>
+<li><strong>端到端前馈可以重构长流水线</strong>：传统 SfM 是 6+ 个手工环节、每步都有阈值和失败模式；VGGT 把它压成一个函数。类比后端架构：把无限增长的规则编排和胶水代码，转移到“离线数据 + 权重 + 少量确定性后处理（可选 BA）”。</li>
+<li><strong>“最小归纳偏置 + 大规模多任务监督”是通用配方</strong>：除交替注意力外几乎没有 3D 专用结构；相机、深度、点图、跟踪四个相关任务互相正则，消融证明多任务联合训练优于单任务。工程上对应“共享底座 + 多业务头”的价值。</li>
+<li><strong>工程抽象比模型细节更值得学</strong>：两套首帧/其余帧特殊 Token 解决参考系歧义；9 维紧凑位姿编码统一内外参接口；DPT 缓存中间层复用给所有 dense 头；坐标归一化只做 GT 不做预测；每个输出都带置信度，调用方可按阈值过滤和降级。</li>
+<li><strong>低预算落地走“侧车 + 规则 + 轻量模型”</strong>：不是所有团队都要在 11GB 卡上硬跑 1B 多帧模型；用 DA3-Small/Base 或经典 CV 先离线抽镜头级几何特征，查询时只做 metadata 过滤/重排，在线零额外 GPU，成本可控且可灰度。</li>
+<li><strong>别把论文指标当生产保证</strong>：0.2 秒是 H100 小帧数口径；首帧参考、EXIF 旋转、鱼眼、静止场景、license、数据污染都要在落地前逐项验收。先建 50–200 条业务小评测集，再决定是否引入几何模型、选哪个模型档位。</li>
+</ol>
+<p><strong>延伸阅读：</strong></p>
+<ol>
+<li><a href="/papers/2026/12/28/CoTracker3/">【论文分享】少用 1000 倍真实数据反而更强：从软件工程视角深度拆解 CoTracker3 的极简点追踪架构与多教师伪标签蒸馏配方</a>（VGGT 的跟踪头参考 CoTracker2；点追踪是 VGGT 的下游互补能力）</li>
+<li><a href="/papers/2026/12/21/CameraVLM/">【论文分享】大模型连“镜头往左还是往右”都分不清？9B 的 CameraVLM 用相机 Token + 光流 Token 追平 GPT-6 与人类</a>（相机头结构参考 VGGT 风格四轮迭代精炼）</li>
+<li><a href="/papers/2026/12/21/CameraBench/">【论文分享】会算几何的看不懂“跟随”，会看语义的分不清左右：NeurIPS 2025 Spotlight CameraBench 的相机运动理解与工程落地全拆解</a>（相机运动原语与 SfM/VLM 互补性）</li>
+<li><a href="/papers/2026/12/21/ShotBench-CinematicVLMs/">【论文分享】大模型看得懂电影吗？GPT-4o 不到 60 分：ShotBench 揭秘镜头语言理解的工程断层与 ShotVL 越级反杀</a></li>
+<li><a href="/papers/2026/12/21/CineTechBench/">【论文分享】AI 真的懂电影吗？CineTechBench 用 600 张剧照 + 120 段运镜给大模型出考卷，GPT-4o 拿 70 分、运镜生成集体不及格</a></li>
+<li><a href="/papers/2026/12/13/2026CreativeVideoMiningSurvey/">【深度研究】2026 年末创作类视频特征提取与视听语法理解技术全景评估报告</a>（VGGT 作为前馈 3D 几何范式代表）</li>
+<li><strong>VGGT 项目主页</strong>：<a target="_blank" href="https://vgg-t.github.io/" rel="external nofollow noreferrer noopener">https://vgg-t.github.io/</a></li>
+<li><strong>VGGT 官方代码</strong>：<a target="_blank" href="https://github.com/facebookresearch/vggt" rel="external nofollow noreferrer noopener">https://github.com/facebookresearch/vggt</a></li>
+<li><strong>VGGT</strong>（Wang 等，CVPR 2025 Best Paper，arXiv:2503.11651）</li>
+<li><strong>VGGT-Ω</strong>（Wang 等，CVPR 2026 Oral，arXiv:2605.15195）：<a target="_blank" href="https://vggt-omega.github.io/" rel="external nofollow noreferrer noopener">项目主页</a> / <a target="_blank" href="https://github.com/facebookresearch/vggt-omega" rel="external nofollow noreferrer noopener">代码</a></li>
+<li><strong>Depth Anything 3</strong>（Lin 等，ICLR 2026 Oral，arXiv:2511.10647）：<a target="_blank" href="https://depth-anything-3.github.io/" rel="external nofollow noreferrer noopener">项目主页</a> / <a target="_blank" href="https://github.com/ByteDance-Seed/Depth-Anything-3" rel="external nofollow noreferrer noopener">代码</a></li>
+<li><strong>MapAnything</strong>（Keetha 等，3DV 2026，arXiv:2509.13414）：<a target="_blank" href="https://map-anything.github.io/" rel="external nofollow noreferrer noopener">项目主页</a> / <a target="_blank" href="https://github.com/facebookresearch/map-anything" rel="external nofollow noreferrer noopener">代码</a></li>
+<li><strong>π³: Scalable Permutation-Equivariant Visual Geometry Learning</strong>（Wang 等，ICLR 2026，arXiv:2507.13347）</li>
+<li><strong>DUSt3R</strong>（Wang 等，CVPR 2024，arXiv:2312.14132）与 <strong>MASt3R</strong>（Leroy 等，ECCV 2024，arXiv:2406.09756）</li>
+<li><strong>VGGSfM</strong>（Wang 等，CVPR 2024，arXiv:2401.08999）</li>
+<li><strong>Fast3R</strong>（Yang 等，CVPR 2025，arXiv:2501.13928）、<strong>CUT3R</strong>（Wang 等，CVPR 2025，arXiv:2501.12375）、<strong>MonST3R</strong>（Zhang 等，2024，arXiv:2410.03825）</li>
+<li><strong>Which Way Is Up? Rotated Photos Silently Hurt Multi-View 3D Foundation Models</strong>（arXiv:2611.31478，2026）：EXIF 旋转对 VGGT/π³/DA3/MapAnything/VGGT-Ω 的影响</li>
+<li><strong>Geometry-Guided Camera Motion Understanding in VideoLLMs</strong>（arXiv:2603.13119，2026）：冻结 VGGT 提取 camera token + 轻量时序分类器做相机运动识别</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3/" rel="tag"># 视频理解</a>
+              <a href="/tags/3D%E8%A7%86%E8%A7%89/" rel="tag"># 3D视觉</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E7%82%B9%E8%BF%BD%E8%B8%AA/" rel="tag"># 点追踪</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E7%A8%8B/" rel="tag"># 系统工程</a>
+              <a href="/tags/VGGT/" rel="tag"># VGGT</a>
+              <a href="/tags/3D%E9%87%8D%E5%BB%BA/" rel="tag"># 3D重建</a>
+              <a href="/tags/%E7%9B%B8%E6%9C%BA%E4%BD%8D%E5%A7%BF/" rel="tag"># 相机位姿</a>
+              <a href="/tags/%E6%B7%B1%E5%BA%A6%E4%BC%B0%E8%AE%A1/" rel="tag"># 深度估计</a>
+              <a href="/tags/%E5%A4%9A%E4%BB%BB%E5%8A%A1%E5%AD%A6%E4%B9%A0/" rel="tag"># 多任务学习</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/28/CoTracker3/" rel="next" title="【论文分享】少用 1000 倍真实数据反而更强：从软件工程视角深度拆解 CoTracker3 的极简点追踪架构与多教师伪标签蒸馏配方">
+                  【论文分享】少用 1000 倍真实数据反而更强：从软件工程视角深度拆解 CoTracker3 的极简点追踪架构与多教师伪标签蒸馏配方 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">1000k</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">60:36</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
