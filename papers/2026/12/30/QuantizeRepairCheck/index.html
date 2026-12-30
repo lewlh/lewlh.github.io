@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><!-- hexo injector head_begin start --><!-- Microsoft Clarity begins-->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "naqjf65d7k");
+    </script>
+    <!-- Microsoft Clarity ends-->
+    <!-- hexo injector head_begin end -->
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+  <meta name="google-site-verification" content="RdqEdxmQbwsDW_FrMMvTk8I0O4F6LP09yWHjpl_CRBI">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.css" integrity="sha256-mdaMxrItEW6hMIVJJNPKuX0B7KCSJQVEv3mVY4N2we4=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"lewlh.github.io","root":"/","images":"/images","scheme":"Mist","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"right","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":["utterances"],"storage":true,"lazyload":true,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="现在很多 RAG 与搜索系统会把 LLM Embedder（向量模型）和 Reranker（重排模型）和生成模型放在同一张卡上跑。为了省显存，最自然的动作就是给它们加一个量化参数：16-bit 太重，那就换 Q4_K_M 试试？ 生成模型的经验似乎在暗示这件事很安全：权重压到 4-bit，显存只剩三分之一，效果看起来没掉多少。但检索链路有个容易被忽略的差异——排序依赖候选之间极其微小的分数差，生成">
+<meta property="og:type" content="article">
+<meta property="og:title" content="【论文分享】Q4_K_M 不是安全默认值：从软件工程视角拆解 LLM 向量与重排模型的量化、修复与无标注验收">
+<meta property="og:url" content="https://lewlh.github.io/papers/2026/12/30/QuantizeRepairCheck/index.html">
+<meta property="og:site_name" content="Lewlh&#39;s blog">
+<meta property="og:description" content="现在很多 RAG 与搜索系统会把 LLM Embedder（向量模型）和 Reranker（重排模型）和生成模型放在同一张卡上跑。为了省显存，最自然的动作就是给它们加一个量化参数：16-bit 太重，那就换 Q4_K_M 试试？ 生成模型的经验似乎在暗示这件事很安全：权重压到 4-bit，显存只剩三分之一，效果看起来没掉多少。但检索链路有个容易被忽略的差异——排序依赖候选之间极其微小的分数差，生成">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-30T02:45:00.000Z">
+<meta property="article:modified_time" content="2026-12-30T02:45:00.000Z">
+<meta property="article:author" content="豪豪">
+<meta property="article:tag" content="Reranker">
+<meta property="article:tag" content="llama.cpp">
+<meta property="article:tag" content="向量检索">
+<meta property="article:tag" content="无标注评测">
+<meta property="article:tag" content="模型量化">
+<meta property="article:tag" content="系统工程">
+<meta property="article:tag" content="论文分享">
+<meta property="article:tag" content="软件工程视角">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://lewlh.github.io/papers/2026/12/30/QuantizeRepairCheck/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://lewlh.github.io/papers/2026/12/30/QuantizeRepairCheck/","path":"papers/2026/12/30/QuantizeRepairCheck/","title":"【论文分享】Q4_K_M 不是安全默认值：从软件工程视角拆解 LLM 向量与重排模型的量化、修复与无标注验收"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>【论文分享】Q4_K_M 不是安全默认值：从软件工程视角拆解 LLM 向量与重排模型的量化、修复与无标注验收 | Lewlh's blog</title>
+  
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LRB75CMZVE"></script>
+  <script class="next-config" data-name="google_analytics" type="application/json">{"tracking_id":"G-LRB75CMZVE","only_pageview":false,"measure_protocol_api_secret":null}</script>
+  <script src="/js/third-party/analytics/google-analytics.js" defer></script>
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fancyapps-ui/6.1.14/fancybox/fancybox.umd.js" integrity="sha256-QnJV4HT5r8i89ovZGRD86iynZqHerEbT2xt69vDM36I=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  
+  <script class="next-config" data-name="pdf" type="application/json">{"object_url":{"url":"https://cdnjs.cloudflare.com/ajax/libs/pdfobject/2.3.1/pdfobject.min.js","integrity":"sha256-jI72I8ZLVflVOisZIOaLvRew3tyvzeu6aZXFm7P7dEo="},"url":"/lib/pdf/web/viewer.html"}</script>
+  <script src="/js/third-party/tags/pdf.js" defer></script>
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+  <script src="/js/third-party/fancybox.js" defer></script>
+
+
+
+  
+  <script async src="https://cn.vercount.one/js"></script>
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" integrity="sha256-UF1fgpAiu3tPJN/uCqEUHNe7pnr+QR0SQDNfgglgtcM=" crossorigin="anonymous">
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">Lewlh's blog</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="home  //首页 fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="user  //关于 fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="tags  //标签 fa-fw"></i>标签<span class="badge">588</span></a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="archive //归档 fa-fw"></i>归档<span class="badge">187</span></a></li><li class="menu-item menu-item-sitemap"><a href="/post-sitemap.xml" rel="section"><i class="sitemap   //站点地图 fa-fw"></i>站点地图</a></li>
+  </ul>
+</nav>
+
+
+
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#01-%E9%97%AE%E9%A2%98%E5%AE%9A%E4%BD%8D%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E9%87%8F%E5%8C%96%E5%90%8E%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%B2%A1%E6%8E%89%E5%88%86%E2%80%9D%E5%BE%88%E5%8D%B1%E9%99%A9%EF%BC%9F"><span class="nav-text">01. 问题定位：为什么“量化后看起来没掉分”很危险？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E7%94%9F%E6%88%90%E6%A8%A1%E5%9E%8B%E7%9A%84%E7%BB%8F%E9%AA%8C%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%90%AC%E5%88%B0%E6%8E%92%E5%BA%8F%E6%A8%A1%E5%9E%8B"><span class="nav-text">1.1 生成模型的经验不能直接搬到排序模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E8%AE%BA%E6%96%87%E7%9A%84%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98"><span class="nav-text">1.2 论文的三个问题</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E5%85%88%E6%8A%8A%E2%80%9C%E7%AD%89%E4%BB%B7%E2%80%9D%E8%AF%B4%E6%B8%85%E6%A5%9A%EF%BC%9A%C2%B10-01-%E4%B8%8D%E6%98%AF%E6%8B%8D%E8%84%91%E8%A2%8B"><span class="nav-text">1.3 先把“等价”说清楚：±0.01 不是拍脑袋</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#02-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1%EF%BC%9A16-%E4%B8%AA%E6%A8%A1%E5%9E%8B%E3%80%81%E4%B8%A4%E7%B1%BB%E5%80%99%E9%80%89%E5%88%97%E8%A1%A8%E3%80%81%E6%B7%B1%E5%B1%82%E6%A0%87%E6%B3%A8"><span class="nav-text">02. 实验设计：16 个模型、两类候选列表、深层标注</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E8%A2%AB%E6%B5%8B%E8%AF%95%E7%9A%84-16-%E4%B8%AA%E6%A8%A1%E5%9E%8B"><span class="nav-text">2.1 被测试的 16 个模型</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%80%99%E9%80%89%E5%88%97%E8%A1%A8"><span class="nav-text">2.2 数据与候选列表</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%E6%80%8E%E4%B9%88%E5%AE%9A%E4%B9%89"><span class="nav-text">2.3 安全等级怎么定义</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#03-%E8%83%BD%E5%8E%8B%E5%88%B0%E5%A4%9A%E4%BD%8E%EF%BC%9A%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%E8%B7%9F%E6%A8%A1%E5%9E%8B%E5%A4%A7%E5%B0%8F%E6%B2%A1%E6%9C%89%E7%A8%B3%E5%AE%9A%E5%85%B3%E7%B3%BB"><span class="nav-text">03. 能压到多低：安全等级跟模型大小没有稳定关系</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E6%99%AE%E9%80%9A%E9%87%8F%E5%8C%96%E7%9A%84%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%E5%88%86%E5%B8%83"><span class="nav-text">3.1 普通量化的安全等级分布</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E8%AE%BA%E6%96%87%E6%9C%80%E6%83%B3%E5%BC%BA%E8%B0%83%E7%9A%84%E5%9B%9B%E4%B8%AA%E5%8F%8D%E7%9B%B4%E8%A7%89%E5%8F%91%E7%8E%B0"><span class="nav-text">3.2 论文最想强调的四个反直觉发现</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%8F%91%E7%8E%B0%E4%B8%80%EF%BC%9A%E6%B2%A1%E6%9C%89%E5%8F%AF%E9%9D%A0%E7%9A%84%E2%80%9C%E6%A8%A1%E5%9E%8B%E5%B1%9E%E6%80%A7%E9%A2%84%E6%B5%8B%E5%99%A8%E2%80%9D"><span class="nav-text">发现一：没有可靠的“模型属性预测器”</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%8F%91%E7%8E%B0%E4%BA%8C%EF%BC%9A%E5%B8%B8%E8%A7%81-Q4-K-M-%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%80%BC"><span class="nav-text">发现二：常见 Q4_K_M 不是安全默认值</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%8F%91%E7%8E%B0%E4%B8%89%EF%BC%9A%E5%80%99%E9%80%89%E5%88%97%E8%A1%A8%E4%BC%9A%E2%80%9C%E7%BE%8E%E5%8C%96%E2%80%9D-Embedder"><span class="nav-text">发现三：候选列表会“美化” Embedder</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#%E5%8F%91%E7%8E%B0%E5%9B%9B%EF%BC%9A%E9%87%8F%E5%8C%96%E6%94%B9%E5%8F%98%E7%9A%84%E7%BB%93%E6%9E%9C%E9%80%9A%E5%B8%B8%E6%AF%94%E6%8D%A2%E6%A8%A1%E5%9E%8B%E5%B0%91"><span class="nav-text">发现四：量化改变的结果通常比换模型少</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E5%BB%B6%E8%BF%9F%E3%80%81%E6%98%BE%E5%AD%98%E4%B8%8E%E5%85%B6%E4%BB%96%E5%B7%A5%E7%A8%8B%E8%B4%A6%E6%9C%AC"><span class="nav-text">3.3 延迟、显存与其他工程账本</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#04-%E4%BF%AE%E5%A4%8D%E6%89%8B%E6%AE%B5%EF%BC%9Aimatrix-%E4%BC%98%E5%85%88%EF%BC%8C%E4%BD%8E%E7%A7%A9-adapter-%E6%8C%89%E9%9C%80"><span class="nav-text">04. 修复手段：imatrix 优先，低秩 adapter 按需</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-imatrix%EF%BC%9A%E5%85%8D%E8%B4%B9%E3%80%81%E9%80%9A%E5%B8%B8%E6%9C%89%E6%95%88%E3%80%81%E4%BD%86%E4%B8%8D%E6%98%AF%E4%B8%87%E8%83%BD"><span class="nav-text">4.1 imatrix：免费、通常有效、但不是万能</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E4%BD%8E%E7%A7%A9-adapter%EF%BC%88cov%EF%BC%89%EF%BC%9A%E5%9C%A8%E6%BF%80%E6%B4%BB%E7%9C%9F%E6%AD%A3%E9%87%8D%E8%A6%81%E7%9A%84%E6%96%B9%E5%90%91%E4%B8%8A%E4%BF%AE%E6%AD%A3%E8%AF%AF%E5%B7%AE"><span class="nav-text">4.2 低秩 adapter（cov）：在激活真正重要的方向上修正误差</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E4%B8%A4%E8%80%85%E7%BB%84%E5%90%88%EF%BC%9A12-16-%E5%AE%88%E4%BD%8F-Q3-K-M"><span class="nav-text">4.3 两者组合：12&#x2F;16 守住 Q3_K_M</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BF%AE%E5%A4%8D%E6%80%BB%E6%98%AF%E2%80%9C%E5%B7%AE%E4%B8%80%E5%8F%A3%E6%B0%94%E2%80%9D%EF%BC%9F"><span class="nav-text">4.4 为什么修复总是“差一口气”？</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#05-%E6%B2%A1%E6%9C%89%E4%BA%BA%E5%B7%A5%E6%A0%87%E6%B3%A8%E6%97%B6%E6%80%8E%E4%B9%88%E6%A3%80%E6%9F%A5%EF%BC%9Atop-10-overlap-%E4%B8%8E-score-error"><span class="nav-text">05. 没有人工标注时怎么检查：top-10 overlap 与 score error</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-top-10-overlap%EF%BC%9A%E9%87%8F%E5%8C%96%E6%A8%A1%E5%9E%8B%E4%B8%8E-16-bit-%E6%A8%A1%E5%9E%8B%E7%9A%84%E7%BB%93%E6%9E%9C%E9%87%8D%E5%90%88%E5%BA%A6"><span class="nav-text">5.1 top-10 overlap：量化模型与 16-bit 模型的结果重合度</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-score-error%EF%BC%9A%E8%B7%A8%E6%95%B0%E6%8D%AE%E9%9B%86%E6%9B%B4%E7%A8%B3"><span class="nav-text">5.2 score error：跨数据集更稳</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E9%98%88%E5%80%BC%E4%B8%8D%E8%83%BD%E7%85%A7%E6%90%AC%EF%BC%9Aquery-%E6%95%B0%E9%87%8F%E5%92%8C%E5%88%97%E8%A1%A8%E6%B7%B1%E5%BA%A6%E9%83%BD%E4%BC%9A%E5%BD%B1%E5%93%8D%E5%AE%83"><span class="nav-text">5.3 阈值不能照搬：query 数量和列表深度都会影响它</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#06-%E8%AE%BA%E6%96%87%E5%AE%9E%E7%8E%B0%E5%9C%B0%E5%9B%BE%EF%BC%9A%E4%BB%93%E5%BA%93%E9%87%8C%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%A4%8D%E7%8E%B0%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="nav-text">06. 论文实现地图：仓库里能直接复现什么？</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E5%85%B3%E9%94%AE%E8%84%9A%E6%9C%AC"><span class="nav-text">6.1 关键脚本</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E5%A4%8D%E7%8E%B0%E5%91%BD%E4%BB%A4%E7%A4%BA%E4%BE%8B"><span class="nav-text">6.2 复现命令示例</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E8%AE%B8%E5%8F%AF%E6%8F%90%E9%86%92"><span class="nav-text">6.3 许可提醒</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#07-%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%90%BD%E5%9C%B0%EF%BC%9A%E6%8A%8A%E9%87%8F%E5%8C%96%E9%AA%8C%E6%94%B6%E5%81%9A%E6%88%90-CI-CD-%E9%97%A8%E7%A6%81"><span class="nav-text">07. 软件工程落地：把量化验收做成 CI&#x2F;CD 门禁</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E4%B8%80%E5%BC%A0%E6%80%BB%E8%A7%88%E5%9B%BE"><span class="nav-text">7.1 一张总览图</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E7%AC%AC-0-%E6%AD%A5%EF%BC%9A%E5%85%88%E6%98%8E%E7%A1%AE%E7%9B%AE%E6%A0%87"><span class="nav-text">7.2 第 0 步：先明确目标</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-3-%E7%AC%AC-1-%E6%AD%A5%EF%BC%9A%E5%BB%BA%E7%AB%8B%E5%8F%AF%E5%A4%8D%E7%8E%B0%E7%9A%84-16-bit-%E5%9F%BA%E7%BA%BF"><span class="nav-text">7.3 第 1 步：建立可复现的 16-bit 基线</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-4-%E7%AC%AC-2-%E6%AD%A5%EF%BC%9A%E9%80%90%E6%A8%A1%E5%9E%8B%E6%89%BE%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%EF%BC%8C%E4%B8%8D%E8%A6%81%E9%BB%98%E8%AE%A4-Q4-K-M"><span class="nav-text">7.4 第 2 步：逐模型找安全等级，不要默认 Q4_K_M</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-5-%E7%AC%AC-3-%E6%AD%A5%EF%BC%9A%E6%8C%89%E6%88%90%E6%9C%AC%E9%A1%BA%E5%BA%8F%E5%B0%9D%E8%AF%95%E4%BF%AE%E5%A4%8D"><span class="nav-text">7.5 第 3 步：按成本顺序尝试修复</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-6-%E7%AC%AC-4-%E6%AD%A5%EF%BC%9A%E6%97%A0%E6%A0%87%E6%B3%A8%E5%9C%BA%E6%99%AF%E7%9A%84%E9%97%A8%E7%A6%81"><span class="nav-text">7.6 第 4 步：无标注场景的门禁</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-7-%E7%AC%AC-5-%E6%AD%A5%EF%BC%9A%E6%8A%8A%E7%BB%93%E8%AE%BA%E5%86%99%E5%85%A5%E6%A8%A1%E5%9E%8B%E6%B3%A8%E5%86%8C%E8%A1%A8"><span class="nav-text">7.7 第 5 步：把结论写入模型注册表</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-8-%E7%AC%AC-6-%E6%AD%A5%EF%BC%9A%E6%9C%8D%E5%8A%A1%E5%8C%96%E4%B8%8E%E7%BA%BF%E4%B8%8A%E7%9B%91%E6%8E%A7"><span class="nav-text">7.8 第 6 步：服务化与线上监控</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-9-%E8%90%BD%E5%9C%B0%E6%A3%80%E6%9F%A5%E6%B8%85%E5%8D%95"><span class="nav-text">7.9 落地检查清单</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#08-%E5%B1%80%E9%99%90%E4%B8%8E%E5%AE%B9%E6%98%93%E8%B8%A9%E7%9A%84%E5%9D%91"><span class="nav-text">08. 局限与容易踩的坑</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#09-%E6%80%BB%E7%BB%93%EF%BC%9A%E4%B8%89%E5%8F%A5%E8%AF%9D%E5%B8%A6%E8%B5%B0%E8%BF%99%E7%AF%87%E8%AE%BA%E6%96%87"><span class="nav-text">09. 总结：三句话带走这篇论文</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">豪豪</p>
+  <div class="site-description" itemprop="description">豪豪的博客</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">187</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">分类</span>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">588</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://lewlh.github.io/papers/2026/12/30/QuantizeRepairCheck/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="豪豪">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Lewlh's blog">
+      <meta itemprop="description" content="豪豪的博客">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="【论文分享】Q4_K_M 不是安全默认值：从软件工程视角拆解 LLM 向量与重排模型的量化、修复与无标注验收 | Lewlh's blog">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          【论文分享】Q4_K_M 不是安全默认值：从软件工程视角拆解 LLM 向量与重排模型的量化、修复与无标注验收
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-30 10:45:00" itemprop="dateCreated datePublished" datetime="2026-12-30T10:45:00+08:00">2026-12-30</time>
+    </span>
+
+  
+    <span class="post-meta-item" title="阅读次数" id="busuanzi_container_page_pv">
+      <span class="post-meta-item-icon">
+        <i class="far fa-eye"></i>
+      </span>
+      <span class="post-meta-item-text">阅读次数：</span>
+      <span id="busuanzi_value_page_pv"></span>
+    </span>
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>6.9k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>25 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>现在很多 RAG 与搜索系统会把 LLM Embedder（向量模型）和 Reranker（重排模型）和生成模型放在同一张卡上跑。为了省显存，最自然的动作就是给它们加一个量化参数：<strong>16-bit 太重，那就换 Q4_K_M 试试？</strong></p>
+<p>生成模型的经验似乎在暗示这件事很安全：权重压到 4-bit，显存只剩三分之一，效果看起来没掉多少。但检索链路有个容易被忽略的差异——<strong>排序依赖候选之间极其微小的分数差</strong>，生成模型常用的 perplexity 会把这类误差平均掉，浅层检索 benchmark 又可能因为标注太少而根本检测不出来。</p>
+<p>2026 年 12 月，来自 TH Deggendorf 与 Universität Passau 的团队在 arXiv 上发布了一篇非常“工程验收导向”的 WSDM 2027 short paper，专门研究 LLM Embedder / Reranker 的 GGUF 量化边界、失效修复和无人工标注检查：</p>
+<blockquote>
+<p><strong>论文题目</strong>：Quantize, Repair, Check: How Far LLM Embedders and Rerankers Can Go Below 16 Bits<br>
+<strong>论文作者</strong>：Lorenz Wendlinger, Wissal Messikh, Michael Dinzinger, Florian Wahl<br>
+<strong>发表会议</strong>：WSDM 2027（short paper）<br>
+<strong>论文链接</strong>：<a target="_blank" href="https://arxiv.org/abs/2612.39298" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2612.39298</a>（<a target="_blank" href="https://arxiv.org/html/2612.39298v1" rel="external nofollow noreferrer noopener">HTML 全文</a>）<br>
+<strong>代码与结果</strong>：<a target="_blank" href="https://github.com/wendli01/p2026-retrieval-quant" rel="external nofollow noreferrer noopener">https://github.com/wendli01/p2026-retrieval-quant</a>（MIT，代码与论文图表可复现）<br>
+<strong>核心结论</strong>：16 个模型的量化安全等级从 Q8_0 到 Q3_K_M 不等，不能把 Q4_K_M 当默认安全值；先用免费的 imatrix 修复，不够再加低秩 adapter；没有人工标注时，可用与 16-bit 模型的 top-10 重合度做检查。</p>
+</blockquote>
+<p>本文继续站在<strong>软件开发工程师与系统架构师</strong>的视角，把这篇论文的实验口径、实现方式、可复现命令和工程落地流程完整拆开。</p>
+<span id="more"></span>
+<hr>
+<h2 id="01-问题定位：为什么“量化后看起来没掉分”很危险？">01. 问题定位：为什么“量化后看起来没掉分”很危险？</h2>
+<h3 id="1-1-生成模型的经验不能直接搬到排序模型">1.1 生成模型的经验不能直接搬到排序模型</h3>
+<p>把 LLM 权重从 16-bit 压到 4-bit，在生成任务上已经被证明通常只付出很小代价。但检索排序和文本生成有两个本质区别：</p>
+<ol>
+<li><strong>排序对 tiny score gap 极度敏感</strong>：生成模型看的是整体困惑度，某个 token 的概率轻微变化未必影响最终质量；Reranker 的 top-10 往往只由候选之间很小的分数差决定，一次舍入误差就可能让两条文档交换位置。</li>
+<li><strong>浅层标注会掩盖损失</strong>：论文的主要评测集 TREC DL 19–23 judged pools 对候选做了较深的人工相关性判断；而大量常用检索 benchmark 只标注 top-k 中的少部分文档。浅层标注不仅分数偏低，还会系统性地让系统间差异变小。</li>
+</ol>
+<p>论文用一个很直观的对比说明了这一点：</p>
+<ul>
+<li>在浅层 BEIR top-30 reranking pools 上，两个 Qwen3 Reranker 的 Q4_K_M 看起来都与 16-bit 等价；</li>
+<li>但在深层 TREC DL judged pools 上：
+<ul>
+<li>Qwen3-Reranker-0.6B 掉 <strong>0.0128</strong> nDCG@10；</li>
+<li>Qwen3-Reranker-4B 掉 <strong>0.0131</strong>；</li>
+</ul>
+</li>
+<li>把 DL 的标注按浅层 benchmark 方式抽稀后，差异会缩小 <strong>1.4–5.4 倍</strong>；单个抽稀 benchmark 最多只有 <strong>22%</strong> 的概率检测出 4-bit reranker 的损失。</li>
+</ul>
+<blockquote>
+<p>工程含义：浅层评测不是“稍微不准”，而是可能让你对量化安全性做出系统性误判。</p>
+</blockquote>
+<h3 id="1-2-论文的三个问题">1.2 论文的三个问题</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">问题</th>
+<th style="text-align:left">论文关注点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>RQ1：能压到多低？</strong></td>
+<td style="text-align:left">16 个 embedder / reranker 在 nDCG@10 不偏离 16-bit 超过 ±0.01 的前提下，最低可用哪个 GGUF 等级？</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>RQ2：坏了怎么修？</strong></td>
+<td style="text-align:left">超过安全等级后，imatrix、低秩 adapter、两者组合分别能恢复多少？成本多大？</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>RQ3：没有标注怎么检查？</strong></td>
+<td style="text-align:left">能否用与 16-bit 模型的一致性指标预测量化是否安全？能否迁移到新模型、新格式、新引擎、新数据集？</td>
+</tr>
+</tbody>
+</table>
+<h3 id="1-3-先把“等价”说清楚：±0-01-不是拍脑袋">1.3 先把“等价”说清楚：±0.01 不是拍脑袋</h3>
+<p>论文把“量化后仍然安全”定义为：</p>
+<blockquote>
+<p>与 16-bit 版本相比，nDCG@10 的差异在 <strong>±0.01</strong> 以内（0–1 尺度；论文表格乘了 100，所以表里的 ±1 对应 ±0.01）。</p>
+</blockquote>
+<p>判定方法不是只看均值，而是：</p>
+<ol>
+<li>对同一批 query，把 16-bit 和量化配置做<strong>配对比较</strong>；</li>
+<li>对每条 query 的 nDCG@10 差值做 paired bootstrap；</li>
+<li>看 90% 置信区间是否完全落在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mo>−</mo><mn>0.01</mn><mo separator="true">,</mo><mo>+</mo><mn>0.01</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[-0.01, +0.01]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">0.01</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">+</span><span class="mord">0.01</span><span class="mclose">]</span></span></span></span> 内，即 <strong>TOST 等价性检验</strong>。</li>
+</ol>
+<p>这和常见的“显著性检验”不同：显著性检验只能说明“没发现差异”，而等价性检验要求证明“差异足够小”。工程上后者才是上线门禁真正需要的结论。</p>
+<p>论文给出的一个实用性数字：<strong>277 条 query 时，一个配置要 pass，估计值大约要在 ±0.006 以内</strong>。如果只有几十条 query，统计功效很低，很容易把不安全的等级误判成安全。</p>
+<hr>
+<h2 id="02-实验设计：16-个模型、两类候选列表、深层标注">02. 实验设计：16 个模型、两类候选列表、深层标注</h2>
+<h3 id="2-1-被测试的-16-个模型">2.1 被测试的 16 个模型</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类型</th>
+<th style="text-align:center">数量</th>
+<th style="text-align:left">模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Pointwise Reranker</td>
+<td style="text-align:center">5</td>
+<td style="text-align:left">Qwen3-Reranker-0.6B / 4B、mxbai-rerank-base-v2 / large-v2、lb-reranker-0.5B</td>
+</tr>
+<tr>
+<td style="text-align:left">Listwise Reranker</td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">RankZephyr-7B</td>
+</tr>
+<tr>
+<td style="text-align:left">Causal Embedder</td>
+<td style="text-align:center">7</td>
+<td style="text-align:left">Qwen3-Embedding-0.6B / 4B / 8B、e5-mistral-7b-instruct、GME-Qwen2-VL-2B、KaLM-mini、harrier-270m</td>
+</tr>
+<tr>
+<td style="text-align:left">Bidirectional Embedder</td>
+<td style="text-align:center">3</td>
+<td style="text-align:left">EmbeddingGemma-300m、jina-embeddings-v5-text-nano、granite-embedding-311m-multilingual-r2</td>
+</tr>
+</tbody>
+</table>
+<p>所有 GGUF 结果使用 <strong>llama.cpp b9246</strong>，量化的等级包括 <code>Q8_0</code>、<code>Q6_K</code>、<code>Q5_K_M</code>、<code>Q4_K_M</code>、<code>Q3_K_M</code>、<code>Q2_K</code> 以及 16-bit。</p>
+<p>注意，这些名字不是严格的“8 bit / 4 bit / 3 bit”：论文里 Q8_0 约 8.5 bit/权重，Q4_K_M 约 4.8–6.4，Q3_K_M 约 3.9–6.0，是 llama.cpp 的混合精度块格式。</p>
+<h3 id="2-2-数据与候选列表">2.2 数据与候选列表</h3>
+<p>对 TREC DL 2019–2023 passage queries，论文同时跑了两种候选列表：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">列表类型</th>
+<th style="text-align:left">说明</th>
+<th style="text-align:center">规模</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Judged pools</strong></td>
+<td style="text-align:left">每条 query 所有被人工判断过的候选</td>
+<td style="text-align:center">277 条 query</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>BM25 top-100 lists</strong></td>
+<td style="text-align:left">BM25 候选前 100 条，top-10 中 94–100% 有人工标注</td>
+<td style="text-align:center">273 条 query</td>
+</tr>
+</tbody>
+</table>
+<p>RankZephyr 只测 BM25 lists。</p>
+<p>域外检查包括：</p>
+<ul>
+<li>TREC-COVID：50 条 query</li>
+<li>BEIR SciFact / NFCorpus / ArguAna：embedder 全量语料，2,029 条 query</li>
+<li>NeuCLIR、MIRACL-de：迁移性检查</li>
+<li>MS MARCO 全量 880 万 passages：候选列表之外的检索检查</li>
+</ul>
+<h3 id="2-3-安全等级怎么定义">2.3 安全等级怎么定义</h3>
+<p>论文对每个模型找“最小安全等级”：</p>
+<blockquote>
+<p>该等级以及所有更高等级，在两个 DL 候选列表上都必须与 16-bit 等价。</p>
+</blockquote>
+<p>这个定义有一个好处：不需要对“测了多个等级”做多重比较校正。只有比较不同修复方案时才需要，例如论文对 15 次 imatrix 对比做了 Holm 校正。</p>
+<hr>
+<h2 id="03-能压到多低：安全等级跟模型大小没有稳定关系">03. 能压到多低：安全等级跟模型大小没有稳定关系</h2>
+<h3 id="3-1-普通量化的安全等级分布">3.1 普通量化的安全等级分布</h3>
+<p>在 DL judged pools + BM25 lists 上，普通量化（无修复）的安全等级：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">安全等级</th>
+<th style="text-align:center">模型数量</th>
+<th style="text-align:left">模型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><code>Q3_K_M</code></td>
+<td style="text-align:center">2</td>
+<td style="text-align:left">lb-reranker、e5-mistral</td>
+</tr>
+<tr>
+<td style="text-align:center"><code>Q4_K_M</code></td>
+<td style="text-align:center">8</td>
+<td style="text-align:left">多数模型</td>
+</tr>
+<tr>
+<td style="text-align:center"><code>Q5_K_M</code></td>
+<td style="text-align:center">2</td>
+<td style="text-align:left">部分 embedder</td>
+</tr>
+<tr>
+<td style="text-align:center"><code>Q6_K</code></td>
+<td style="text-align:center">3</td>
+<td style="text-align:left">Qwen3-Reranker-0.6B / 4B、RankZephyr-7B</td>
+</tr>
+<tr>
+<td style="text-align:center"><code>Q8_0</code></td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">KaLM-mini</td>
+</tr>
+</tbody>
+</table>
+<p>中位文件体积比 16-bit 小 <strong>61%</strong>，范围 47%–76%。</p>
+<h3 id="3-2-论文最想强调的四个反直觉发现">3.2 论文最想强调的四个反直觉发现</h3>
+<h4 id="发现一：没有可靠的“模型属性预测器”">发现一：没有可靠的“模型属性预测器”</h4>
+<p>模型大小、类型、backbone 都不能稳定预测安全等级：</p>
+<ul>
+<li>两个 7B 模型，一个只能守到 Q6_K，一个能守到 Q3_K_M；</li>
+<li>KaLM-mini 和 mxbai-rerank-base-v2 共享相同形状的 backbone，但在 Q3_K_M 上一个掉 <strong>0.065</strong>，另一个只掉 <strong>0.006</strong>。</li>
+</ul>
+<p>所以<strong>不能因为“某个同规模模型能压到 4-bit”，就推断自己的模型也可以</strong>。</p>
+<h4 id="发现二：常见-Q4-K-M-不是安全默认值">发现二：常见 Q4_K_M 不是安全默认值</h4>
+<p>两个 Qwen3 Reranker 在 Q4_K_M 上都损失约 0.013 nDCG@10（0.6B 为 0.0128 [0.0039, 0.0216]，4B 为 0.0131 [0.0066, 0.0196]）。0.6B 模型的损失还在 TREC-COVID、NeuCLIR、德语 MIRACL-de 上复现；4B 模型则没有在所有这些域外集合上复现——再次说明结论具有模型特异性。</p>
+<h4 id="发现三：候选列表会“美化”-Embedder">发现三：候选列表会“美化” Embedder</h4>
+<p>Qwen3-Embedding-0.6B 在候选列表上 Q5_K_M 是安全的；但搜全部 880 万 MS MARCO passages（97 条 query）时，Q5_K_M 掉 <strong>0.009</strong>，已经不再等价，只有 Q6_K 还安全。</p>
+<p>这和工程直觉一致：<strong>候选列表是检索系统上游筛出来的，分布比全量语料“友好”</strong>。评测最好同时覆盖候选池和真实检索器产生的 top-k 列表。</p>
+<h4 id="发现四：量化改变的结果通常比换模型少">发现四：量化改变的结果通常比换模型少</h4>
+<p>在安全等级上，模型保留 16-bit top-10 的中位数比例是 <strong>0.93</strong>；而另一个 nDCG@10 相同的模型只能保留 <strong>0.62</strong>。</p>
+<p>也就是说，量化在“结果稳定性”上通常比换一个同分模型更温和——但这建立在<strong>选对安全等级</strong>的前提下。</p>
+<h3 id="3-3-延迟、显存与其他工程账本">3.3 延迟、显存与其他工程账本</h3>
+<p>论文还给了一些部署侧观察：</p>
+<ul>
+<li><strong>vLLM FP8 表现很好</strong>：测的 14 个模型全部等价，四个计时模型在同等显存下快 <strong>1.5–2.0×</strong>；</li>
+<li><strong>llama.cpp 的 weight-only 量化不一定加速</strong>：吞吐变化为 <strong>+8% 到 −16%</strong>，因为打分阶段是 compute-bound 的 prefill。量化的主要收益是<strong>省显存</strong>，不是省时间；</li>
+<li><strong>等显存换大模型有时更划算</strong>：大模型 Q3_K_M 对比小模型 16-bit，五个模型家族里有四个用 0.64–1.06 倍权重换来 <strong>0.013–0.022</strong> nDCG@10 提升；</li>
+<li><strong>再融合第二个模型通常不划算</strong>：论文顺手做了一个“两个同家族模型融合/集成”的检查，收益很难覆盖显存成本；</li>
+<li><strong>下游 RAG 的容忍度</strong>：在 5,610 个问题的 RAG 测试里，4-bit 检索栈没有让最终答案准确率变化超过 0.006。但这不代表所有业务都可以忽略 0.01，仍取决于下游任务对排序的敏感程度。</li>
+</ul>
+<hr>
+<h2 id="04-修复手段：imatrix-优先，低秩-adapter-按需">04. 修复手段：imatrix 优先，低秩 adapter 按需</h2>
+<h3 id="4-1-imatrix：免费、通常有效、但不是万能">4.1 imatrix：免费、通常有效、但不是万能</h3>
+<p>llama.cpp 的 importance matrix（imatrix）做法是：</p>
+<ol>
+<li>用校准文本跑一遍模型；</li>
+<li>观察每层输入激活，估计哪些权重更重要；</li>
+<li>量化时减少重要权重的舍入误差；</li>
+<li><strong>不增加模型文件大小</strong>，部署时也没有额外矩阵要加载。</li>
+</ol>
+<p>论文采用的校准配方：</p>
+<ul>
+<li><strong>361 个 chunk，每个 512 token</strong>；</li>
+<li>来自 MS MARCO 的 passage 与 query，按每个模型自己的 prompt 格式组织；</li>
+<li>imatrix 计算耗时 <strong>1–140 分钟</strong>（CPU 8 线程；Qwen3 reranker 用 GPU）。</li>
+</ul>
+<p>效果（在 Q3_K_M）：</p>
+<ul>
+<li>对 3 个模型移除 <strong>73–92%</strong> 的损失；</li>
+<li>对 8 个模型移除 <strong>14–66%</strong>；</li>
+<li>对 EmbeddingGemma 无效（它看不到最终 dense 层），对 Qwen3-Reranker-4B 也无效；</li>
+<li>普通或加 imatrix，<strong>16 个模型里有 9 个能守住 Q3_K_M</strong>。</li>
+</ul>
+<p>但 imatrix 也有反例：</p>
+<ul>
+<li>它让 Qwen3-Reranker-0.6B 变差 <strong>0.0181</strong> [0.0059, 0.0302]；</li>
+<li>让 e5-mistral 损失 0.005；</li>
+<li>论文解释是：普通 Q3_K_M 的舍入误差“碰巧”有利于该模型的排序，imatrix 把这个运气去掉了；</li>
+<li>经过 15 次 imatrix 对比的 Holm 校正后，这两个伤害都不显著（0.6B 的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mtext>adj</mtext></msub><mo>≈</mo><mn>0.05</mn></mrow><annotation encoding="application/x-tex">p_{\text{adj}} \approx 0.05</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7692em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">adj</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.05</span></span></span></span>），但工程上依然要逐模型验证。</li>
+</ul>
+<p>校准数据的选择也有讲究：</p>
+<ul>
+<li><strong>领域影响不大</strong>：目标语料只比 MS MARCO 多花 ≤0.006；</li>
+<li><strong>chunk 数量要求不高</strong>：16 个 chunk 就够；</li>
+<li><strong>文本类型影响更大</strong>：WikiText 会让 Qwen3-Embedding-0.6B 损失 0.011；只用 query 校准只恢复 13%，而不是 47%。</li>
+</ul>
+<h3 id="4-2-低秩-adapter（cov）：在激活真正重要的方向上修正误差">4.2 低秩 adapter（cov）：在激活真正重要的方向上修正误差</h3>
+<p>这个 adapter 是闭式计算的，不需要梯度训练，思路接近 EoRA / LQER：</p>
+<p>对每个线性层：</p>
+<ol>
+<li>计算量化误差 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span></span></span></span>；</li>
+<li>用 1,000 条 MS MARCO 训练 query+passage 前向，收集该层输入 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi></mrow><annotation encoding="application/x-tex">M</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">M</span></span></span></span>，得到输入协方差 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><msup><mi>M</mi><mi mathvariant="normal">⊤</mi></msup></mrow><annotation encoding="application/x-tex">M M^\top</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span></span></span>；</li>
+<li>对 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mi>M</mi></mrow><annotation encoding="application/x-tex">E M</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mord mathnormal" style="margin-right:0.109em;">M</span></span></span></span> 做 rank-<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> SVD，并加入 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.01</mn><mtext> </mtext><mover accent="true"><mrow><mi mathvariant="normal">d</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">g</mi></mrow><mo stretchy="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">0.01\,\overline{\mathrm{diag}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0889em;vertical-align:-0.1944em;"></span><span class="mord">0.01</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord katex-overline"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathrm" style="margin-right:0.0139em;">diag</span></span></span></span><span style="top:-3.8144em;"><span class="pstrut" style="height:3em;"></span><span class="overline-line" style="border-bottom-width:0.04em;"></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span></span></span></span> 正则；</li>
+<li>保留最大的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> 个方向，导出成 LoRA，推理时用 <code>--lora</code> 加载。</li>
+</ol>
+<p>直觉上就是：<strong>误差不是均匀重要的，激活经常走的方向上的误差更值得修正</strong>。</p>
+<p>成本与效果：</p>
+<ul>
+<li>rank 为 8 或 32；增加 <strong>9–175 MB</strong> 文件；计算耗时 <strong>1–32 GPU 分钟</strong>；</li>
+<li>rank 8（约 +9 MB）恢复 KaLM-mini <strong>97%</strong> 的损失；</li>
+<li>rank 32（约 +40 MB）恢复 Qwen3-Embedding-0.6B <strong>76%</strong> 的损失，在 TREC-COVID 上也有效；</li>
+<li>13 个有损失的模型里，adapter 在 7 个上优于 imatrix，6 个上不如；在 GME 上甚至比普通量化还差；</li>
+<li>按“每个字节收益”算，adapter 很少赢过免费 imatrix；只有 4 个模型用 adapter 得到最小等价配置：Qwen3-Reranker-0.6B、Qwen3-Reranker-4B、jina-nano、RankZephyr-7B。</li>
+</ul>
+<h3 id="4-3-两者组合：12-16-守住-Q3-K-M">4.3 两者组合：12/16 守住 Q3_K_M</h3>
+<p>论文也测了“imatrix 打底 + 针对 imatrix 自身误差再拟合 adapter”的组合：</p>
+<ul>
+<li>普通或 +imatrix：9/16 守住 Q3_K_M；</li>
+<li>再加上 adapter：<strong>12/16 守住 Q3_K_M</strong>；</li>
+<li>所有 16 个模型的中位节省从 61% 提升到 <strong>66%</strong>。</li>
+</ul>
+<h3 id="4-4-为什么修复总是“差一口气”？">4.4 为什么修复总是“差一口气”？</h3>
+<p>论文给了一个很关键的归因：两种修复都在最小化<strong>重建误差</strong>，而排序只会在“分数接近的文档交换位置”时发生变化。</p>
+<ul>
+<li>进入或离开 top-10 的文档承担了约 <strong>2/3</strong> 的总损失，Q3_K_M 时达到 <strong>88%</strong>；</li>
+<li>权重误差大小不能决定哪种修复更好：Qwen3-Embedding-0.6B 上 IQ4_XS 的误差更大，但损失反而更小；</li>
+<li>用 listwise ranking loss 加权的 imatrix 也没有赢过 llama.cpp 原生 imatrix；</li>
+<li>为什么某些舍入反而有利于排序，论文承认仍是开放问题。</li>
+</ul>
+<p>所以修复不是银弹：<strong>重建得更准 ≠ 排序得更好</strong>。上线前仍然要用业务评测集验证。</p>
+<hr>
+<h2 id="05-没有人工标注时怎么检查：top-10-overlap-与-score-error">05. 没有人工标注时怎么检查：top-10 overlap 与 score error</h2>
+<p>现实团队经常没有深层相关性标注。论文验证了两个“保真度”指标。</p>
+<h3 id="5-1-top-10-overlap：量化模型与-16-bit-模型的结果重合度">5.1 top-10 overlap：量化模型与 16-bit 模型的结果重合度</h3>
+<p>定义：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">overlap = |量化版 top-10 ∩ 16-bit 版 top-10| / 10</span><br></pre></td></tr></table></figure>
+<p>校准集包含 87 个配置（所有模型除 RankZephyr 的普通与 imatrix 等级，其中 60 个安全）：</p>
+<ul>
+<li>overlap 区分安全/不安全的 <strong>AUC 0.93</strong> [0.87, 0.97]（按模型重采样）；</li>
+<li>对比只看量化等级顺序的 AUC：0.83；</li>
+<li>用其他模型拟合阈值后：正确率 <strong>86%</strong>，而“全部判安全”是 69%，“Q4_K_M 及以上都安全”是 77%（McNemar <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.039</mn></mrow><annotation encoding="application/x-tex">p=0.039</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.039</span></span></span></span>）；</li>
+<li>图中安全配置大致聚集在 overlap &gt; 0.88，失败配置在下方；实际阈值在校准集上拟合。</li>
+</ul>
+<p>迁移到 133 个未见配置：</p>
+<ul>
+<li>包括 vLLM FP8、GPTQ/AWQ 4-bit、其他 llama.cpp 配方、论文主表之外的 6 个模型、低秩修复；</li>
+<li><strong>AUC 0.96，正确率 89%</strong>；</li>
+<li>对比 Zhou 等人的 score-gap ratio：AUC 0.85–0.88，明显低于 overlap 的 0.96。</li>
+</ul>
+<h3 id="5-2-score-error：跨数据集更稳">5.2 score error：跨数据集更稳</h3>
+<p>score error 衡量的是：去掉每条 query 的整体平移和尺度缩放后，量化模型与 16-bit 模型的分数还差多少。论文指出它没有列表深度带来的尺度问题，因此跨数据集迁移更好。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">数据集</th>
+<th style="text-align:center">top-10 overlap 正确率</th>
+<th style="text-align:center">score error 正确率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">DL calibration（87 配置）</td>
+<td style="text-align:center">86%</td>
+<td style="text-align:center">83%</td>
+</tr>
+<tr>
+<td style="text-align:left">DL unseen（133 配置）</td>
+<td style="text-align:center">89%</td>
+<td style="text-align:center">86%</td>
+</tr>
+<tr>
+<td style="text-align:left">TREC-COVID（66 配置）</td>
+<td style="text-align:center">70%</td>
+<td style="text-align:center">88%</td>
+</tr>
+<tr>
+<td style="text-align:left">DL 50-query 抽样</td>
+<td style="text-align:center">91%</td>
+<td style="text-align:center">–</td>
+</tr>
+<tr>
+<td style="text-align:left">BEIR top-30（20 配置）</td>
+<td style="text-align:center">80%</td>
+<td style="text-align:center">90%</td>
+</tr>
+<tr>
+<td style="text-align:left">NeuCLIR（23 配置）</td>
+<td style="text-align:center">52%</td>
+<td style="text-align:center">78%</td>
+</tr>
+<tr>
+<td style="text-align:left">MIRACL-de（23 配置）</td>
+<td style="text-align:center">35%</td>
+<td style="text-align:center">83%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="5-3-阈值不能照搬：query-数量和列表深度都会影响它">5.3 阈值不能照搬：query 数量和列表深度都会影响它</h3>
+<p>这是论文在迁移性部分最重要的工程提醒：</p>
+<ul>
+<li><strong>query 数量决定统计功效</strong>：50 条 query 很难 certify 等价；把 DL 阈值按 50-query 判定拟合后，正确率可到 91%；用 20 条已标注 query 重新拟合可到 92%；</li>
+<li><strong>列表深度影响 overlap</strong>：把 DL BM25 列表截到 top-30，overlap 的“错误判安全”几乎翻倍；MIRACL-de 的候选池只有约 10 篇文档，top-10 本来就没什么可换的，overlap 会虚高；</li>
+<li><strong>跨集合优先看 score error</strong>：它没有列表深度依赖，在 TREC-COVID、BEIR、NeuCLIR、MIRACL-de 上都比 overlap 更稳。</li>
+</ul>
+<p>因此，无标注检查可以这样落地：</p>
+<pre><code class="highlight mermaid">flowchart TD
+    A[&quot;准备固定 query 抽样集&quot;] --&gt; B[&quot;16-bit 基线: 保存每条 query 的 score 与 top-10&quot;]
+    B --&gt; C[&quot;量化候选: 同一批 query、同一候选列表、同一截断规则&quot;]
+    C --&gt; D[&quot;计算 top-10 overlap 与 score error&quot;]
+    D --&gt; E&#123;&quot;与校准阈值比较&quot;&#125;
+    E --&gt;|&quot;通过&quot;| F[&quot;允许进入下一轮验证/灰度&quot;]
+    E --&gt;|&quot;不通过&quot;| G[&quot;阻止上线, 回退更高等级或加 imatrix/adapter&quot;]
+    F --&gt; H[&quot;定期用 16-bit 影子模型复检&quot;]</code></pre>
+<p>注意：这个检查是<strong>预警器和回归测试</strong>，不是绝对证明。论文的 unseen 配置也有 7/72 的错误安全判断；换数据集时必须重新校准阈值，或者使用 score error。</p>
+<hr>
+<h2 id="06-论文实现地图：仓库里能直接复现什么？">06. 论文实现地图：仓库里能直接复现什么？</h2>
+<p>论文代码仓库把从 Hugging Face checkpoint 到论文 Table 1 / Figure 1 / Figure 2 的流程整理成了一条 pipeline。</p>
+<h3 id="6-1-关键脚本">6.1 关键脚本</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">路径</th>
+<th style="text-align:left">作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>configs/models.yaml</code></td>
+<td style="text-align:left">16 个模型的 HF repo/revision、构建配方、GGUF 尺寸、运行参数、adapter 位置</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>configs/datasets.yaml</code></td>
+<td style="text-align:left">数据集来源、候选列表构建方式、截断规则</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/build.py</code></td>
+<td style="text-align:left">F16 GGUF → 普通量化等级；校准文本 → imatrix → imatrix 量化</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/adapter.py</code></td>
+<td style="text-align:left">cov adapter 的 calibration → factors → 导出 LoRA GGUF</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/run.py</code></td>
+<td style="text-align:left">跑一个配置（GGUF + adapter）并产出 per-query scores</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/cells.py</code></td>
+<td style="text-align:left">从 per-query 数据汇总 Table 1 / Figure 1 / 正文数字</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/check.py</code></td>
+<td style="text-align:left">无标注检查（Figure 2 的 87 个校准 + 133 个未见配置）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pipeline/transfer.py</code></td>
+<td style="text-align:left">跨数据集迁移检查（Table 2）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>src/stats.py</code>、<code>src/rules.py</code></td>
+<td style="text-align:left">配对 bootstrap、TOST 判定等统计逻辑</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>artifacts/</code></td>
+<td style="text-align:left">只读 <code>results/*.json</code> 就能重建论文图表</td>
+</tr>
+</tbody>
+</table>
+<h3 id="6-2-复现命令示例">6.2 复现命令示例</h3>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 普通量化等级</span></span><br><span class="line">python pipeline/build.py ladder   --model KaLM-mini</span><br><span class="line"></span><br><span class="line"><span class="comment"># 计算 imatrix 并用量化矩阵重新量化</span></span><br><span class="line">python pipeline/build.py calib    --model KaLM-mini</span><br><span class="line">python pipeline/build.py imatrix  --model KaLM-mini</span><br><span class="line">python pipeline/build.py quantize --model KaLM-mini \</span><br><span class="line">  --types Q4_K_M Q3_K_M \</span><br><span class="line">  --imatrix data/imat/imatrix-kalm.gguf</span><br><span class="line"></span><br><span class="line"><span class="comment"># 低秩 adapter</span></span><br><span class="line">python pipeline/adapter.py calib   --model KaLM-mini</span><br><span class="line">python pipeline/adapter.py factors --model KaLM-mini \</span><br><span class="line">  --f16 models/gguf/KaLM-mini-F16.gguf \</span><br><span class="line">  --job plain=models/gguf/KaLM-mini-Q3_K_M.gguf</span><br><span class="line">python pipeline/adapter.py <span class="built_in">export</span>  --model KaLM-mini \</span><br><span class="line">  --spec kalm_plain:cov:32</span><br><span class="line"></span><br><span class="line"><span class="comment"># 跑一个配置并保存 per-query score</span></span><br><span class="line">python pipeline/run.py --model kalm --config Q3_K_M+cov_r32 --dataset J \</span><br><span class="line">  --gguf models/gguf/KaLM-mini-Q3_K_M.gguf \</span><br><span class="line">  --lora data/lora/kalm_plain_cov_r32.gguf</span><br></pre></td></tr></table></figure>
+<p>论文的实验硬件是一台 RTX 5090（32 GB）+ Intel Core Ultra 7 265K + 62 GB RAM。关键耗时参考：</p>
+<ul>
+<li>imatrix：1–140 分钟/模型（CPU）；</li>
+<li>adapter：1–32 GPU 分钟/模型/等级；</li>
+<li>一个量化配置在两个 DL 列表上评测：几十分钟到约 2 小时，取决于模型大小；</li>
+<li>用 llama.cpp 给全部 880 万 MS MARCO passages 建向量：约 13 小时到 4 天（取决于模型）。</li>
+</ul>
+<h3 id="6-3-许可提醒">6.3 许可提醒</h3>
+<ul>
+<li>仓库代码与结果：MIT；</li>
+<li>模型和数据各有自己的许可，不能因为代码 MIT 就直接商用：
+<ul>
+<li>MS MARCO 是非商业研究用途；</li>
+<li>部分模型 Apache 2.0 / MIT；</li>
+<li>jina 是 CC BY-NC 4.0；</li>
+<li>EmbeddingGemma 受 Gemma 条款约束。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="07-软件工程落地：把量化验收做成-CI-CD-门禁">07. 软件工程落地：把量化验收做成 CI/CD 门禁</h2>
+<p>这篇论文最有价值的地方，是把“量化能不能用”从拍脑袋变成了一套可执行流程。下面这套流程可以直接搬进团队。</p>
+<h3 id="7-1-一张总览图">7.1 一张总览图</h3>
+<pre><code class="highlight mermaid">flowchart TD
+    S0[&quot;第 0 步: 明确目的&lt;br/&gt;省显存 / 换大模型 / 加速?&quot;] --&gt; S1[&quot;第 1 步: 固定 16-bit 基线&lt;br/&gt;模型 revision、文件 sha256、引擎版本、prompt、截断&quot;]
+    S1 --&gt; S2[&quot;第 2 步: 逐模型测等级&lt;br/&gt;Q8_0 → Q6_K → Q5_K_M → Q4_K_M → Q3_K_M → Q2_K&quot;]
+    S2 --&gt; S3&#123;&quot;是否等价?&lt;br/&gt;paired bootstrap + TOST ±0.01&quot;&#125;
+    S3 --&gt;|&quot;是&quot;| S7[&quot;进入模型注册表与灰度&quot;]
+    S3 --&gt;|&quot;否&quot;| S4[&quot;第 3 步: 先试 imatrix&lt;br/&gt;MS MARCO 或业务语料 361×512 token&quot;]
+    S4 --&gt; S5&#123;&quot;是否等价?&quot;&#125;
+    S5 --&gt;|&quot;是&quot;| S7
+    S5 --&gt;|&quot;否&quot;| S6[&quot;第 4 步: 再试 rank 8/32 cov adapter&lt;br/&gt;或组合 imatrix + adapter&quot;]
+    S6 --&gt; S7
+    S1 --&gt; N1[&quot;无标注分支: top-10 overlap + score error&quot;]
+    N1 --&gt; S7
+    S7 --&gt; S8[&quot;第 5 步: 服务化&lt;br/&gt;llama.cpp --lora / vLLM FP8&quot;]
+    S8 --&gt; S9[&quot;第 6 步: 线上抽样监控 + 16-bit 影子回检&quot;]</code></pre>
+<h3 id="7-2-第-0-步：先明确目标">7.2 第 0 步：先明确目标</h3>
+<p>量化只有三种动机：</p>
+<ol>
+<li><strong>省显存/内存</strong>：让同一张卡塞下更大的 reranker、embedder 或 generator；</li>
+<li><strong>等显存换更大模型</strong>：论文里大模型 Q3_K_M 对 小模型 16-bit 在四个模型家族上更优，但要逐家族验证；</li>
+<li><strong>加速</strong>：llama.cpp 的 weight-only 量化不一定加速；vLLM FP8 在论文中才体现出 1.5–2.0× 提速。</li>
+</ol>
+<p>如果显存并不紧张，只是想让磁盘小一点，量化带来的评测与维护成本可能并不值得。</p>
+<h3 id="7-3-第-1-步：建立可复现的-16-bit-基线">7.3 第 1 步：建立可复现的 16-bit 基线</h3>
+<p>每个模型都要固定并记录：</p>
+<ul>
+<li>模型 revision 和权重文件 sha256；</li>
+<li>推理引擎版本（论文用 llama.cpp b9246；换版本要重测）；</li>
+<li>tokenizer、prompt 格式、输入截断长度（论文 passage 截到 512 token；RankZephyr 300 words）；</li>
+<li>业务相关的 golden queries + 候选列表；</li>
+<li>最好有深层人工标注；至少 top-100 标注要充分；</li>
+<li>每条 query 的 score、top-10 文档 ID、nDCG@10。</li>
+</ul>
+<p>建议的产物目录：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">quant-eval/</span><br><span class="line">  models.yaml            # 模型、revision、sha256、GGUF 等级</span><br><span class="line">  datasets.yaml          # 数据集版本、候选列表构建方式、qrels</span><br><span class="line">  baselines/             # 16-bit 每条 query 结果</span><br><span class="line">  candidates/            # 各量化配置每条 query 结果</span><br><span class="line">  reports/               # ΔnDCG、置信区间、TOST 判定、overlap、score error</span><br><span class="line">  calibration/           # imatrix 校准文本 hash、adapter 文件 hash</span><br></pre></td></tr></table></figure>
+<h3 id="7-4-第-2-步：逐模型找安全等级，不要默认-Q4-K-M">7.4 第 2 步：逐模型找安全等级，不要默认 Q4_K_M</h3>
+<p>按等级从高到低测：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">Q8_0 → Q6_K → Q5_K_M → Q4_K_M → Q3_K_M → Q2_K</span><br></pre></td></tr></table></figure>
+<p>每个配置记录：</p>
+<ul>
+<li>16-bit nDCG@10；</li>
+<li>该等级的 Δ nDCG@10；</li>
+<li>90% paired bootstrap 置信区间；</li>
+<li>是否通过 TOST；</li>
+<li>文件大小与节省比例；</li>
+<li>top-10 overlap、score error。</li>
+</ul>
+<p>决策规则：</p>
+<blockquote>
+<p>安全等级 = 最小的、且所有更高等级在关键候选列表上都等价的等级。</p>
+</blockquote>
+<p>关键候选列表最好包含两类：</p>
+<ul>
+<li>judged pools / 业务真实候选池；</li>
+<li>BM25 或线上检索器产生的 top-100。</li>
+</ul>
+<p>论文发现有些配置在 judged pools 上等价，但在 BM25 lists 上不等价（Table 1 标记 <code>b</code>），只测一种列表会漏掉问题。</p>
+<h3 id="7-5-第-3-步：按成本顺序尝试修复">7.5 第 3 步：按成本顺序尝试修复</h3>
+<p><strong>先 imatrix：</strong></p>
+<ul>
+<li>免费、不增加文件大小；</li>
+<li>用 MS MARCO 或业务语料 361×512 token 校准；</li>
+<li>目标领域影响不大，业务语料更贴合当然更好；</li>
+<li>但必须验证，因为 imatrix 可能对某些模型有害。</li>
+</ul>
+<p><strong>再考虑 cov adapter：</strong></p>
+<ul>
+<li>只在 imatrix 不够、且文件/显存预算允许时使用；</li>
+<li>rank 8 或 32，9–175 MB，1–32 GPU 分钟；</li>
+<li>按字节收益通常不如免费 imatrix；</li>
+<li>只有少数模型需要靠 adapter 才能拿到最小等价配置。</li>
+</ul>
+<p><strong>最后组合：</strong></p>
+<ul>
+<li>imatrix 打底 + 针对 imatrix 误差拟合 adapter；</li>
+<li>论文中 12/16 模型可守住 Q3_K_M，中位节省 66%。</li>
+</ul>
+<h3 id="7-6-第-4-步：无标注场景的门禁">7.6 第 4 步：无标注场景的门禁</h3>
+<p>没有人工标注时：</p>
+<ol>
+<li>固定一批代表性 query 和候选列表；</li>
+<li>跑 16-bit 基线和量化候选，保存每条 query 的 score 与 top-10；</li>
+<li>计算 top-10 overlap 和 score error；</li>
+<li>用校准集拟合阈值，记录 query 数量和列表深度；</li>
+<li>换数据集或改列表深度时重新校准，跨数据集优先看 score error；</li>
+<li>通过只代表“可以进入下一轮灰度”，不代表“永久安全”。</li>
+</ol>
+<h3 id="7-7-第-5-步：把结论写入模型注册表">7.7 第 5 步：把结论写入模型注册表</h3>
+<p>建议每个上线配置落一份 manifest：</p>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">model:</span> <span class="string">Qwen3-Reranker-0.6B</span></span><br><span class="line"><span class="attr">revision:</span> <span class="string">...</span></span><br><span class="line"><span class="attr">gguf_level:</span> <span class="string">Q3_K_M</span></span><br><span class="line"><span class="attr">gguf_sha256:</span> <span class="string">...</span></span><br><span class="line"><span class="attr">imatrix:</span> <span class="string">msmarco-v1</span>        <span class="comment"># calibration text hash</span></span><br><span class="line"><span class="attr">adapter:</span> <span class="string">none</span>              <span class="comment"># or lora sha256 + rank</span></span><br><span class="line"><span class="attr">engine:</span> <span class="string">llama.cpp</span> <span class="string">b9246</span></span><br><span class="line"><span class="attr">eval_dataset:</span> <span class="string">dl19-23-judged-pools-v1</span></span><br><span class="line"><span class="attr">baseline_16bit_ndcg10:</span> <span class="number">0.649</span></span><br><span class="line"><span class="attr">delta_ndcg10:</span> <span class="number">-0.0042</span></span><br><span class="line"><span class="attr">ci90:</span> [<span class="number">-0.0075</span>, <span class="number">-0.0009</span>]</span><br><span class="line"><span class="attr">equivalent_tost:</span> <span class="literal">true</span></span><br><span class="line"><span class="attr">top10_overlap:</span> <span class="number">0.91</span></span><br><span class="line"><span class="attr">score_error:</span> <span class="string">...</span></span><br><span class="line"><span class="attr">approved_by:</span> <span class="string">...</span></span><br></pre></td></tr></table></figure>
+<p>只要以下任意一项变化，就重新跑门禁：</p>
+<ul>
+<li>模型 revision / GGUF 文件 / 量化重新舍入；</li>
+<li>llama.cpp 或 vLLM 版本；</li>
+<li>imatrix 校准文本或 adapter；</li>
+<li>prompt 格式、输入截断长度；</li>
+<li>数据集或候选列表构造方式。</li>
+</ul>
+<h3 id="7-8-第-6-步：服务化与线上监控">7.8 第 6 步：服务化与线上监控</h3>
+<ul>
+<li><strong>llama.cpp</strong>：量化文件直接加载；adapter 用 <code>--lora</code>；不要预设量化会加速，先测吞吐；</li>
+<li><strong>vLLM</strong>：论文中 FP8 在 14 个模型上全部等价，等显存快 1.5–2.0×；但上线前仍建议按业务数据验证；</li>
+<li><strong>回滚</strong>：保留 16-bit 或更高安全等级的配置，出现异常可以快速切换；</li>
+<li><strong>线上监控</strong>：定期抽样 query，用 16-bit 影子模型对比 top-10 overlap 和 score error；关注 top-k churn、业务指标和数据漂移；</li>
+<li><strong>托管服务</strong>：论文提到，如果 API 返回分数，少量探针 query 可能暴露其使用的量化等级——选型时也可以留意这一点。</li>
+</ul>
+<h3 id="7-9-落地检查清单">7.9 落地检查清单</h3>
+<p>上线量化检索模型前逐项确认：</p>
+<ul>
+<li>[ ] 明确量化目的：省显存、换大模型，还是加速？</li>
+<li>[ ] 固定模型 revision、GGUF 文件 sha256、推理引擎版本；</li>
+<li>[ ] 有业务相关 golden set，最好深层标注；</li>
+<li>[ ] 同时测 judged pools 和真实检索器候选列表；</li>
+<li>[ ] 不用浅层 benchmark 单独下安全结论；</li>
+<li>[ ] 对每个模型单独找安全等级，不把 Q4_K_M 当默认；</li>
+<li>[ ] 先试 imatrix，再考虑 adapter；</li>
+<li>[ ] 用 paired bootstrap + TOST 判等价，不只看平均差值；</li>
+<li>[ ] 没标注时用 overlap / score error 做门禁，并记录阈值拟合方式；</li>
+<li>[ ] 换数据集、换列表深度、换 query 数量时重新校准阈值；</li>
+<li>[ ] 验证实际要部署的 GGUF 文件，而不只是“某个等级”的名字；</li>
+<li>[ ] 保留 16-bit 回滚方案；</li>
+<li>[ ] 上线后持续抽样监控。</li>
+</ul>
+<hr>
+<h2 id="08-局限与容易踩的坑">08. 局限与容易踩的坑</h2>
+<p>论文自己列出的局限，工程上尤其要注意：</p>
+<ol>
+<li>
+<p><strong>一个等级只测了一个文件</strong><br>
+量化存在随机性/重新舍入差异。Qwen3-Embedding-0.6B 的 Q4_K_M，四个重新舍入文件里有一个能通过，而 llama.cpp 那个不能。所以“Q4_K_M 安全”不能推广到所有 Q4_K_M 文件，必须测实际产物。</p>
+</li>
+<li>
+<p><strong>领域局限</strong><br>
+主要结论基于 TREC DL 19–23 / MS MARCO，有些模型训练过这些数据，校准数据也来自 MS MARCO。域外数据要么 query 少（TREC-COVID 50 条），要么标注浅（BEIR），要么语言/翻译场景不同。NeuCLIR 上 reranker 的 Q6_K 安全等级只在 judged pools 上成立。</p>
+</li>
+<li>
+<p><strong>版本与截断局限</strong><br>
+只用一个 llama.cpp 版本 b9246、CUDA；passage 统一截到 512 token（RankZephyr 300 words）。换引擎、换长度、换候选池都可能改变结论。</p>
+</li>
+<li>
+<p><strong>±0.01 的业务含义</strong><br>
+在 RAG 下游的 5,610 问测试中，4-bit 检索栈没有让答案准确率变化超过 0.006。但这不代表所有业务都可以忽略 0.01，仍要看下游任务的敏感度。</p>
+</li>
+<li>
+<p><strong>修复不是保底</strong><br>
+imatrix 可能伤害某些模型；adapter 在 GME 上甚至比普通量化还差。两者优化的都是重建误差，不直接优化排序。论文也承认“为什么某些舍入反而有利于排序”仍是开放问题。</p>
+</li>
+<li>
+<p><strong>无标注检查不是免死金牌</strong><br>
+AUC 很高但不是 100%；新数据集上 overlap 阈值会失效；小 query 数、浅列表会让检查失真。它适合作为高性价比的预警器与回归门禁，不能替代关键场景的人工标注。</p>
+</li>
+</ol>
+<hr>
+<h2 id="09-总结：三句话带走这篇论文">09. 总结：三句话带走这篇论文</h2>
+<ol>
+<li><strong>不要把 Q4_K_M 当安全默认值</strong>：不同模型的安全量化等级从 Q8_0 到 Q3_K_M 不等，而且浅层评测会漏掉损失。</li>
+<li><strong>修复顺序：先用免费的 imatrix，不够再考虑低秩 adapter</strong>；两者都有效但不是百分百，且 imatrix 也可能让某些模型变差。</li>
+<li><strong>没有标注时，用与 16-bit 模型的一致性做门禁</strong>：同分布看 top-10 overlap，跨数据集优先看 score error；阈值要按 query 数量和列表深度校准，上线后持续监控并用实际 GGUF 文件做回归测试。</li>
+</ol>
+<p>如果你之前读过本栏目对 <a href="/papers/2026/11/30/Low-Precision-FP/">低精度浮点格式演进</a> 与 <a href="/papers/2026/11/10/ProQuant-EdgeMLLM/">端侧多模态量化训练 ProQuant</a> 的拆解，这篇论文补上的正好是推理部署侧的另一半：<strong>不训练、不换架构，先把“什么时候能压、压坏了怎么修、没标注怎么验”这套工程纪律建立起来</strong>。</p>
+<p><strong>参考链接</strong></p>
+<ul>
+<li>论文：<a target="_blank" href="https://arxiv.org/abs/2612.39298" rel="external nofollow noreferrer noopener">https://arxiv.org/abs/2612.39298</a></li>
+<li>HTML 全文：<a target="_blank" href="https://arxiv.org/html/2612.39298v1" rel="external nofollow noreferrer noopener">https://arxiv.org/html/2612.39298v1</a></li>
+<li>代码与结果：<a target="_blank" href="https://github.com/wendli01/p2026-retrieval-quant" rel="external nofollow noreferrer noopener">https://github.com/wendli01/p2026-retrieval-quant</a></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2/" rel="tag"># 向量检索</a>
+              <a href="/tags/%E8%AE%BA%E6%96%87%E5%88%86%E4%BA%AB/" rel="tag"># 论文分享</a>
+              <a href="/tags/%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B%E8%A7%86%E8%A7%92/" rel="tag"># 软件工程视角</a>
+              <a href="/tags/%E7%B3%BB%E7%BB%9F%E5%B7%A5%E7%A8%8B/" rel="tag"># 系统工程</a>
+              <a href="/tags/%E6%A8%A1%E5%9E%8B%E9%87%8F%E5%8C%96/" rel="tag"># 模型量化</a>
+              <a href="/tags/Reranker/" rel="tag"># Reranker</a>
+              <a href="/tags/llama-cpp/" rel="tag"># llama.cpp</a>
+              <a href="/tags/%E6%97%A0%E6%A0%87%E6%B3%A8%E8%AF%84%E6%B5%8B/" rel="tag"># 无标注评测</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+            </div>
+            <div class="post-nav-item">
+                <a href="/papers/2026/12/29/DA3/" rel="next" title="【论文分享】一个普通 Transformer + 深度射线就能重建任意视角的空间：从软件工程视角拆解 Depth Anything 3 的极简几何建模、DA3-Small&#x2F;Base 选型与视频湖落地账单">
+                  【论文分享】一个普通 Transformer + 深度射线就能重建任意视角的空间：从软件工程视角拆解 Depth Anything 3 的极简几何建模、DA3-Small/Base 选型与视频湖落地账单 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    <div class="comments utterances-container"></div>
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">豪豪</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+      <span>站点总字数：</span>
+    <span title="站点总字数">1m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+      <span>站点阅读时长 &asymp;</span>
+    <span title="站点阅读时长">61:30</span>
+  </span>
+</div>
+<div class="busuanzi-count">
+    <span class="post-meta-item" id="busuanzi_container_site_uv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-user"></i>
+      </span>
+      <span class="site-uv" title="总访客量">
+        <span id="busuanzi_value_site_uv"></span>
+      </span>
+    </span>
+    <span class="post-meta-item" id="busuanzi_container_site_pv">
+      <span class="post-meta-item-icon">
+        <i class="fa fa-eye"></i>
+      </span>
+      <span class="site-pv" title="总访问量">
+        <span id="busuanzi_value_site_pv"></span>
+      </span>
+    </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/mist/" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="utterances" type="application/json">{"enable":true,"repo":"lewlh/lewlh.github.io","issue_term":"title","theme":"preferred-color-scheme"}</script>
+<script src="/js/third-party/comments/utterances.js" defer></script>
+
+</body>
+</html>
